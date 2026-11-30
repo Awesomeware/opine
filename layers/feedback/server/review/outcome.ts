@@ -6,6 +6,8 @@ import { FeedbackWriteError } from '../writes.ts'
 
 export const responseFields = {
   id: feedbackOfficialResponse.id,
+  publicId: feedbackOfficialResponse.publicId,
+  postPublicId: feedbackPost.publicId,
   postId: feedbackOfficialResponse.postId,
   body: feedbackOfficialResponse.body,
   author: { name: user.name },
@@ -47,6 +49,7 @@ export async function getOutcome(postId: string, viewerId?: string) {
           .select(responseFields)
           .from(feedbackOfficialResponse)
           .innerJoin(user, eq(user.id, feedbackOfficialResponse.authorId))
+          .innerJoin(feedbackPost, eq(feedbackPost.id, feedbackOfficialResponse.postId))
           .where(
             and(
               eq(feedbackOfficialResponse.postId, postId),

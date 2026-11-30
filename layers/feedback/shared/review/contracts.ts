@@ -2,7 +2,9 @@ import type { PostStatus } from '../status.ts'
 
 export type OfficialResponse = {
   id: string
+  publicId: string
   postId: string
+  postPublicId: string
   body: string
   author: { name: string }
   createdAt: string

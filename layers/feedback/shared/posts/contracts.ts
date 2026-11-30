@@ -10,6 +10,7 @@ export type FeedbackTag = {
 export type FeedbackPostSummary = {
   tags: FeedbackTag[]
   id: string
+  publicId: string
   title: string
   excerpt: string
   lockedAt: string | null

@@ -135,7 +135,7 @@ test('removing categories preserves posts, assigned tags and business events', a
     )
     const tags = (await database.query('select * from feedback_post_tag order by tag_id')).rows
     const events = (await database.query('select * from event_log')).rows
-    await applyMigrations(database, 9)
+    await applyMigrations(database, 9, 10)
     const { category_id: _categoryId, ...expected } = post
     assert.deepEqual((await database.query('select * from feedback_post')).rows, [expected])
     assert.deepEqual(

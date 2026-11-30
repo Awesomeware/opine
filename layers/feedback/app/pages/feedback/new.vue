@@ -26,9 +26,9 @@ const {
 const errorSummary = ref<InstanceType<typeof Notice> | null>(null)
 
 async function publish() {
-  const id = await submission.publish()
-  if (id) {
-    await navigateTo(`/feedback/${id}`)
+  const publicId = await submission.publish()
+  if (publicId) {
+    await navigateTo(`/feedback/${publicId}`)
   } else if (message.value) {
     await nextTick()
     errorSummary.value?.focus()

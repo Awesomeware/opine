@@ -8,7 +8,7 @@ import { useRequestScope } from '../../composables/useRequestScope'
 
 /** Owns one mounted account/post form; remount on either change. */
 export function useCommentComposer(
-  props: { postId: string; owner: string | null },
+  props: { postId: string; postPublicId: string; owner: string | null },
   submitted: () => Promise<void>,
 ) {
   const route = useRoute()
@@ -53,9 +53,9 @@ export function useCommentComposer(
       body.value = ''
       type.value = ''
       await navigateTo({
-        path: `/feedback/${props.postId}`,
-        query: { ...route.query, response: undefined, comment: result.id },
-        hash: `#comment-${result.id}`,
+        path: `/feedback/${props.postPublicId}`,
+        query: { ...route.query, response: undefined, comment: result.publicId },
+        hash: `#comment-${result.publicId}`,
       })
       if (scope.isActive()) {
         await submitted()

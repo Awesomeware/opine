@@ -37,12 +37,18 @@ test('a member publishes feedback and shares a public link', async ({
       .getByLabel('Suggested improvement')
       .fill('Help us find nearby players so we can spend more time adventuring together.')
     await page.getByRole('button', { name: 'Submit feedback', exact: true }).click()
-    await page.waitForURL(/\/feedback\/[0-9a-f-]{36}$/)
+    await page.waitForURL(/\/feedback\/[A-Za-z0-9_-]{12}$/)
     await expect(
       page.getByRole('heading', { name: 'Getting a group together takes most of my evening' }),
     ).toBeVisible()
     const path = new URL(page.url()).pathname
-    const postId = path.split('/').at(-1)!
+    const publicId = path.split('/').at(-1)!
+    const [post] = await getDatabase()
+      .select()
+      .from(feedbackPost)
+      .where(eq(feedbackPost.publicId, publicId))
+    expect(post).toBeDefined()
+    const postId = post!.id
     const [follow] = await getDatabase()
       .select()
       .from(feedbackFollow)

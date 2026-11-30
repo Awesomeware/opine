@@ -8,6 +8,7 @@ import { useFeedbackFollowing } from '../../subscriptions/composables/useFeedbac
 
 const props = defineProps<{
   postId: string
+  postPublicId: string
   owner: string | null
   lockedAt: string | null
   focusModeration?: boolean
@@ -71,9 +72,9 @@ async function publishResponse() {
             v-if="outcome.statusResponse"
             class="status-explanation"
             :to="{
-              path: `/feedback/${postId}`,
-              query: { response: outcome.statusResponse.id },
-              hash: `#response-${outcome.statusResponse.id}`,
+              path: `/feedback/${postPublicId}`,
+              query: { response: outcome.statusResponse.publicId },
+              hash: `#response-${outcome.statusResponse.publicId}`,
             }"
           >
             Why this status?

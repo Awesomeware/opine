@@ -7,6 +7,8 @@ const meta = {
     featured: true,
     response: {
       id: '00000000-0000-4000-8000-000000000002',
+      publicId: 'response1234',
+      postPublicId: 'grouping1234',
       postId: '00000000-0000-4000-8000-000000000001',
       author: { name: 'Community team' },
       body: "We want travel to remain meaningful. We're looking into where group formation takes the most time. Which part tends to hold your group up?",

@@ -8,7 +8,7 @@ import { validateOfficialResponseInput } from '../../../shared/review/input'
 
 /** Keeps publication fields and conflict review scoped to one mounted account/post. */
 export function useOfficialPublication(
-  props: { postId: string; owner: string | null },
+  props: { postId: string; postPublicId: string; owner: string | null },
   published: () => void,
 ) {
   const outcome = ref<FeedbackOutcome | null>(null)
@@ -90,9 +90,9 @@ export function useOfficialPublication(
       }
       published()
       await navigateTo({
-        path: `/feedback/${props.postId}`,
-        query: { response: result.id },
-        hash: `#response-${result.id}`,
+        path: `/feedback/${props.postPublicId}`,
+        query: { response: result.publicId },
+        hash: `#response-${result.publicId}`,
       })
     } catch (failure) {
       if (!scope.isActive()) {

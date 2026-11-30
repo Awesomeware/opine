@@ -7,6 +7,7 @@ const meta = {
   args: {
     post: {
       id: 'example-grouping',
+      publicId: 'grouping1234',
       tags: [
         { id: 'gameplay', name: 'Gameplay', icon: '🕹️', isActive: true, version: 1 },
         { id: 'ui', name: 'UI', icon: '💻', isActive: true, version: 1 },

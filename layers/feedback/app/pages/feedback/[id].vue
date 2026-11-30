@@ -62,7 +62,7 @@ function finishEditing() {
 async function copyLink() {
   try {
     await navigator.clipboard.writeText(
-      new URL(`/feedback/${post.value?.id}`, window.location.origin).href,
+      new URL(`/feedback/${post.value?.publicId}`, window.location.origin).href,
     )
     shareMessage.value = 'Link copied.'
   } catch {
@@ -93,6 +93,7 @@ async function copyLink() {
       :focus-moderation="focusModeration"
       @moderation-focused="focusModeration = false"
       :post-id="post.id"
+      :post-public-id="post.publicId"
       :owner="owner"
       @published="refreshPublished"
       @locked="updateLock"
@@ -157,6 +158,7 @@ async function copyLink() {
       :key="`${post.id}.${owner}.${post.lockedAt}`"
       :locked="!!post.lockedAt"
       :post-id="post.id"
+      :post-public-id="post.publicId"
       :owner="owner"
     />
   </main>

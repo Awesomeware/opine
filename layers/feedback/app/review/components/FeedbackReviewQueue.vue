@@ -82,7 +82,7 @@ async function loadMore() {
     <li v-for="post in posts" :key="post.id" tabindex="-1">
       <FeedbackPostRow :post="post">
         <template #title>
-          <NuxtLink :to="`/feedback/${post.id}`">{{ post.title }}</NuxtLink>
+          <NuxtLink :to="`/feedback/${post.publicId}`">{{ post.title }}</NuxtLink>
         </template>
       </FeedbackPostRow>
     </li>

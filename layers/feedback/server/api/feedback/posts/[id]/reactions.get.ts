@@ -1,8 +1,15 @@
-import { feedbackParam, feedbackResponse, feedbackViewer } from '../../../../http.ts'
+import { resolvePostId } from '../../../../resource-ids.ts'
+import {
+  feedbackResourceParam,
+  requireFeedbackId,
+  feedbackResponse,
+  feedbackViewer,
+} from '../../../../http.ts'
 import { getReactions } from '../../../../discussion/reactions.ts'
 
 export default defineEventHandler(async (event) => {
-  const id = feedbackParam(event, 'id')
+  const idReference = feedbackResourceParam(event, 'id')
   const access = await feedbackViewer(event)
+  const id = requireFeedbackId(await resolvePostId(idReference))
   return feedbackResponse(event, getReactions(id, access?.user.id))
 })

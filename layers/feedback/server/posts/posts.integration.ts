@@ -64,6 +64,7 @@ test('submission persists the author follow and exposes only public author infor
     [
       'lockedAt',
       'id',
+      'publicId',
       'title',
       'tags',
       'description',
@@ -371,4 +372,49 @@ test('search combines literal text, any selected tags and status without duplica
   )
   assert.equal((await listPosts({ q: "' OR true --" })).posts.length, 0)
   assert.equal((await listPosts({ tags: ['missing tag'] })).posts.length, 0)
+})
+
+test('post creation retries public ID collisions and stops after five attempts', async (t) => {
+  const existingAuthor = await createMember()
+  const existing = await createFeedbackPost({ authorId: existingAuthor.user.id })
+  const author = await createMember()
+  const original = feedbackPost.publicId.defaultFn!
+  let attempts = 0
+  const descriptor = Object.getOwnPropertyDescriptor(feedbackPost.publicId, 'defaultFn')!
+  t.after(() => Object.defineProperty(feedbackPost.publicId, 'defaultFn', descriptor))
+  Object.defineProperty(feedbackPost.publicId, 'defaultFn', {
+    value: () => (++attempts < 3 ? existing.publicId : original()),
+  })
+  const result = await createPost(author.user.id, {
+    title: 'Retry collision',
+    description: 'A new post',
+    desiredImprovement: null,
+  })
+  assert.equal(attempts, 3)
+  assert.notEqual(result.publicId, existing.publicId)
+  assert.equal((await getPost(result.id))?.publicId, result.publicId)
+
+  const otherAuthor = await createMember()
+  attempts = 0
+  Object.defineProperty(feedbackPost.publicId, 'defaultFn', {
+    value: () => {
+      attempts++
+      return existing.publicId
+    },
+  })
+  await assert.rejects(
+    createPost(otherAuthor.user.id, {
+      title: 'Exhaust collisions',
+      description: 'No partial post',
+      desiredImprovement: null,
+    }),
+    (error: unknown) => error instanceof FeedbackWriteError && error.statusCode === 503,
+  )
+  assert.equal(attempts, 5)
+  assert.equal((await getDatabase().select().from(feedbackPost)).length, 2)
+  assert.equal(
+    (await getDatabase().select().from(eventLog).where(eq(eventLog.actorId, otherAuthor.user.id)))
+      .length,
+    0,
+  )
 })

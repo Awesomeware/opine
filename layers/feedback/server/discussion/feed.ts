@@ -40,6 +40,7 @@ export async function listDiscussion(
               .select(responseFields)
               .from(t)
               .innerJoin(user, eq(user.id, t.authorId))
+              .innerJoin(feedbackPost, eq(feedbackPost.id, t.postId))
               .where(and(eq(t.postId, postId), cursorCondition(t, cursor, 'asc')))
               .orderBy(asc(t.createdAt), asc(t.id))
               .limit(limit + 1)

@@ -6,6 +6,7 @@ import { lockPost, updatePostWorkflow } from '../posts/workflow.ts'
 import { feedbackComment, feedbackOfficialResponse } from '../schema.ts'
 import { lockActorCreations, enforceContributionLimit } from '../write-repository.ts'
 import { notifyFollowers } from '../subscriptions/notifications.ts'
+import { FeedbackWriteError } from '../writes.ts'
 import { checkWorkflowVersion } from './guards.ts'
 
 export async function publishResponse(
@@ -44,17 +45,28 @@ export async function publishResponse(
       ),
     )
     const changed = input.status !== undefined && input.status !== post.status
-    const [response] = await transaction
-      .insert(feedbackOfficialResponse)
-      .values({
-        postId,
-        authorId: actorId,
-        body: input.body,
-        createdAt,
-        previousStatus: changed ? post.status : null,
-        status: changed ? input.status : null,
-      })
-      .returning({ id: feedbackOfficialResponse.id })
+    let response: { id: string; publicId: string } | undefined
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const [created] = await transaction
+        .insert(feedbackOfficialResponse)
+        .values({
+          postId,
+          authorId: actorId,
+          body: input.body,
+          createdAt,
+          previousStatus: changed ? post.status : null,
+          status: changed ? input.status : null,
+        })
+        .onConflictDoNothing({ target: feedbackOfficialResponse.publicId })
+        .returning({ publicId: feedbackOfficialResponse.publicId, id: feedbackOfficialResponse.id })
+      if (created) {
+        response = created
+        break
+      }
+    }
+    if (!response) {
+      throw new FeedbackWriteError(503, 'Unable to assign a public ID. Please try again.')
+    }
     const version = post.workflowVersion + 1
     await updatePostWorkflow(transaction, postId, version, {
       status: input.status ?? post.status,
@@ -62,10 +74,10 @@ export async function publishResponse(
     await appendEvent(transaction, {
       type: 'official_response.published',
       actorId,
-      details: { postId, responseId: response!.id },
+      details: { postId, responseId: response.id },
     })
-    await notifyFollowers(transaction, postId, response!.id, createdAt)
+    await notifyFollowers(transaction, postId, response.id, createdAt)
 
-    return { id: response!.id, version }
+    return { id: response.id, publicId: response.publicId, version }
   })
 }

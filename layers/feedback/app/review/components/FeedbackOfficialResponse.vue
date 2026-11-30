@@ -5,6 +5,8 @@ import { statusLabels } from '../../../shared/status'
 import FeedbackText from '../../components/FeedbackText.vue'
 import FeedbackStatusBadge from './FeedbackStatusBadge.vue'
 
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{
   response: OfficialResponse
   featured?: boolean
@@ -14,38 +16,41 @@ const props = defineProps<{
 
 const responseHref = computed(
   () =>
-    `/feedback/${props.response.postId}?response=${props.response.id}#response-${props.response.id}`,
+    `/feedback/${props.response.postPublicId}?response=${props.response.publicId}#response-${props.response.publicId}`,
 )
 </script>
 
 <template>
-  <article
-    :id="featured ? undefined : `response-${response.id}`"
-    class="official-response"
-    :class="{ linked }"
-  >
-    <p v-if="outside" class="outside">
-      Linked official response · outside the selected filter or current page
-    </p>
-    <header>
-      <component :is="featured ? 'h2' : 'h3'">Official response</component>
-      <FeedbackStatusBadge v-if="response.status" :status="response.status" />
-    </header>
-    <p class="response-byline">
-      <strong>{{ response.author.name }}</strong>
-      ·
-      <time :datetime="response.createdAt">
-        {{ new Date(response.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' }) }}
-      </time>
-    </p>
-    <FeedbackText :text="response.body" />
-    <footer>
-      <slot name="link" :href="responseHref"><a :href="responseHref">Response link</a></slot>
-      <span v-if="response.status && response.previousStatus" class="status-change">
-        {{ statusLabels[response.previousStatus] }} → {{ statusLabels[response.status] }}
-      </span>
-    </footer>
-  </article>
+  <div :id="featured ? undefined : `response-${response.publicId}`">
+    <article
+      v-bind="$attrs"
+      :id="featured ? undefined : `response-${response.id}`"
+      class="official-response"
+      :class="{ linked }"
+    >
+      <p v-if="outside" class="outside">
+        Linked official response · outside the selected filter or current page
+      </p>
+      <header>
+        <component :is="featured ? 'h2' : 'h3'">Official response</component>
+        <FeedbackStatusBadge v-if="response.status" :status="response.status" />
+      </header>
+      <p class="response-byline">
+        <strong>{{ response.author.name }}</strong>
+        ·
+        <time :datetime="response.createdAt">
+          {{ new Date(response.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' }) }}
+        </time>
+      </p>
+      <FeedbackText :text="response.body" />
+      <footer>
+        <slot name="link" :href="responseHref"><a :href="responseHref">Response link</a></slot>
+        <span v-if="response.status && response.previousStatus" class="status-change">
+          {{ statusLabels[response.previousStatus] }} → {{ statusLabels[response.status] }}
+        </span>
+      </footer>
+    </article>
+  </div>
 </template>
 
 <style scoped>

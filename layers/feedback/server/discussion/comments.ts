@@ -25,24 +25,39 @@ export async function createComment(actorId: string, postId: string, input: Comm
       fallback: 10,
     })
 
-    const [comment] = await transaction
-      .insert(feedbackComment)
-      .values({
-        postId,
-        authorId: actorId,
-        body: input.body,
-        type: input.type,
-        // A waiting transaction must appear after the response it follows.
-        createdAt: sql`greatest(clock_timestamp(), coalesce((select max(created_at) + interval '1 millisecond' from ${feedbackOfficialResponse} where post_id = ${postId}::uuid), clock_timestamp()))`,
-      })
-      .returning({ id: feedbackComment.id, version: feedbackComment.version })
+    let comment: { id: string; publicId: string; version: number } | undefined
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const [created] = await transaction
+        .insert(feedbackComment)
+        .values({
+          postId,
+          authorId: actorId,
+          body: input.body,
+          type: input.type,
+          // A waiting transaction must appear after the response it follows.
+          createdAt: sql`greatest(clock_timestamp(), coalesce((select max(created_at) + interval '1 millisecond' from ${feedbackOfficialResponse} where post_id = ${postId}::uuid), clock_timestamp()))`,
+        })
+        .onConflictDoNothing({ target: feedbackComment.publicId })
+        .returning({
+          publicId: feedbackComment.publicId,
+          id: feedbackComment.id,
+          version: feedbackComment.version,
+        })
+      if (created) {
+        comment = created
+        break
+      }
+    }
+    if (!comment) {
+      throw new FeedbackWriteError(503, 'Unable to assign a public ID. Please try again.')
+    }
 
     await appendEvent(transaction, {
       type: 'comment.created',
       actorId,
-      details: { postId, commentId: comment!.id, version: comment!.version },
+      details: { postId, commentId: comment.id, version: comment.version },
     })
-    return comment!
+    return comment
   })
 }
 
@@ -99,6 +114,8 @@ export async function editComment(
 function commentFields(viewerId?: string) {
   return {
     id: feedbackComment.id,
+    publicId: feedbackComment.publicId,
+    postPublicId: feedbackPost.publicId,
     postId: feedbackComment.postId,
     body: feedbackComment.body,
     type: feedbackComment.type,

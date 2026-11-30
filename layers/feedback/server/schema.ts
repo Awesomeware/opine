@@ -15,12 +15,14 @@ import {
 import { user } from '../../auth/server/schema.ts'
 import { contributionTypes } from '../shared/discussion/contribution-types.ts'
 import { postStatuses } from '../shared/status.ts'
+import { createPublicId } from './public-id.ts'
 
 export const feedbackStatus = pgEnum('feedback_status', postStatuses)
 export const feedbackPost = pgTable(
   'feedback_post',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    publicId: text('public_id').notNull().$defaultFn(createPublicId),
     authorId: text('author_id')
       .notNull()
       .references(() => user.id, { onDelete: 'restrict' }),
@@ -38,6 +40,8 @@ export const feedbackPost = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex('feedback_post_public_id_unique').on(table.publicId),
+    check('feedback_post_public_id_valid', sql`${table.publicId} ~ '^[A-Za-z0-9_-]{12}$'`),
     check('feedback_post_version_positive', sql`${table.version} > 0`),
     index('feedback_post_newest_idx').on(table.createdAt.desc(), table.id.desc()),
     index('feedback_post_status_newest_idx').on(
@@ -84,6 +88,7 @@ export const feedbackComment = pgTable(
   'feedback_comment',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    publicId: text('public_id').notNull().$defaultFn(createPublicId),
     postId: uuid('post_id')
       .notNull()
       .references(() => feedbackPost.id, { onDelete: 'restrict' }),
@@ -97,6 +102,8 @@ export const feedbackComment = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex('feedback_comment_public_id_unique').on(table.publicId),
+    check('feedback_comment_public_id_valid', sql`${table.publicId} ~ '^[A-Za-z0-9_-]{12}$'`),
     check(
       'feedback_comment_body_valid',
       sql`char_length(btrim(${table.body})) between 1 and 10000 and char_length(${table.body}) <= 10000`,
@@ -137,6 +144,7 @@ export const feedbackOfficialResponse = pgTable(
   'feedback_official_response',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    publicId: text('public_id').notNull().$defaultFn(createPublicId),
     postId: uuid('post_id')
       .notNull()
       .references(() => feedbackPost.id, { onDelete: 'restrict' }),
@@ -149,6 +157,11 @@ export const feedbackOfficialResponse = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex('feedback_official_response_public_id_unique').on(table.publicId),
+    check(
+      'feedback_official_response_public_id_valid',
+      sql`${table.publicId} ~ '^[A-Za-z0-9_-]{12}$'`,
+    ),
     check(
       'feedback_response_body_valid',
       sql`char_length(btrim(${table.body})) between 1 and 10000 and char_length(${table.body}) <= 10000`,

@@ -11,7 +11,7 @@ defineProps<{ post: FeedbackPostSummary }>()
   <article class="post-row">
     <div class="post-content">
       <h2>
-        <slot name="title"><a :href="`/feedback/${post.id}`">{{ post.title }}</a></slot>
+        <slot name="title"><a :href="`/feedback/${post.publicId}`">{{ post.title }}</a></slot>
       </h2>
       <p class="row-excerpt">{{ post.excerpt }}</p>
       <FeedbackTags :tags="post.tags" />

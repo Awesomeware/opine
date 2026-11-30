@@ -112,7 +112,7 @@ export function useFeedbackSubmission() {
         return
       }
 
-      return post.id
+      return post.publicId
     } catch (error: unknown) {
       if (!isCurrent()) {
         return

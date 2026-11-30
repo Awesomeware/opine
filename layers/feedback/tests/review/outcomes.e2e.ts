@@ -86,7 +86,7 @@ test('a typed contribution receives an official outcome and followers can read i
     await expect(page.locator(`#comment-${commentId}`)).toBeVisible()
     await page.evaluate(() => Reflect.set(window, 'opineResponseNavigationMarker', 'same-document'))
     await outcome.getByRole('link', { name: 'Response link', exact: true }).click()
-    await expect(page).toHaveURL(new RegExp(`response=${first.id}`))
+    await expect(page).toHaveURL(new RegExp(`response=${first.publicId}`))
     await expect(page.locator(`#response-${first.id}`)).toBeVisible()
     expect(await page.evaluate(() => Reflect.get(window, 'opineResponseNavigationMarker'))).toBe(
       'same-document',
@@ -157,7 +157,7 @@ test('a typed contribution receives an official outcome and followers can read i
     await page.goto('/feedback/notifications')
     await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible()
     await page.getByRole('link', { name: /Make group invitations clearer/ }).click()
-    await expect(page).toHaveURL(new RegExp(`response=${first.id}`))
+    await expect(page).toHaveURL(new RegExp(`response=${first.publicId}`))
     await expect(page.locator(`#response-${first.id}`)).toContainText(first.body)
     await page.goto('/feedback/notifications')
     await page.getByRole('button', { name: 'Mark as read', exact: true }).click()

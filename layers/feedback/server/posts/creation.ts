@@ -17,20 +17,31 @@ export async function createPost(authorId: string, input: PostInput) {
 
     const { tagIds, ...postInput } = input
     const createdAt = new Date()
-    const [post] = await transaction
-      .insert(feedbackPost)
-      .values({ ...postInput, authorId, createdAt, updatedAt: createdAt })
-      .returning({ id: feedbackPost.id })
+    let post: { id: string; publicId: string } | undefined
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const [created] = await transaction
+        .insert(feedbackPost)
+        .values({ ...postInput, authorId, createdAt, updatedAt: createdAt })
+        .onConflictDoNothing({ target: feedbackPost.publicId })
+        .returning({ publicId: feedbackPost.publicId, id: feedbackPost.id })
+      if (created) {
+        post = created
+        break
+      }
+    }
+    if (!post) {
+      throw new FeedbackWriteError(503, 'Unable to assign a public ID. Please try again.')
+    }
 
-    await replacePostTags(transaction, post!.id, tagIds ?? [])
+    await replacePostTags(transaction, post.id, tagIds ?? [])
     await appendEvent(transaction, {
       type: 'post.created',
       actorId: authorId,
-      details: { postId: post!.id },
+      details: { postId: post.id },
     })
-    await followPost(transaction, post!.id, authorId)
+    await followPost(transaction, post.id, authorId)
 
-    return post!
+    return post
   })
 }
 

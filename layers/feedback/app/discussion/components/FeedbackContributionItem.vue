@@ -6,7 +6,9 @@ import type { FeedbackComment } from '../../../shared/discussion/contracts'
 import { contributionLabels } from '../../../shared/discussion/contribution-types'
 import FeedbackCommentEditor from './FeedbackCommentEditor.vue'
 
-const props = defineProps<{
+defineOptions({ inheritAttrs: false })
+
+defineProps<{
   comment: FeedbackComment
   owner: string | null
   linked: boolean
@@ -15,7 +17,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ saved: [] }>()
 const route = useRoute()
-const postId = props.comment.postId
 const editing = ref(false)
 const editButton = ref<InstanceType<typeof Button> | null>(null)
 
@@ -31,64 +32,66 @@ function saved() {
 }
 </script>
 <template>
-  <article :id="`comment-${comment.id}`" class="comment" :class="{ linked }">
-    <p v-if="outside" class="field-help">
-      Linked comment ·
-      {{ outsideFilter ? 'outside the selected filter' : 'outside the current page' }}
-    </p>
-    <header class="comment-header">
-      <span class="author-initial" aria-hidden="true">
-        {{ comment.author.name.trim().slice(0, 1).toUpperCase() }}
-      </span>
-      <strong>{{ comment.author.name }}</strong>
-      <span class="contribution-label">
-        <FeedbackContributionIcon v-if="comment.type" :type="comment.type" />
-        {{ comment.type ? contributionLabels[comment.type] : 'Unspecified' }}
-      </span>
-      <time :datetime="comment.createdAt" :title="new Date(comment.createdAt).toLocaleString()">
-        {{
-          new Date(comment.createdAt).toLocaleDateString(undefined, {
-            month: 'short',
-            day: 'numeric',
-          })
-        }}
-      </time>
-      <span v-if="comment.editedAt" :title="new Date(comment.editedAt).toLocaleString()">
-        Edited
-      </span>
-    </header>
-    <p v-if="!comment.type" class="field-help">
-      This comment was posted before contribution types were introduced.
-    </p>
-    <FeedbackCommentEditor
-      v-if="editing && owner"
-      :owner="owner"
-      :comment="comment"
-      @saved="saved"
-      @cancel="closeEditor"
-    />
-    <FeedbackText v-else :text="comment.body" />
-    <div class="comment-actions">
-      <NuxtLink
-        :to="{
-          path: `/feedback/${postId}`,
-          query: { ...route.query, response: undefined, comment: comment.id },
-          hash: `#comment-${comment.id}`,
-        }"
-      >
-        Comment link
-      </NuxtLink>
-      <Button
-        ref="editButton"
-        variant="quiet"
-        v-if="comment.canEdit && owner && !editing"
-        type="button"
-        @click="editing = true"
-      >
-        Edit comment
-      </Button>
-    </div>
-  </article>
+  <div :id="`comment-${comment.publicId}`">
+    <article v-bind="$attrs" :id="`comment-${comment.id}`" class="comment" :class="{ linked }">
+      <p v-if="outside" class="field-help">
+        Linked comment ·
+        {{ outsideFilter ? 'outside the selected filter' : 'outside the current page' }}
+      </p>
+      <header class="comment-header">
+        <span class="author-initial" aria-hidden="true">
+          {{ comment.author.name.trim().slice(0, 1).toUpperCase() }}
+        </span>
+        <strong>{{ comment.author.name }}</strong>
+        <span class="contribution-label">
+          <FeedbackContributionIcon v-if="comment.type" :type="comment.type" />
+          {{ comment.type ? contributionLabels[comment.type] : 'Unspecified' }}
+        </span>
+        <time :datetime="comment.createdAt" :title="new Date(comment.createdAt).toLocaleString()">
+          {{
+            new Date(comment.createdAt).toLocaleDateString(undefined, {
+              month: 'short',
+              day: 'numeric',
+            })
+          }}
+        </time>
+        <span v-if="comment.editedAt" :title="new Date(comment.editedAt).toLocaleString()">
+          Edited
+        </span>
+      </header>
+      <p v-if="!comment.type" class="field-help">
+        This comment was posted before contribution types were introduced.
+      </p>
+      <FeedbackCommentEditor
+        v-if="editing && owner"
+        :owner="owner"
+        :comment="comment"
+        @saved="saved"
+        @cancel="closeEditor"
+      />
+      <FeedbackText v-else :text="comment.body" />
+      <div class="comment-actions">
+        <NuxtLink
+          :to="{
+            path: `/feedback/${comment.postPublicId}`,
+            query: { ...route.query, response: undefined, comment: comment.publicId },
+            hash: `#comment-${comment.publicId}`,
+          }"
+        >
+          Comment link
+        </NuxtLink>
+        <Button
+          ref="editButton"
+          variant="quiet"
+          v-if="comment.canEdit && owner && !editing"
+          type="button"
+          @click="editing = true"
+        >
+          Edit comment
+        </Button>
+      </div>
+    </article>
+  </div>
 </template>
 <style scoped>
 .comment {

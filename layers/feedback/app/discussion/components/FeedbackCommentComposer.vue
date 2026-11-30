@@ -3,7 +3,12 @@ import { nextTick, ref } from 'vue'
 import Notice from '../../../../ui/app/components/Notice.vue'
 import { useCommentComposer } from '../composables/useCommentComposer'
 
-const props = defineProps<{ postId: string; owner: string | null; refresh: () => Promise<void> }>()
+const props = defineProps<{
+  postId: string
+  postPublicId: string
+  owner: string | null
+  refresh: () => Promise<void>
+}>()
 const { body, type, busy, message, fieldErrors, expired, signIn, submitComment } =
   useCommentComposer(props, props.refresh)
 const commentInput = ref<HTMLTextAreaElement | null>(null)

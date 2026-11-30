@@ -135,7 +135,7 @@ test('feedback rows preserve the public link, status, and long text on narrow sc
   await page.goto(story('feedback-postrow--long-content'))
   const row = page.getByRole('article')
   await expect(row.getByRole('heading', { level: 2 })).toBeVisible()
-  await expect(row.getByRole('link')).toHaveAttribute('href', '/feedback/example-grouping')
+  await expect(row.getByRole('link')).toHaveAttribute('href', '/feedback/grouping1234')
   await expect(row).toContainText('Planned')
   await expect(row).toContainText('Gameplay')
   await expect(row.locator('time')).toHaveAttribute('datetime', '2026-11-20T12:00:00.000Z')
@@ -148,7 +148,7 @@ test('official responses preserve status explanations and stable links without i
   page,
 }) => {
   const responseId = '00000000-0000-4000-8000-000000000002'
-  const permalink = `/feedback/00000000-0000-4000-8000-000000000001?response=${responseId}#response-${responseId}`
+  const permalink = `/feedback/grouping1234?response=response1234#response-response1234`
   await page.goto(story('feedback-officialresponse--default'))
   const response = page.getByRole('article')
   await expect(
@@ -170,6 +170,7 @@ test('official responses preserve status explanations and stable links without i
   )
   await page.goto(story('feedback-officialresponse--linked'))
   await expect(response).toHaveAttribute('id', `response-${responseId}`)
+  await expect(page.locator('#response-response1234')).toContainText('Official response')
   await expect(response).toContainText(
     'Linked official response · outside the selected filter or current page',
   )

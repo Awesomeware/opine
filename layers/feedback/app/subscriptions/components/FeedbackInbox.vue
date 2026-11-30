@@ -82,9 +82,9 @@ async function loadMore() {
       <h2>
         <NuxtLink
           :to="{
-            path: `/feedback/${notification.postId}`,
-            query: { response: notification.responseId },
-            hash: `#response-${notification.responseId}`,
+            path: `/feedback/${notification.postPublicId}`,
+            query: { response: notification.responsePublicId },
+            hash: `#response-${notification.responsePublicId}`,
           }"
         >
           {{ notification.postTitle }}

@@ -1,3 +1,5 @@
+import { createPublicId } from '../public-id.ts'
+import { resolvePostId, resolveCommentId, resolveResponseId } from '../resource-ids.ts'
 import { defaultFeedbackTags } from '../posts/tags.ts'
 import { eq, sql } from 'drizzle-orm'
 import assert from 'node:assert/strict'
@@ -471,15 +473,15 @@ test('discussion pages use one snapshot when publication commits between source 
       await new Promise((resolve) => setTimeout(resolve, 10))
     }
     await writer.query(
-      `insert into feedback_comment (post_id, author_id, body, type, created_at)
-       values ($1, $2, 'Concurrent comment', 'context', '2026-01-01T00:00:00Z')`,
-      [post.id, author.user.id],
+      `insert into feedback_comment (post_id, author_id, body, type, created_at, public_id)
+       values ($1, $2, 'Concurrent comment', 'context', '2026-01-01T00:00:00Z', $3)`,
+      [post.id, author.user.id, createPublicId()],
     )
     await writer.query(
-      `insert into feedback_official_response (post_id, author_id, body, created_at)
-       values ($1, $2, 'First response', '2026-01-01T00:00:01Z'),
-              ($1, $2, 'Second response', '2026-01-01T00:00:02Z')`,
-      [post.id, manager.user.id],
+      `insert into feedback_official_response (post_id, author_id, body, created_at, public_id)
+       values ($1, $2, 'First response', '2026-01-01T00:00:01Z', $3),
+              ($1, $2, 'Second response', '2026-01-01T00:00:02Z', $4)`,
+      [post.id, manager.user.id, createPublicId(), createPublicId()],
     )
     await writer.query('commit')
     assert.deepEqual(await pending, { entries: [], nextCursor: null })
@@ -702,4 +704,76 @@ test('a contribution waiting on moderation observes the committed lock or archiv
   } finally {
     await blocker.end()
   }
+})
+
+test('public references resolve scoped resources and archived posts remain unavailable', async () => {
+  const { author, manager, post } = await discussion()
+  const otherPost = await createFeedbackPost({ authorId: author.user.id })
+  const comment = await createComment(author.user.id, post.id, {
+    body: 'A comment',
+    type: 'context',
+  })
+  const response = await publishResponse(manager.user.id, post.id, {
+    body: 'A response',
+    version: 1,
+  })
+
+  assert.equal(await resolvePostId(post.publicId), post.id)
+  assert.equal(await resolvePostId(post.id), post.id)
+  assert.equal(await resolveCommentId(post.id, comment.publicId), comment.id)
+  assert.equal(await resolveResponseId(post.id, response.publicId), response.id)
+  assert.equal(await resolveCommentId(otherPost.id, comment.publicId), undefined)
+  assert.equal(await resolveResponseId(otherPost.id, response.publicId), undefined)
+  assert.equal(await resolvePostId('MissingId123'), undefined)
+  assert.equal((await getComment(post.id, comment.id))?.postPublicId, post.publicId)
+  assert.equal((await getOfficialResponse(post.id, response.id))?.postPublicId, post.publicId)
+
+  await archivePost(manager.user.id, post.id)
+  assert.equal(await resolvePostId(post.publicId), undefined)
+  assert.equal(await getComment(post.id, comment.id), undefined)
+  assert.equal(await getOfficialResponse(post.id, response.id), undefined)
+})
+
+test('comment and official response creation retry only public ID collisions', async (t) => {
+  const { author, manager, post } = await discussion()
+  const comment = await createComment(author.user.id, post.id, {
+    body: 'First comment',
+    type: 'context',
+  })
+  const response = await publishResponse(manager.user.id, post.id, {
+    body: 'First response',
+    version: 1,
+  })
+  const originalComment = feedbackComment.publicId.defaultFn!
+  const originalResponse = feedbackOfficialResponse.publicId.defaultFn!
+  let commentAttempts = 0
+  let responseAttempts = 0
+  const commentDescriptor = Object.getOwnPropertyDescriptor(feedbackComment.publicId, 'defaultFn')!
+  const responseDescriptor = Object.getOwnPropertyDescriptor(
+    feedbackOfficialResponse.publicId,
+    'defaultFn',
+  )!
+  t.after(() => {
+    Object.defineProperty(feedbackComment.publicId, 'defaultFn', commentDescriptor)
+    Object.defineProperty(feedbackOfficialResponse.publicId, 'defaultFn', responseDescriptor)
+  })
+  Object.defineProperty(feedbackComment.publicId, 'defaultFn', {
+    value: () => (++commentAttempts === 1 ? comment.publicId : originalComment()),
+  })
+  Object.defineProperty(feedbackOfficialResponse.publicId, 'defaultFn', {
+    value: () => (++responseAttempts === 1 ? response.publicId : originalResponse()),
+  })
+  const nextComment = await createComment(author.user.id, post.id, {
+    body: 'Next comment',
+    type: 'context',
+  })
+  const nextResponse = await publishResponse(manager.user.id, post.id, {
+    body: 'Next response',
+    version: 2,
+  })
+  assert.equal(commentAttempts, 2)
+  assert.equal(responseAttempts, 2)
+  assert.notEqual(nextComment.publicId, comment.publicId)
+  assert.notEqual(nextResponse.publicId, response.publicId)
+  assert.equal((await getOutcome(post.id)).version, 3)
 })

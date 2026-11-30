@@ -10,6 +10,7 @@ export const publicPostFields = {
   tags: postTagsField,
   lockedAt: feedbackPost.lockedAt,
   id: feedbackPost.id,
+  publicId: feedbackPost.publicId,
   title: feedbackPost.title,
   status: feedbackPost.status,
   createdAt: feedbackPost.createdAt,

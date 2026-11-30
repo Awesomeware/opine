@@ -461,7 +461,10 @@ test('members submit and edit comments, then review conflicting post edits', asy
     await comment.getByRole('button', { name: 'Edit comment', exact: true }).click()
     const revisedComment = 'I support this idea, especially a configurable indicator.'
     await comment.getByLabel('Edit comment', { exact: true }).fill(revisedComment)
-    const releaseEdit = await holdResponse(page, `${base}/comments/${commentId}`, 'PATCH')
+    const { comment: savedComment } = await (
+      await request.get(`${base}/comments/${commentId}`)
+    ).json()
+    const releaseEdit = await holdResponse(page, `${base}/comments/${savedComment.id}`, 'PATCH')
     pendingResponses.push(releaseEdit)
     await comment.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(comment.getByLabel('Edit comment', { exact: true })).not.toBeEditable()

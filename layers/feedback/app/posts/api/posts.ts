@@ -7,7 +7,11 @@ export function getPost(id: string) {
 }
 
 export function createPost(body: PostInput) {
-  return $fetch<{ id: string }>('/api/feedback/posts', { method: 'POST', body, retry: 0 })
+  return $fetch<{ id: string; publicId: string }>('/api/feedback/posts', {
+    method: 'POST',
+    body,
+    retry: 0,
+  })
 }
 
 export function editPost(id: string, body: PostEditInput) {

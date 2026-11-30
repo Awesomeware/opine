@@ -240,7 +240,7 @@ test('optional tags persist after an uncertain submission and author tag-only ed
     await postRow
       .getByRole('link', { name: 'Make navigation clearer with optional tags', exact: true })
       .click()
-    await page.waitForURL(/\/feedback\/[0-9a-f-]{36}$/)
+    await page.waitForURL(/\/feedback\/[A-Za-z0-9_-]{12}$/)
     const postId = new URL(page.url()).pathname.split('/').at(-1)!
     expect(
       await database

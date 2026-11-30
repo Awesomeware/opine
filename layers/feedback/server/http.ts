@@ -33,6 +33,25 @@ export function feedbackParam(event: H3Event, name: string) {
   return id
 }
 
+/** Validate route syntax before authorization; resolve resource references afterward. */
+export function feedbackResourceParam(event: H3Event, name: string) {
+  const reference = getRouterParam(event, name)
+  if (
+    typeof reference !== 'string' ||
+    (!isUuid(reference) && !/^[A-Za-z0-9_-]{12}$/.test(reference))
+  ) {
+    throw createError({ statusCode: 404, statusMessage: 'Feedback or comment not found.' })
+  }
+  return reference
+}
+
+export function requireFeedbackId(id: string | undefined) {
+  if (!id) {
+    throw createError({ statusCode: 404, statusMessage: 'Feedback or comment not found.' })
+  }
+  return id
+}
+
 export function validated<T>(
   parsed: { success: true; data: T } | { success: false; fieldErrors: object },
 ): T {

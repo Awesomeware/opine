@@ -5,7 +5,9 @@ export type ReactionKind = 'agree' | 'disagree'
 export type FeedbackReactions = { agree: number; disagree: number; mine: ReactionKind | null }
 export type FeedbackComment = {
   id: string
+  publicId: string
   postId: string
+  postPublicId: string
   body: string
   type: ContributionType | null
   author: { name: string }

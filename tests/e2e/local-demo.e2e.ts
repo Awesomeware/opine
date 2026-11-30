@@ -15,8 +15,15 @@ test.afterEach(() => resetDatabase(databaseName))
 
 test('local demo login opens populated manager queues and allows moderation', async ({
   page,
+  request,
 }, testInfo) => {
   await seedExampleData({ localDemo: true })
+  const publicIds = await Promise.all(
+    localDemoPostIds.map(async (id) => {
+      const { post } = await (await request.get(`/api/feedback/posts/${id}`)).json()
+      return post.publicId as string
+    }),
+  )
   const login = await startLocalDemoLogin()
   try {
     expect(login.managerUrl).not.toBeNull()
@@ -26,7 +33,7 @@ test('local demo login opens populated manager queues and allows moderation', as
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(page).toHaveURL('/feedback/review')
     await expect(page.getByLabel('Status', { exact: true })).toHaveValue('new')
-    await expect(page.locator(`a[href="/feedback/${localDemoPostIds[0]}"]`)).toBeVisible()
+    await expect(page.locator(`a[href="/feedback/${publicIds[0]}"]`)).toBeVisible()
 
     await expect(page.getByRole('heading', { name: 'Awaiting review', exact: true })).toBeVisible()
     await expect(page.locator('ol.feedback-list')).toHaveCSS('list-style-type', 'none')
@@ -45,8 +52,8 @@ test('local demo login opens populated manager queues and allows moderation', as
     await expect(apply).toBeFocused()
     await expect(page.getByRole('heading', { name: 'Needs follow-up', exact: true })).toBeVisible()
     await page.setViewportSize({ width: 1280, height: 720 })
-    await expect(page.locator(`a[href="/feedback/${localDemoPostIds[1]}"]`)).toBeVisible()
-    await expect(page.locator(`a[href="/feedback/${localDemoPostIds[0]}"]`)).toHaveCount(0)
+    await expect(page.locator(`a[href="/feedback/${publicIds[1]}"]`)).toBeVisible()
+    await expect(page.locator(`a[href="/feedback/${publicIds[0]}"]`)).toHaveCount(0)
 
     await page.goto(`/feedback/${localDemoPostIds[2]}`)
     await page.getByRole('button', { name: 'Unlock feedback', exact: true }).click()

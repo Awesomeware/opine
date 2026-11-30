@@ -20,6 +20,8 @@ export async function listNotifications(
         .select({
           id: t.id,
           postId: feedbackPost.id,
+          postPublicId: feedbackPost.publicId,
+          responsePublicId: feedbackOfficialResponse.publicId,
           postTitle: feedbackPost.title,
           responseId: t.responseId,
           createdAt: t.createdAt,

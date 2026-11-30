@@ -9,7 +9,12 @@ import { useFeedbackDiscussion } from '../composables/useFeedbackDiscussion'
 import FeedbackContributionItem from './FeedbackContributionItem.vue'
 import FeedbackCommentComposer from './FeedbackCommentComposer.vue'
 
-const props = defineProps<{ postId: string; owner: string | null; locked: boolean }>()
+const props = defineProps<{
+  postId: string
+  postPublicId: string
+  owner: string | null
+  locked: boolean
+}>()
 const route = useRoute()
 const {
   entries,
@@ -34,9 +39,9 @@ const items = ref<HTMLDivElement | null>(null)
 watch([target, targetResponse], async () => {
   await nextTick()
   const id = targetResponse.value
-    ? `response-${targetResponse.value.id}`
+    ? `response-${targetResponse.value.publicId}`
     : target.value
-      ? `comment-${target.value.id}`
+      ? `comment-${target.value.publicId}`
       : null
   if (id) {
     document.getElementById(id)?.scrollIntoView({ block: 'center' })
@@ -55,7 +60,7 @@ async function loadMore() {
     // A linked entry can sit outside the page, so resolve the appended entry's visible position.
     const nextEntry = entries.value[previousCount]
     const index = nextEntry ? visibleEntries.value.indexOf(nextEntry) : -1
-    const firstNewItem = items.value?.children.item(index)
+    const firstNewItem = items.value?.children.item(index)?.querySelector('article')
     if (firstNewItem instanceof HTMLElement) {
       firstNewItem.focus()
     }
@@ -123,7 +128,10 @@ defineExpose({ refresh: retryComments, focusComposer })
           tabindex="-1"
           v-if="entry.kind === 'response'"
           :response="entry.response"
-          :linked="route.query.response === entry.response.id"
+          :linked="
+            route.query.response === entry.response.id ||
+            route.query.response === entry.response.publicId
+          "
           :outside="
             !entries.some(
               (item) => item.kind === 'response' && item.response.id === entry.response.id,
@@ -137,7 +145,10 @@ defineExpose({ refresh: retryComments, focusComposer })
           v-else
           :comment="entry.comment"
           :owner="owner"
-          :linked="route.query.comment === entry.comment.id"
+          :linked="
+            route.query.comment === entry.comment.id ||
+            route.query.comment === entry.comment.publicId
+          "
           :outside="
             target?.id === entry.comment.id &&
             !comments.some((comment) => comment.id === entry.comment.id)
@@ -154,6 +165,7 @@ defineExpose({ refresh: retryComments, focusComposer })
       v-if="!locked"
       ref="composer"
       :post-id="postId"
+      :post-public-id="postPublicId"
       :owner="owner"
       :refresh="loadComments"
     />
