@@ -19,7 +19,12 @@ function positiveInteger(name: string, fallback: number) {
 
 export function createAuth() {
   const baseURL = required('BETTER_AUTH_URL')
-  const url = new URL(baseURL)
+  let url: URL
+  try {
+    url = new URL(baseURL)
+  } catch {
+    throw new Error('BETTER_AUTH_URL must be a valid HTTP(S) origin.')
+  }
   if (!['http:', 'https:'].includes(url.protocol) || url.origin !== baseURL) {
     throw new Error('BETTER_AUTH_URL must be an HTTP(S) origin without a trailing slash.')
   }
@@ -29,6 +34,9 @@ export function createAuth() {
   const secret = required('BETTER_AUTH_SECRET')
   if (secret.length < 32) throw new Error('BETTER_AUTH_SECRET must contain at least 32 characters.')
 
+  const discordClientId = required('DISCORD_CLIENT_ID')
+  const discordClientSecret = required('DISCORD_CLIENT_SECRET')
+
   return betterAuth({
     appName: 'Opine',
     baseURL,
@@ -36,8 +44,8 @@ export function createAuth() {
     database: drizzleAdapter(getDatabase(), { provider: 'pg', schema, transaction: true }),
     socialProviders: {
       discord: {
-        clientId: required('DISCORD_CLIENT_ID'),
-        clientSecret: required('DISCORD_CLIENT_SECRET'),
+        clientId: discordClientId,
+        clientSecret: discordClientSecret,
       },
     },
     account: {

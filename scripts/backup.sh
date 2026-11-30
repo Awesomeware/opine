@@ -15,7 +15,10 @@ fi
 
 installation=$1
 backup=$2
-trap 'echo "Backup failed. The destination may be incomplete; use a new directory when retrying." >&2' ERR
+diagnostics=$(mktemp "${TMPDIR:-/tmp}/opine-backup.XXXXXX.log")
+chmod 600 "$diagnostics"
+phase='preflight checks'
+trap 'printf "Backup failed during %s. Private diagnostics: %s\n" "$phase" "$diagnostics" >&2' ERR
 
 # Keep configuration and secrets beside the database archive so a replacement
 # installation can use the same auth secret. Never reuse an existing backup.
@@ -32,6 +35,8 @@ chmod 600 "$backup/.env" "$backup/config/community.json" "$backup/config/rules.m
 
 # No schema filter: authentication, event history and Drizzle's migration schema
 # all belong to the backup. Only publish the archive after pg_dump succeeds.
-pg_dump --format=custom --no-password > "$backup/database.dump.partial" 2>/dev/null
+phase='database dump'
+pg_dump --format=custom --no-password > "$backup/database.dump.partial" 2>"$diagnostics"
 mv -- "$backup/database.dump.partial" "$backup/database.dump"
+rm -- "$diagnostics"
 echo 'Backup complete. Store this directory securely; it contains credentials and private data.'

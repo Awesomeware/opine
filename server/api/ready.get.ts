@@ -1,14 +1,15 @@
-import { sql } from 'drizzle-orm'
-import { getDatabase } from '../db'
+import { getAuth } from '../../layers/auth/server/auth'
+import { checkDatabaseReadiness } from '../db/readiness'
 
 export default defineEventHandler(async () => {
   try {
-    await getDatabase().execute(sql`select 1`)
+    await getAuth().$context
+    await checkDatabaseReadiness()
     return { status: 'ok' }
   } catch {
     console.error(
-      'Database readiness check failed. Check DATABASE_URL and PostgreSQL availability.',
+      'Application readiness failed. Check authentication settings, PostgreSQL availability, and migrations for this release.',
     )
-    throw createError({ statusCode: 503, statusMessage: 'Database unavailable' })
+    throw createError({ statusCode: 503, statusMessage: 'Application unavailable' })
   }
 })

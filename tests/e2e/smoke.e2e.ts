@@ -62,3 +62,70 @@ test('installation files configure the community and rules render Markdown safel
   await expect(page).toHaveURL('/feedback/new')
   await rulesPage.close()
 })
+
+test('feedback rejects oversized fixed and chunked bodies before authentication', async ({
+  request,
+  baseURL,
+}) => {
+  const oversized = await request.post('/api/feedback/posts', {
+    headers: { 'content-type': 'application/json' },
+    data: JSON.stringify({ description: 'x'.repeat(140 * 1024) }),
+  })
+  expect(oversized.status()).toBe(413)
+
+  const { request: httpRequest } = await import('node:http')
+  const chunkedStatus = await new Promise<number | undefined>((resolve, reject) => {
+    const upload = httpRequest(
+      `${baseURL}/api/feedback/posts`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'transfer-encoding': 'chunked' },
+      },
+      (response) => {
+        response.resume()
+        response.on('end', () => resolve(response.statusCode))
+      },
+    )
+    upload.on('error', reject)
+    for (let i = 0; i < 140; i++) upload.write('x'.repeat(1024))
+    upload.end()
+  })
+  expect(chunkedStatus).toBe(413)
+  const maximum = await request.post('/api/feedback/posts', {
+    headers: { 'content-type': 'application/json' },
+    data: `{"title":"${'\\u754c'.repeat(200)}","description":"${'\\u754c'.repeat(10000)}","desiredImprovement":"${'\\u754c'.repeat(5000)}"}`,
+  })
+  expect(maximum.status()).toBe(401)
+})
+
+test('the production process refuses missing authentication configuration at startup', async () => {
+  const { spawn } = await import('node:child_process')
+  const env: NodeJS.ProcessEnv = { ...process.env, NITRO_PORT: '0', PORT: '0' }
+  delete env.DISCORD_CLIENT_ID
+  const child = spawn(process.execPath, ['.output/server/index.mjs'], {
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let output = ''
+  child.stdout.on('data', (chunk) => {
+    output += chunk
+  })
+  child.stderr.on('data', (chunk) => {
+    output += chunk
+  })
+  const timeout = setTimeout(() => child.kill('SIGKILL'), 10000)
+  try {
+    const code = await new Promise<number | null>((resolve, reject) => {
+      child.once('error', reject)
+      child.once('exit', resolve)
+    })
+    expect(code).not.toBeNull()
+    expect(code).not.toBe(0)
+    expect(output).toContain('DISCORD_CLIENT_ID is required for authentication')
+    expect(output).not.toContain('Listening on')
+    expect(output).not.toContain(process.env.BETTER_AUTH_SECRET!)
+  } finally {
+    clearTimeout(timeout)
+    child.kill('SIGKILL')
+  }
+})

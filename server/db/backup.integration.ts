@@ -63,6 +63,7 @@ test('operator backup restores configuration, all records and working identities
       env: {
         ...process.env,
         PATH: `${bin}:${process.env.PATH}`,
+        TMPDIR: directory,
         PGDATABASE: name,
         PGUSER: process.env.OPINE_TEST_POSTGRES_USER,
       },
@@ -151,6 +152,10 @@ test('operator backup restores configuration, all records and working identities
     await writeFile(join(corrupt, 'database.dump'), dump.subarray(0, Math.floor(dump.length / 2)))
     const invalid = await cli('restore', [corrupt, '--confirm', targetName], targetName)
     assert.notEqual(invalid.code, 0, invalid.output)
+    const diagnostics = invalid.output.match(/Private diagnostics: (.+)/)?.[1]
+    assert.ok(diagnostics, invalid.output)
+    assert.equal((await stat(diagnostics)).mode & 0o777, 0o600)
+    assert.match(await readFile(diagnostics, 'utf8'), /pg_restore:/)
     assert.deepEqual(await contents(target), [], 'Failed restore must leave no partial tables.')
 
     const restored = await cli('restore', [backup, '--confirm', targetName], targetName)
