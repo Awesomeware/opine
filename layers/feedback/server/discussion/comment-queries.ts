@@ -12,7 +12,7 @@ import { feedbackComment, feedbackPost } from '../schema.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 import type { FeedbackTransaction } from '../common/database.ts'
 
-function commentFields(viewerId?: string) {
+export function commentFields(viewerId?: string) {
   return {
     id: feedbackComment.id,
     publicId: feedbackComment.publicId,
@@ -22,7 +22,6 @@ function commentFields(viewerId?: string) {
     type: feedbackComment.type,
     createdAt: feedbackComment.createdAt,
     editedAt: feedbackComment.editedAt,
-    version: feedbackComment.version,
     author: { name: user.name },
     canEdit: viewerId
       ? sql<boolean>`${feedbackComment.authorId} = ${viewerId} and ${feedbackPost.lockedAt} is null`
@@ -30,8 +29,13 @@ function commentFields(viewerId?: string) {
   }
 }
 
-export async function getComment(postId: string, commentId: string, viewerId?: string) {
-  const [comment] = await getDatabase()
+export async function getComment(
+  postId: string,
+  commentId: string,
+  viewerId?: string,
+  database: Pick<FeedbackTransaction, 'select'> = getDatabase(),
+) {
+  const [comment] = await database
     .select(commentFields(viewerId))
     .from(feedbackComment)
     .innerJoin(user, eq(user.id, feedbackComment.authorId))

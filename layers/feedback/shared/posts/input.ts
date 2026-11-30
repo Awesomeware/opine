@@ -1,4 +1,4 @@
-import { fields, validVersion, isUuid, type Validation } from '../input.ts'
+import { isUuid } from '../input.ts'
 
 export const postLimits = { title: 200, description: 10_000, desiredImprovement: 5_000 } as const
 export type PostInput = {
@@ -62,28 +62,6 @@ export function validatePostContent(
 
 export const validatePostInput = validatePostContent
 
-export type PostEditInput = PostInput & { version: number }
+export type PostEditInput = PostInput
 
-export function validatePostEditInput(input: unknown): Validation<PostEditInput> {
-  const value = fields(input, ['title', 'description', 'desiredImprovement', 'version', 'tagIds'])
-  if (!value || !validVersion(value.version))
-    return { success: false, fieldErrors: { form: 'A valid feedback version is required.' } }
-  const parsed = validatePostContent({
-    title: value.title,
-    description: value.description,
-    desiredImprovement: value.desiredImprovement,
-    ...('tagIds' in value ? { tagIds: value.tagIds } : {}),
-  })
-  if (!parsed.success) return parsed
-  const { title, description, desiredImprovement, tagIds } = parsed.data
-  return {
-    success: true,
-    data: {
-      title,
-      description,
-      desiredImprovement,
-      version: value.version,
-      ...(tagIds !== undefined ? { tagIds } : {}),
-    },
-  }
-}
+export const validatePostEditInput = validatePostContent

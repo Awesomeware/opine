@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
 import type { CommentEditInput } from '../../shared/discussion/input.ts'
+import { getComment } from './comment-queries.ts'
 import { requirePost } from '../posts/workflow.ts'
 import { feedbackComment } from '../schema.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
@@ -21,27 +22,18 @@ export async function editComment(
     if (comment.authorId !== actorId) {
       throw new FeedbackWriteError(403, 'Only the author can edit this comment.')
     }
-    if (comment.version !== input.version) {
-      throw new FeedbackWriteError(
-        409,
-        'This comment has changed. Review the latest version before saving.',
-      )
-    }
     const type = input.type ?? comment.type
     if (comment.body === input.body && comment.type === type) {
-      return { id: comment.id, version: comment.version }
+      return { comment: (await getComment(postId, commentId, actorId, transaction))! }
     }
-    const [updated] = await transaction
+    await transaction
       .update(feedbackComment)
       .set({
         body: input.body,
         type,
-        version: comment.version + 1,
         editedAt: new Date(),
       })
-      .where(and(where, eq(feedbackComment.version, input.version)))
-      .returning({ id: feedbackComment.id, version: feedbackComment.version })
-    if (!updated) throw new FeedbackWriteError(409, 'This comment has changed.')
+      .where(where)
 
     const changedFields = [
       ...(comment.body !== input.body ? ['body'] : []),
@@ -50,8 +42,8 @@ export async function editComment(
     await appendEvent(transaction, {
       type: 'comment.edited',
       actorId,
-      details: { postId, commentId, version: updated.version, changedFields },
+      details: { postId, commentId, changedFields },
     })
-    return updated
+    return { comment: (await getComment(postId, commentId, actorId, transaction))! }
   })
 }

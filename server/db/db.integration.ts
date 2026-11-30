@@ -223,3 +223,69 @@ test('private review migration preserves public content without inferring review
     )
   })
 })
+
+test('removing edit versions preserves content, edit markers and private review checkpoints', async () => {
+  await withMigrationDatabase(async (database) => {
+    await applyMigrations(database, 0, 13)
+    await database.query(
+      "insert into auth_user (id, name, email) values ('edit-upgrade', 'Author', 'edit@example.test')",
+    )
+    const {
+      rows: [post],
+    } = await database.query(
+      "insert into feedback_post (public_id,author_id,title,description,version,edited_at) values ('postEdit1234','edit-upgrade','Keep title','Keep body',4,now()) returning *",
+    )
+    const {
+      rows: [comment],
+    } = await database.query(
+      "insert into feedback_comment (public_id,post_id,author_id,body,type,version,edited_at) values ('commentEdit1',$1,'edit-upgrade','Keep comment','context',3,now()) returning *",
+      [post.id],
+    )
+    const {
+      rows: [review],
+    } = await database.query(
+      "insert into feedback_review (post_id,version,reviewed_at,reviewed_by,handled_through) values ($1,7,now(),'edit-upgrade',now()) returning *",
+      [post.id],
+    )
+    await applyMigrations(database, 13, 14)
+    for (const [table, row] of [
+      ['feedback_post', post],
+      ['feedback_comment', comment],
+      ['feedback_review', review],
+    ] as const) {
+      const { version: _version, ...expected } = row
+      assert.deepEqual((await database.query(`select * from ${table}`)).rows, [expected])
+    }
+    assert.equal(
+      (await database.query('select version from feedback_tag limit 1')).rows[0].version,
+      1,
+    )
+  })
+})
+
+test('private labels start unlabelled without inferring resolution or changing public content', async () => {
+  await withMigrationDatabase(async (database) => {
+    await applyMigrations(database, 0, 14)
+    await database.query(
+      "insert into auth_user (id, name, email) values ('label-upgrade', 'Manager', 'labels@example.test')",
+    )
+    const { rows: posts } = await database.query(
+      "insert into feedback_post (public_id,author_id,title,description) values ('LabelPost001','label-upgrade','Preserved title','Preserved text'),('LabelPost002','label-upgrade','Other title','Other text') returning *",
+    )
+    await database.query(
+      "insert into feedback_review (post_id,reviewed_at,reviewed_by,handled_through) values ($1,now(),'label-upgrade',now()),($2,null,null,null)",
+      [posts[0].id, posts[1].id],
+    )
+    await applyMigrations(database, 14, 15)
+    const rows = (await database.query('select * from feedback_review')).rows
+    assert.equal(rows.length, 2)
+    for (const row of rows) assert.deepEqual(row, { post_id: row.post_id, label: null })
+    assert.deepEqual(
+      (await database.query('select * from feedback_post order by public_id')).rows,
+      [...posts].sort((a, b) => a.public_id.localeCompare(b.public_id)),
+    )
+    await assert.rejects(database.query("update feedback_review set label='reviewed'"), {
+      code: '22P02',
+    })
+  })
+})

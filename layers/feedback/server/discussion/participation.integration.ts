@@ -118,19 +118,19 @@ test('comments count actual rows and enforce a shared concurrent allowance', asy
   assert.equal((await getDatabase().select().from(feedbackComment)).length, maximum)
 })
 
-test('comment edits enforce ownership and versions without retaining original text', async () => {
+test('comment edits enforce ownership and return saved content without retaining original text', async () => {
   const { author, commenter, post } = await discussion()
   const created = await createComment(commenter.user.id, post.id, {
     body: 'Original comment',
     type: 'context',
   })
-  const unchanged = { body: 'Original comment', version: 1 }
+  const unchanged = { body: 'Original comment' }
   await assert.rejects(editComment(author.user.id, post.id, created.id, unchanged), status(403))
   await editComment(commenter.user.id, post.id, created.id, unchanged)
   assert.equal((await getComment(post.id, created.id))?.editedAt, null)
-  const input = { body: 'Updated comment', version: 1 }
+  const input = { body: 'Updated comment' }
   const saved = await editComment(commenter.user.id, post.id, created.id, input)
-  assert.equal(saved.version, 2)
+  assert.deepEqual(saved.comment, await getComment(post.id, created.id, commenter.user.id))
   const [event] = await getDatabase()
     .select()
     .from(eventLog)
@@ -139,21 +139,18 @@ test('comment edits enforce ownership and versions without retaining original te
   assert.deepEqual(event!.details, {
     postId: post.id,
     commentId: created.id,
-    version: 2,
     changedFields: ['body'],
   })
-  await assert.rejects(editComment(commenter.user.id, post.id, created.id, input), status(409))
+  assert.deepEqual(await editComment(commenter.user.id, post.id, created.id, input), saved)
   const outcomes = await Promise.allSettled(
     ['First edit', 'Second edit'].map((body) =>
-      editComment(commenter.user.id, post.id, created.id, { body, version: 2 }),
+      editComment(commenter.user.id, post.id, created.id, { body }),
     ),
   )
-  assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 1)
-  const rejected = outcomes.find((result) => result.status === 'rejected')
-  assert.ok(rejected && status(409)(rejected.reason))
+  assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 2)
   const current = await getComment(post.id, created.id)
   assert.ok(current?.editedAt)
-  assert.equal(current.version, 3)
+  assert.ok(['First edit', 'Second edit'].includes(current.body))
   const stored = await getDatabase().select().from(feedbackComment)
   assert.ok(!JSON.stringify(stored).includes('Original comment'))
 })

@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { user } from '../../auth/server/schema.ts'
 import { contributionTypes } from '../shared/discussion/contribution-types.ts'
+import { reviewLabels } from '../shared/review/private-contracts.ts'
 import { createPublicId } from './common/public-id.ts'
 
 export const feedbackPost = pgTable(
@@ -27,7 +28,6 @@ export const feedbackPost = pgTable(
     title: text('title').notNull(),
     description: text('description').notNull(),
     desiredImprovement: text('desired_improvement'),
-    version: integer('version').notNull().default(1),
     editedAt: timestamp('edited_at', { withTimezone: true, precision: 3 }),
     lockedAt: timestamp('locked_at', { withTimezone: true, precision: 3 }),
     archivedAt: timestamp('archived_at', { withTimezone: true, precision: 3 }),
@@ -38,7 +38,6 @@ export const feedbackPost = pgTable(
   (table) => [
     uniqueIndex('feedback_post_public_id_unique').on(table.publicId),
     check('feedback_post_public_id_valid', sql`${table.publicId} ~ '^[A-Za-z0-9_-]{12}$'`),
-    check('feedback_post_version_positive', sql`${table.version} > 0`),
     index('feedback_post_newest_idx').on(table.createdAt.desc(), table.id.desc()),
     index('feedback_post_author_idx').on(table.authorId),
     check(
@@ -56,20 +55,14 @@ export const feedbackPost = pgTable(
   ],
 )
 
-// Private manager workflow. Public reads must never join or serialize this table.
-export const feedbackReview = pgTable(
-  'feedback_review',
-  {
-    postId: uuid('post_id')
-      .primaryKey()
-      .references(() => feedbackPost.id, { onDelete: 'cascade' }),
-    version: integer('version').notNull().default(1),
-    reviewedAt: timestamp('reviewed_at', { withTimezone: true, precision: 3 }),
-    reviewedBy: text('reviewed_by').references(() => user.id, { onDelete: 'restrict' }),
-    handledThrough: timestamp('handled_through', { withTimezone: true, precision: 3 }),
-  },
-  (table) => [check('feedback_review_version_positive', sql`${table.version} > 0`)],
-)
+// Private manager labels. Public reads must never join or serialize this table.
+export const feedbackReviewLabel = pgEnum('feedback_review_label', reviewLabels)
+export const feedbackReview = pgTable('feedback_review', {
+  postId: uuid('post_id')
+    .primaryKey()
+    .references(() => feedbackPost.id, { onDelete: 'cascade' }),
+  label: feedbackReviewLabel('label'),
+})
 
 export const feedbackFollow = pgTable(
   'feedback_follow',
@@ -103,7 +96,6 @@ export const feedbackComment = pgTable(
       .references(() => user.id, { onDelete: 'restrict' }),
     body: text('body').notNull(),
     type: feedbackContributionType('type'),
-    version: integer('version').notNull().default(1),
     editedAt: timestamp('edited_at', { withTimezone: true, precision: 3 }),
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
@@ -114,7 +106,6 @@ export const feedbackComment = pgTable(
       'feedback_comment_body_valid',
       sql`char_length(btrim(${table.body})) between 1 and 10000 and char_length(${table.body}) <= 10000`,
     ),
-    check('feedback_comment_version_positive', sql`${table.version} > 0`),
     index('feedback_comment_chronological_idx').on(table.postId, table.createdAt, table.id),
     index('feedback_comment_type_chronological_idx').on(
       table.postId,

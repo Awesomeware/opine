@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { ref } from 'vue'
 import type { PostLockResult } from '../../../shared/review/contracts'
 import FeedbackModeration from './FeedbackModeration.vue'
-import FeedbackReviewProgress from './FeedbackReviewProgress.vue'
+import FeedbackPostReview from './FeedbackPostReview.vue'
 import { useOfficialPublication } from '../composables/useOfficialPublication'
 import { useFeedbackFollowing } from '../../subscriptions/composables/useFeedbackFollowing'
 
@@ -19,30 +19,19 @@ const emit = defineEmits<{
   moderationFocused: []
 }>()
 
+const reviewPanel = ref<InstanceType<typeof FeedbackPostReview> | null>(null)
+const { outcome, error, busy, message, bodyError, form, load, publish, confirmFollowing } =
+  useOfficialPublication(props, () => {
+    emit('published')
+    void reviewPanel.value?.refresh()
+  })
 const {
-  outcome,
-  review,
-  privateError,
-  privateBusy,
-  privateLoading,
-  privateMessage,
-  loadReview,
-  markReviewed,
-  reviewing,
-  reviewError,
-  error,
-  busy,
-  message,
-  bodyError,
-  conflict,
-  latest,
-  form,
-  load,
-  publish,
-  loadLatest,
-  acceptLatest,
-} = useOfficialPublication(props, () => emit('published'))
-const { busy: followBusy, message: followMessage, follow } = useFeedbackFollowing(props, load)
+  busy: followBusy,
+  uncertain: followUncertain,
+  message: followMessage,
+  follow,
+  reconcile,
+} = useFeedbackFollowing(props, load, confirmFollowing)
 
 const responseInput = ref<HTMLTextAreaElement | null>(null)
 
@@ -52,12 +41,6 @@ function scrollToResponse(event: MouseEvent, publicId: string) {
   }
   // Selecting the same response does not trigger the discussion's target watcher again.
   document.getElementById(`response-${publicId}`)?.scrollIntoView({ block: 'center' })
-}
-
-async function reviewLatest() {
-  acceptLatest()
-  await nextTick()
-  responseInput.value?.focus()
 }
 
 async function publishResponse() {
@@ -89,7 +72,7 @@ async function publishResponse() {
             v-if="owner"
             variant="primary"
             :busy="followBusy"
-            :disabled="followBusy"
+            :disabled="followBusy || followUncertain"
             @click="follow({ following: !outcome.following })"
           >
             {{ outcome.following ? 'Unfollow updates' : 'Follow updates' }}
@@ -102,6 +85,9 @@ async function publishResponse() {
             }}
           </p>
           <p v-if="followMessage" role="alert">{{ followMessage }}</p>
+          <Button v-if="followUncertain" :busy="followBusy" @click="reconcile">
+            Reload follow state
+          </Button>
         </template>
         <p v-else-if="!error" role="status">Loading updates…</p>
       </aside>
@@ -123,28 +109,12 @@ async function publishResponse() {
         <h2>Official response</h2>
         <p>No official response yet.</p>
       </div>
-      <section
+      <FeedbackPostReview
+        ref="reviewPanel"
         v-if="owner && outcome.canModerate"
-        aria-label="Internal review"
-        class="internal-review"
-      >
-        <FeedbackReviewProgress
-          v-if="review"
-          :review="review"
-          :busy="privateBusy || busy || privateLoading"
-          @review="markReviewed"
-        />
-        <p v-if="privateLoading" role="status">Loading internal review…</p>
-        <p v-if="privateError" role="alert">{{ privateError }}</p>
-        <Button
-          v-if="privateError"
-          :disabled="privateBusy || busy || privateLoading"
-          @click="loadReview"
-        >
-          Reload review
-        </Button>
-        <p v-if="privateMessage" role="status">{{ privateMessage }}</p>
-      </section>
+        :key="`${owner}.${postPublicId}`"
+        :post-public-id="postPublicId"
+      />
       <FeedbackModeration
         v-if="owner && outcome.canModerate"
         :post-public-id="postPublicId"
@@ -183,37 +153,7 @@ async function publishResponse() {
             <p v-if="bodyError" id="official-response-error" class="field-error" role="alert">
               {{ bodyError }}
             </p>
-            <div v-if="conflict">
-              <p v-if="reviewError" role="alert">{{ reviewError }}</p>
-              <Button type="button" :busy="reviewing" @click="loadLatest">
-                Load latest outcome
-              </Button>
-              <div v-if="latest">
-                <FeedbackOfficialResponse
-                  v-if="latest.latestResponse"
-                  :response="latest.latestResponse"
-                  featured
-                >
-                  <template #link="{ href }">
-                    <NuxtLink
-                      :to="href"
-                      @click="scrollToResponse($event, latest.latestResponse.publicId)"
-                    >
-                      Response link
-                    </NuxtLink>
-                  </template>
-                </FeedbackOfficialResponse>
-                <Button type="button" @click="reviewLatest">
-                  I’ve reviewed the latest outcome
-                </Button>
-              </div>
-            </div>
-            <Button
-              variant="primary"
-              type="submit"
-              :busy="busy"
-              :disabled="busy || conflict || !review || privateBusy || privateLoading"
-            >
+            <Button variant="primary" type="submit" :busy="busy" :disabled="busy">
               {{ busy ? 'Publishing…' : 'Publish official response' }}
             </Button>
           </form>
@@ -223,12 +163,6 @@ async function publishResponse() {
   </section>
 </template>
 <style scoped>
-.internal-review {
-  margin-top: 1.5rem;
-  padding: 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-}
 .overview-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 220px;

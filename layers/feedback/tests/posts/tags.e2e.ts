@@ -96,7 +96,6 @@ test('only administrators manage the optional tag catalog, while post ownership 
             title: 'Tag ownership remains with the author',
             description: 'Categorizing this proposal is optional.',
             desiredImprovement: null,
-            version: 1,
             tagIds: [],
           },
         })
@@ -139,7 +138,9 @@ test('only administrators manage the optional tag catalog, while post ownership 
     await expect(retainedTag).toBeEnabled()
     await page.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
-    expect((await (await request.get(`/api/feedback/posts/${postId}`)).json()).post.version).toBe(1)
+    expect(
+      (await (await request.get(`/api/feedback/posts/${postId}`)).json()).post,
+    ).not.toHaveProperty('version')
     await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
     const tagError = 'Selected tag is unavailable.'
     await page.route(`**/api/feedback/posts/${postId}`, async (route) => {
@@ -258,7 +259,7 @@ test('optional tags persist after an uncertain submission and author tag-only ed
     await page.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
     const edited = await getPost()
-    expect(edited.version).toBe(2)
+    expect(edited).not.toHaveProperty('version')
     expect(edited.editedAt).not.toBeNull()
     expect(edited.tags.map((tag: { name: string }) => tag.name)).toEqual([names[1]])
     await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
@@ -266,7 +267,7 @@ test('optional tags persist after an uncertain submission and author tag-only ed
     await page.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
     expect((await getPost()).tags).toEqual([])
-    expect((await getPost()).version).toBe(3)
+    expect(await getPost()).not.toHaveProperty('version')
     const current = await getPost()
     expect(
       (
@@ -276,7 +277,6 @@ test('optional tags persist after an uncertain submission and author tag-only ed
             title: current.title,
             description: current.description,
             desiredImprovement: current.desiredImprovement,
-            version: 3,
             tagIds: tags.map((tag) => tag.id),
           },
         })

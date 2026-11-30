@@ -56,7 +56,6 @@ test('prepare explicit persistence state before database and application restart
         description: content.description,
         desiredImprovement: null,
         tagIds: [tag.id],
-        version: 1,
       },
     }),
   )
@@ -71,7 +70,7 @@ test('prepare explicit persistence state before database and application restart
   await result(
     await request.patch(`${base}/comments/${comment.publicId}`, {
       headers: headers(),
-      data: { body: content.editedComment, type: 'context', version: 1 },
+      data: { body: content.editedComment, type: 'context' },
     }),
   )
   await result(
@@ -87,7 +86,7 @@ test('prepare explicit persistence state before database and application restart
   const first = await result(
     await request.post(`${base}/responses`, {
       headers: headers(manager.cookieHeader),
-      data: { body: content.firstResponse, version: 1 },
+      data: { body: content.firstResponse },
     }),
     201,
   )
@@ -113,7 +112,7 @@ test('prepare explicit persistence state before database and application restart
   const second = await result(
     await request.post(`${base}/responses`, {
       headers: headers(manager.cookieHeader),
-      data: { body: content.latestResponse, version: 2 },
+      data: { body: content.latestResponse },
     }),
     201,
   )
@@ -121,7 +120,7 @@ test('prepare explicit persistence state before database and application restart
   await result(
     await request.put(`${base}/review`, {
       headers: headers(manager.cookieHeader),
-      data: { version: 3, latestCommentId: comment.id, reviewed: true },
+      data: { label: 'resolved' },
     }),
   )
 

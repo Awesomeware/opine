@@ -178,7 +178,7 @@ test('a typed contribution receives an official outcome and followers can read i
 
     const secondResult = await request.post(`${base}/responses`, {
       headers: headers(cm.cookieHeader),
-      data: { body: 'We are collecting examples from longer play sessions.', version: 2 },
+      data: { body: 'We are collecting examples from longer play sessions.' },
     })
     expect(secondResult.status()).toBe(201)
     await secondResult.json()
@@ -234,7 +234,7 @@ test('official writes and private queues enforce roles, origin, ownership, and v
         (
           await request.post(`${base}/responses`, {
             headers: headers(cookie),
-            data: { body: 'Not official', version: 1 },
+            data: { body: 'Not official' },
           })
         ).status(),
       ).toBe(403)
@@ -242,12 +242,12 @@ test('official writes and private queues enforce roles, origin, ownership, and v
     for (const url of ['/api/feedback/review', '/api/feedback/notifications'])
       expect((await request.get(url)).status()).toBe(401)
     const writes = [
-      { method: 'POST', url: `${base}/responses`, data: { body: 'A response', version: 1 } },
+      { method: 'POST', url: `${base}/responses`, data: { body: 'A response' } },
       { method: 'PUT', url: `${base}/follow`, data: { following: true } },
       {
         method: 'PUT',
         url: `${base}/review`,
-        data: { version: 1, latestCommentId: null, reviewed: true },
+        data: { label: 'resolved' },
       },
     ]
     for (const write of writes) {
@@ -269,10 +269,10 @@ test('official writes and private queues enforce roles, origin, ownership, and v
       ).toBe(403)
     }
     for (const data of [
-      { body: '', version: 1 },
-      { body: 'Invalid', version: 1, status: 'closed' },
-      { body: 'Forged', version: 1, authorId: member.user.id },
-      { body: 'Missing version' },
+      { body: '' },
+      { body: 'Invalid', status: 'closed' },
+      { body: 'Forged', authorId: member.user.id },
+      { body: 'Valid response', version: 1 },
     ])
       expect(
         (
@@ -289,7 +289,7 @@ test('official writes and private queues enforce roles, origin, ownership, and v
     ).toBe(200)
     const result = await request.post(`${base}/responses`, {
       headers: headers(cm.cookieHeader),
-      data: { body: 'An official answer', version: 1 },
+      data: { body: 'An official answer' },
     })
     expect(result.status()).toBe(201)
     const responseId = (await result.json()).publicId
@@ -337,7 +337,7 @@ test('official writes and private queues enforce roles, origin, ownership, and v
       (
         await request.patch(`${base}/comments/${responseId}`, {
           headers: headers(cm.cookieHeader),
-          data: { body: 'Mutated official record', version: 1 },
+          data: { body: 'Mutated official record' },
         })
       ).status(),
     ).toBe(404)
@@ -350,7 +350,7 @@ test('official writes and private queues enforce roles, origin, ownership, and v
   }
 })
 
-test('official response uncertainty is resolved by reloading before a later conflicting publication', async ({
+test('official response uncertainty never retries and other managers may publish independently', async ({
   page,
   request,
 }) => {
@@ -398,25 +398,12 @@ test('official response uncertainty is resolved by reloading before a later conf
       .fill('Additional details after reviewing the newer outcome.')
     const concurrent = await request.post(`${base}/responses`, {
       headers: headers(otherCm.cookieHeader),
-      data: { body: 'The invitation change is now available.', version: 2 },
+      data: { body: 'The invitation change is now available.' },
     })
     expect(concurrent.status()).toBe(201)
     await composer.getByRole('button', { name: 'Publish official response', exact: true }).click()
-    await composer.getByRole('button', { name: 'Load latest outcome', exact: true }).click()
-    await expect(composer).toContainText('The invitation change is now available.')
-    await composer
-      .getByRole('button', { name: 'I’ve reviewed the latest outcome', exact: true })
-      .click()
-    await expect(composer.getByLabel('Official response', { exact: true })).toHaveValue(
-      'Additional details after reviewing the newer outcome.',
-    )
-    await composer.getByRole('button', { name: 'Publish official response', exact: true }).click()
     await expect(composer.getByLabel('Official response', { exact: true })).toHaveValue('')
     const final = await (await request.get(`${base}/outcome`)).json()
-    expect(
-      (await (await request.get(`${base}/review`, { headers: headers(cm.cookieHeader) })).json())
-        .version,
-    ).toBe(4)
     expect(final.latestResponse.body).toBe('Additional details after reviewing the newer outcome.')
     expect(
       await getDatabase()
@@ -452,7 +439,7 @@ test('an authorized publication can finish after revocation but its retry must a
     ])
     const options = {
       headers: headers(manager.cookieHeader),
-      data: { body: 'Authorized before access was revoked.', version: 1 },
+      data: { body: 'Authorized before access was revoked.' },
     }
     const endpoint = `/api/feedback/posts/${post.publicId}/responses`
     pending = request.post(endpoint, options)
@@ -618,6 +605,39 @@ test('loading the final notification page focuses its first new result', async (
       .delete(feedbackOfficialResponse)
       .where(eq(feedbackOfficialResponse.postId, post.id))
     await database.delete(feedbackPost).where(eq(feedbackPost.id, post.id))
+    await member.cleanup()
+  }
+})
+
+test('following applies confirmed writes while failed reads and uncertain writes remain distinct', async ({
+  page,
+}) => {
+  const member = await createMember()
+  const post = await createFeedbackPost({ authorId: member.user.id })
+  const base = `/api/feedback/posts/${post.publicId}`
+  try {
+    await page.context().addCookies([member.cookie])
+    await page.goto(`/feedback/${post.publicId}`)
+    await expect(page.getByRole('button', { name: 'Follow updates', exact: true })).toBeEnabled()
+    await page.route(`**${base}/outcome`, (route) => route.fulfill({ status: 503, json: {} }))
+    await page.getByRole('button', { name: 'Follow updates', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Unfollow updates', exact: true })).toBeEnabled()
+    await page.getByRole('button', { name: 'Unfollow updates', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Follow updates', exact: true })).toBeEnabled()
+    await page.route(`**${base}/follow`, async (route) => {
+      await route.fetch()
+      await route.abort('failed')
+    })
+    await page.getByRole('button', { name: 'Follow updates', exact: true }).click()
+    await expect(page.getByRole('button', { name: /^(Unfollow|Follow) updates$/ })).toBeDisabled()
+    await expect(
+      page.getByRole('button', { name: 'Reload follow state', exact: true }),
+    ).toBeEnabled()
+    await page.unroute(`**${base}/outcome`)
+    await page.getByRole('button', { name: 'Reload follow state', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Unfollow updates', exact: true })).toBeEnabled()
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.id, post.id))
     await member.cleanup()
   }
 })

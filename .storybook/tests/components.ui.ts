@@ -389,18 +389,19 @@ test('filter toolbar submits native keyboard controls without navigating', async
   await expect(page.getByRole('button', { name: 'Apply filters' })).toBeDisabled()
 })
 
-test('review filters expose follow-up help, apply explicitly and reflow at 320px', async ({
+test('review filters expose private labels and sorting, apply explicitly and reflow at 320px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 })
-  await page.goto(story('feedback-reviewfilters--awaiting-review'))
+  await page.goto(story('feedback-reviewfilters--all-feedback'))
   const queue = page.getByLabel('Queue', { exact: true })
-  await expect(queue).toHaveAccessibleDescription(/new member comments since the last review/)
-  await queue.selectOption('needs_follow_up')
+  await expect(queue).toHaveAccessibleDescription(/New comments do not change labels/)
+  await queue.selectOption('needs_action')
+  await page.getByLabel('Sort', { exact: true }).selectOption('most_comments')
   await expect(page.getByRole('status')).toHaveText('Filters have not been applied.')
   await page.getByRole('button', { name: 'Apply queue filters' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('status')).toHaveText('Applied: needs_follow_up.')
+  await expect(page.getByRole('status')).toHaveText('Applied: needs_action.')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   )
@@ -427,7 +428,7 @@ test('tag filters support multiple keyboard choices, clearing, and narrow reflow
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 })
-  await page.goto(story('feedback-reviewfilters--awaiting-review'))
+  await page.goto(story('feedback-reviewfilters--all-feedback'))
   const disclosure = page.locator('summary[aria-label^="Tags:"]')
   await disclosure.focus()
   await disclosure.press('Enter')
@@ -472,7 +473,7 @@ test('removing an unavailable filter selection returns keyboard focus to its sum
 })
 
 test('tag names toggle their checkboxes without dismissing the dropdown', async ({ page }) => {
-  await page.goto(story('feedback-reviewfilters--awaiting-review'))
+  await page.goto(story('feedback-reviewfilters--all-feedback'))
   const disclosure = page.locator('summary[aria-label^="Tags:"]')
   await disclosure.click()
   const gameplay = page.getByRole('checkbox', { name: 'Gameplay', exact: true })
@@ -493,13 +494,48 @@ test('tag names toggle their checkboxes without dismissing the dropdown', async 
   await expect(gameplay).not.toBeVisible()
 })
 
-test('private review stories distinguish review and follow-up actions', async ({ page }) => {
-  await page.goto(story('feedback-reviewprogress--awaiting-review'))
-  await expect(page.getByRole('button', { name: 'Mark reviewed', exact: true })).toBeVisible()
-  await expect(page.getByText('Managers only')).toBeVisible()
-  await page.goto(story('feedback-reviewprogress--needs-follow-up'))
-  await expect(page.getByRole('button', { name: 'Mark follow-up handled' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Return to awaiting review' })).toBeVisible()
-  await page.goto(story('feedback-reviewprogress--saving'))
-  await expect(page.getByRole('button', { name: 'Mark reviewed', exact: true })).toBeDisabled()
+test('private labels can be selected and cleared without implying a public status', async ({
+  page,
+}) => {
+  await page.goto(story('feedback-reviewlabel--unlabelled'))
+  const label = page.getByLabel('Private label', { exact: true })
+  await expect(label).toHaveValue('')
+  await expect(page.getByText('No response', { exact: true })).toBeVisible()
+  await label.focus()
+  await label.selectOption('needs_action')
+  await expect(label).toHaveValue('needs_action')
+  await label.selectOption('resolved')
+  await expect(label).toHaveValue('resolved')
+  await label.selectOption('')
+  await expect(label).toHaveValue('')
+  await expect(label).toBeFocused()
+  await page.goto(story('feedback-reviewlabel--needs-action'))
+  await expect(page.getByText('12 comments since last official response')).toBeVisible()
+  await page.goto(story('feedback-reviewlabel--save-failed'))
+  await page.getByLabel('Private label', { exact: true }).selectOption('resolved')
+  await expect(page.getByLabel('Private label', { exact: true })).toHaveValue('needs_action')
+  await page.goto(story('feedback-reviewlabel--saving'))
+  await expect(page.getByLabel('Private label', { exact: true })).toBeDisabled()
+})
+
+test('manager rows keep badges compact above private controls and reflow on narrow screens', async ({
+  page,
+}) => {
+  await page.goto(story('feedback-postrow--manager-review'))
+  const badge = page.getByText('Locked', { exact: true })
+  const label = page.getByLabel('Private label', { exact: true })
+  const badgeBox = await badge.boundingBox()
+  const labelBox = await label.boundingBox()
+  expect(badgeBox).not.toBeNull()
+  expect(labelBox).not.toBeNull()
+  expect(badgeBox!.height).toBeLessThan(40)
+  expect(badgeBox!.y + badgeBox!.height).toBeLessThan(labelBox!.y)
+  await expect(
+    page.getByText('1 comment since last official response', { exact: true }),
+  ).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 800 })
+  await expect(label).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  )
 })

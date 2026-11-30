@@ -125,11 +125,11 @@ test('concurrent example seeding is additive, repeatable, and presents real disc
   }
   await database
     .update(schema.feedbackPost)
-    .set({ title: 'Keep my example edit', version: 2 })
+    .set({ title: 'Keep my example edit' })
     .where(eq(schema.feedbackPost.id, examplePostIds[0]!))
   await database
     .update(schema.feedbackComment)
-    .set({ body: 'Keep my comment edit', version: 2 })
+    .set({ body: 'Keep my comment edit' })
     .where(eq(schema.feedbackComment.id, comments[0]!.id))
   const edited = await contents()
   assert.deepEqual(await seedExampleData(), { createdPosts: 0 })
@@ -298,7 +298,7 @@ test('local demo adds populated manager queues and preserves later moderation an
   assert.deepEqual(await seedExampleData({ localDemo: true }), { createdPosts: 3 })
   const initial = await listReviewQueue()
   assert.ok(initial.posts.some((post) => post.id === localDemoPostIds[0]))
-  const followUp = await listReviewQueue({ queue: 'needs_follow_up' })
+  const followUp = await listReviewQueue({ queue: 'needs_action' })
   assert.ok(followUp.posts.some((post) => post.id === localDemoPostIds[1]))
   assert.ok(!followUp.posts.some((post) => post.id === localDemoPostIds[0]))
   const [locked] = await getDatabase()

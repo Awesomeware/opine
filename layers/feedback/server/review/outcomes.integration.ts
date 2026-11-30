@@ -38,7 +38,7 @@ import { setFollowing } from '../subscriptions/following.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 import { getOfficialResponse, getOutcome } from './outcome.ts'
 import { getReview } from './review-queries.ts'
-import { updateReview } from './update-review.ts'
+import { updateReview, updateReviews } from './update-review.ts'
 import { publishResponse } from './publication.ts'
 import { listReviewQueue } from './queue.ts'
 
@@ -115,13 +115,12 @@ test('the outcomes migration preserves existing posts, comments, follows, and re
   })
 })
 
-test('official publication atomically advances the private version and notifies each follower once while concurrent stale publications conflict', async () => {
+test('concurrent official publications append independently and each notifies followers', async () => {
   const { author, manager, post } = await discussion()
   await setFollowing(author.user.id, post.id, true)
   await setFollowing(manager.user.id, post.id, true)
   const input = {
     body: 'We are reviewing this feedback.',
-    version: 1,
   }
   const attempts = await Promise.allSettled(
     Array.from({ length: 4 }, () => publishResponse(manager.user.id, post.id, input)),
@@ -129,31 +128,28 @@ test('official publication atomically advances the private version and notifies 
   const results = attempts
     .filter((attempt) => attempt.status === 'fulfilled')
     .map((attempt) => attempt.value)
-  assert.equal(results.length, 1)
+  assert.equal(results.length, 4)
   const rejected = attempts.filter((attempt) => attempt.status === 'rejected')
-  assert.equal(rejected.length, 3)
-  for (const attempt of rejected) assert.ok(status(409)(attempt.reason))
+  assert.equal(rejected.length, 0)
   const database = getDatabase()
   const responses = await database.select().from(feedbackOfficialResponse)
-  assert.equal(responses.length, 1)
+  assert.equal(responses.length, 4)
   assert.equal('previousStatus' in responses[0]!, false)
   assert.equal('status' in responses[0]!, false)
   const notifications = await database.select().from(feedbackNotification)
-  assert.equal(notifications.length, 2)
+  assert.equal(notifications.length, 8)
   assert.deepEqual(
     new Set(notifications.map((row) => row.userId)),
     new Set([author.user.id, manager.user.id]),
   )
-  assert.ok(notifications.every((row) => row.responseId === results[0]!.id))
+  for (const response of results)
+    assert.equal(notifications.filter((row) => row.responseId === response.id).length, 2)
   const outcome = await getOutcome(post.id, manager.user.id)
   assert.equal('status' in outcome, false)
-  assert.equal(outcome?.latestResponse?.id, results[0]!.id)
+  assert.ok(results.some((response) => response.id === outcome.latestResponse?.id))
   assert.equal('version' in outcome, false)
   assert.equal(outcome?.canRespond, true)
-  await assert.rejects(
-    publishResponse(manager.user.id, post.id, { ...input, body: 'Changed' }),
-    status(409),
-  )
+  assert.equal((await database.select().from(feedbackReview)).length, 0)
   await setUserRole(manager.user.id, 'community-manager', false, null)
   assert.equal((await getOutcome(post.id, manager.user.id))?.canRespond, false)
   const publicResponse = await getOfficialResponse(post.id, results[0]!.id)
@@ -175,7 +171,7 @@ test('official response limits count existing rows and expire', async () => {
         body: 'Existing response',
       })),
     )
-  const input = { body: 'Another response', version: 1 }
+  const input = { body: 'Another response' }
   await assert.rejects(publishResponse(manager.user.id, post.id, input), status(429))
   await getDatabase()
     .update(feedbackOfficialResponse)
@@ -183,11 +179,11 @@ test('official response limits count existing rows and expire', async () => {
   assert.ok(await publishResponse(manager.user.id, post.id, input))
 })
 
-test('notification failure rolls back response and private review version so publication can be attempted again', async () => {
+test('notification failure rolls back response so publication can be attempted again', async () => {
   const { author, manager, post } = await discussion()
   await setFollowing(author.user.id, post.id, true)
   const database = getDatabase()
-  const input = { body: 'This is now planned.', version: 1 }
+  const input = { body: 'This is now planned.' }
   await database.execute(
     sql`create function reject_test_notification() returns trigger language plpgsql as $$ begin raise exception 'Simulated notification failure'; end $$`,
   )
@@ -201,7 +197,6 @@ test('notification failure rolls back response and private review version so pub
       assert.equal((await database.select().from(feedbackNotification)).length, 0)
       const outcome = await getOutcome(post.id)
       assert.equal(outcome.latestResponse, null)
-      assert.equal((await getReview(post.id)).version, 1)
     } finally {
       await database.execute(sql`drop trigger reject_test_notification on feedback_notification`)
     }
@@ -212,7 +207,7 @@ test('notification failure rolls back response and private review version so pub
   assert.equal((await database.select().from(feedbackNotification)).length, 1)
 })
 
-test('review conflicts serialize managers while author edits and later responses preserve the current explanation', async () => {
+test('concurrent managers append responses while author edits preserve the current explanation', async () => {
   const { author, manager, post } = await discussion()
   const other = await createMember({ roles: ['community-manager'] })
   // Both representatives follow: publishing must not deadlock on each other's recipient rows.
@@ -222,22 +217,18 @@ test('review conflicts serialize managers while author edits and later responses
     [manager, other].map((actor) =>
       publishResponse(actor.user.id, post.id, {
         body: 'We acknowledge the issue.',
-        version: 1,
       }),
     ),
   )
-  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1)
-  const rejected = results.find((result) => result.status === 'rejected')
-  assert.ok(rejected && status(409)(rejected.reason))
-  assert.equal((await getReview(post.id)).version, 2)
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 2)
+
   const edited = await editPost(author.user.id, post.id, {
     title: 'Clarified original feedback',
     description: post.description,
     desiredImprovement: null,
-    version: 1,
   })
-  assert.equal(edited.version, 2)
-  assert.equal((await getReview(post.id)).version, 2)
+  assert.equal(edited.post.title, 'Clarified original feedback')
+
   // A waiting/rounded timestamp may be ahead of the app clock. The next response
   // must still follow every prior comment in the discussion timeline.
   const priorCommentTime = new Date(Date.now() + 1000)
@@ -250,21 +241,21 @@ test('review conflicts serialize managers while author edits and later responses
   })
   const later = await publishResponse(manager.user.id, post.id, {
     body: 'Here is an additional detail.',
-    version: 2,
   })
   const current = await getOutcome(post.id)
-  assert.equal((await getReview(post.id)).version, 3)
+
   assert.equal('status' in current, false)
   assert.equal(current?.latestResponse?.id, later.id)
   assert.ok(current.latestResponse.createdAt.getTime() > priorCommentTime.getTime())
-  assert.equal((await listReviewQueue({ queue: 'needs_follow_up' })).posts.length, 0)
-  await updateReview(manager.user.id, post.id, { ...(await getReview(post.id)), reviewed: true })
+  assert.equal((await getReview(post.id)).commentsSinceResponse, 0)
+  await updateReview(manager.user.id, post.id, { label: 'resolved' })
   await createComment(author.user.id, post.id, {
     body: 'Thank you for reviewing.',
     type: 'context',
   })
-  assert.equal((await listReviewQueue({ queue: 'needs_follow_up' })).posts.length, 1)
-  assert.equal((await getDatabase().select().from(feedbackNotification)).length, 4)
+  assert.equal((await getReview(post.id)).commentsSinceResponse, 1)
+  assert.equal((await getReview(post.id)).label, 'resolved')
+  assert.equal((await getDatabase().select().from(feedbackNotification)).length, 6)
 })
 
 test('All merges ordinary comments and official responses with stable bounded pagination and independent direct links', async () => {
@@ -338,7 +329,7 @@ test('All merges ordinary comments and official responses with stable bounded pa
   assert.equal((await getOfficialResponse(post.id, id(2)))?.body, 'Official response 2')
 })
 
-test('the review queue defaults to oldest awaiting posts and follow-up excludes managers and unreviewed posts', async () => {
+test('the review queue defaults to all oldest posts and combines labels with any selected tags', async () => {
   const { author, manager, post } = await discussion()
   const database = getDatabase()
   const oldest = await createFeedbackPost({
@@ -396,69 +387,21 @@ test('the review queue defaults to oldest awaiting posts and follow-up excludes 
     [second.id],
   )
   assert.equal(taggedNext.nextCursor, null)
-  await publishResponse(manager.user.id, oldest.id, {
-    body: 'Under review',
-    version: 1,
-  })
-  await updateReview(manager.user.id, oldest.id, {
-    ...(await getReview(oldest.id)),
-    reviewed: true,
-  })
-  const officialTime = new Date('2021-01-01')
-  await database
-    .update(feedbackReview)
-    .set({ handledThrough: officialTime })
-    .where(eq(feedbackReview.postId, oldest.id))
-  await database
-    .update(feedbackOfficialResponse)
-    .set({ createdAt: officialTime })
-    .where(eq(feedbackOfficialResponse.postId, oldest.id))
-  await database.insert(feedbackComment).values([
-    {
-      postId: oldest.id,
-      authorId: manager.user.id,
-      body: 'Manager commentary is not follow-up',
-      type: 'context',
-      createdAt: new Date('2022-01-01'),
-    },
-    {
-      postId: oldest.id,
-      authorId: author.user.id,
-      body: 'Member comment before response',
-      type: 'context',
-      createdAt: new Date('2020-06-01'),
-    },
-    {
-      postId: post.id,
-      authorId: author.user.id,
-      body: 'No response yet',
-      type: 'question',
-      createdAt: new Date('2022-01-01'),
-    },
-  ])
-  assert.equal((await listReviewQueue({ queue: 'needs_follow_up' })).posts.length, 0)
-  await database.insert(feedbackComment).values({
-    postId: oldest.id,
-    authorId: author.user.id,
-    body: 'Member follow-up',
-    type: 'question',
-    createdAt: new Date('2022-01-01'),
-  })
+  await updateReview(manager.user.id, oldest.id, { label: 'resolved' })
+  await updateReview(manager.user.id, second.id, { label: 'needs_action' })
   assert.deepEqual(
-    (await listReviewQueue({ queue: 'needs_follow_up' })).posts.map((row) => row.id),
+    (await listReviewQueue({ queue: 'resolved' })).posts.map((row) => row.id),
     [oldest.id],
   )
   assert.deepEqual(
-    (await listReviewQueue({ queue: 'reviewed' })).posts.map((row) => row.id),
-    [oldest.id],
+    (await listReviewQueue({ queue: 'needs_action' })).posts.map((row) => row.id),
+    [second.id],
   )
-  await publishResponse(manager.user.id, oldest.id, { body: 'Answer to follow-up', version: 3 })
-  assert.equal((await listReviewQueue({ queue: 'needs_follow_up' })).posts.length, 1)
-  await updateReview(manager.user.id, oldest.id, {
-    ...(await getReview(oldest.id)),
-    reviewed: true,
-  })
-  assert.equal((await listReviewQueue({ queue: 'needs_follow_up' })).posts.length, 0)
+  assert.deepEqual(
+    (await listReviewQueue({ queue: 'unlabelled' })).posts.map((row) => row.id),
+    [post.id],
+  )
+  assert.equal((await listReviewQueue()).posts.length, 3)
 })
 
 test('discussion pages use one snapshot when publication commits between source reads', async () => {
@@ -528,7 +471,6 @@ test('locking makes contributions read-only, preserves following, and logs only 
       title: post.title,
       description: post.description,
       desiredImprovement: null,
-      version: 1,
     }),
     status(423),
   )
@@ -540,13 +482,12 @@ test('locking makes contributions read-only, preserves following, and logs only 
     editComment(author.user.id, post.id, comment.id, {
       body: 'Changed idea.',
       type: 'suggestion',
-      version: 1,
     }),
     status(423),
   )
   await assert.rejects(setReaction(author.user.id, post.id, 'agree'), status(423))
   await assert.rejects(
-    publishResponse(manager.user.id, post.id, { body: 'Official answer.', version: 1 }),
+    publishResponse(manager.user.id, post.id, { body: 'Official answer.' }),
     status(423),
   )
   await setFollowing(author.user.id, post.id, true)
@@ -576,7 +517,6 @@ test('archiving hides every post projection and notification without deleting re
   })
   const response = await publishResponse(manager.user.id, post.id, {
     body: 'Official answer.',
-    version: 1,
   })
   const inbox = await listNotifications(author.user.id)
   assert.equal(inbox.unreadCount, 1)
@@ -611,7 +551,6 @@ test('archiving hides every post projection and notification without deleting re
     editComment(author.user.id, post.id, comment.id, {
       body: 'Edited idea.',
       type: 'suggestion',
-      version: 1,
     }),
     status(404),
   )
@@ -620,12 +559,11 @@ test('archiving hides every post projection and notification without deleting re
       title: post.title,
       description: post.description,
       desiredImprovement: null,
-      version: 1,
     }),
     status(404),
   )
   await assert.rejects(
-    publishResponse(manager.user.id, post.id, { body: 'Another answer.', version: 2 }),
+    publishResponse(manager.user.id, post.id, { body: 'Another answer.' }),
     status(404),
   )
   assert.equal((await getDatabase().select().from(feedbackPost)).length, 1)
@@ -728,7 +666,6 @@ test('public references resolve scoped resources and archived posts remain unava
   })
   const response = await publishResponse(manager.user.id, post.id, {
     body: 'A response',
-    version: 1,
   })
 
   assert.equal(await resolvePostId(post.publicId), post.id)
@@ -757,7 +694,6 @@ test('comment and official response creation retry only public ID collisions', a
   })
   const response = await publishResponse(manager.user.id, post.id, {
     body: 'First response',
-    version: 1,
   })
   const originalComment = feedbackComment.publicId.defaultFn!
   const originalResponse = feedbackOfficialResponse.publicId.defaultFn!
@@ -784,108 +720,93 @@ test('comment and official response creation retry only public ID collisions', a
   })
   const nextResponse = await publishResponse(manager.user.id, post.id, {
     body: 'Next response',
-    version: 2,
   })
   assert.equal(commentAttempts, 2)
   assert.equal(responseAttempts, 2)
   assert.notEqual(nextComment.publicId, comment.publicId)
   assert.notEqual(nextResponse.publicId, response.publicId)
-  assert.equal((await getReview(post.id)).version, 3)
 })
 
-test('private review checkpoints reject unseen comments, preserve explicit follow-up, and never enter public projections', async () => {
+test('private labels are optional, independent of activity, and absent from every public projection', async () => {
   const { author, manager, post } = await discussion()
-  const initial = await getReview(post.id)
-  assert.deepEqual(initial, {
-    version: 1,
-    reviewedAt: null,
-    reviewedBy: null,
-    needsFollowUp: false,
-    latestCommentId: null,
-  })
+  assert.deepEqual(await getReview(post.id), { label: null, commentsSinceResponse: null })
+  await updateReview(manager.user.id, post.id, { label: null })
   assert.equal((await getDatabase().select().from(feedbackReview)).length, 0)
-  await updateReview(manager.user.id, post.id, { ...initial, reviewed: false })
-  assert.equal((await getDatabase().select().from(feedbackReview)).length, 0)
-  const comment = await createComment(author.user.id, post.id, {
-    body: 'Please consider this.',
-    type: 'context',
-  })
-  await assert.rejects(
-    updateReview(manager.user.id, post.id, { ...initial, reviewed: true }),
-    status(409),
-  )
-  assert.equal((await getDatabase().select().from(feedbackReview)).length, 0)
-  const reviewed = await updateReview(manager.user.id, post.id, {
-    version: 1,
-    latestCommentId: comment.id,
-    reviewed: true,
-  })
-  assert.equal(reviewed.version, 2)
-  assert.equal(reviewed.reviewedBy, manager.user.id)
-  assert.deepEqual(
-    await updateReview(manager.user.id, post.id, { ...reviewed, reviewed: true }),
-    reviewed,
-  )
-  const latest = await createComment(author.user.id, post.id, {
-    body: 'Another detail.',
-    type: 'context',
-  })
-  assert.equal((await getReview(post.id)).needsFollowUp, true)
-  const response = await publishResponse(manager.user.id, post.id, {
-    body: 'Thanks for the details.',
-    version: 2,
-  })
-  assert.equal((await getReview(post.id)).needsFollowUp, true)
-  assert.equal((await getPost(post.id))?.latestResponsePublicId, response.publicId)
-  const publicValues = [
+  await createComment(author.user.id, post.id, { body: 'Before response', type: 'context' })
+  assert.equal((await getReview(post.id)).commentsSinceResponse, null)
+  await updateReview(manager.user.id, post.id, { label: 'resolved' })
+  await updateReview(manager.user.id, post.id, { label: 'resolved' })
+  const response = await publishResponse(manager.user.id, post.id, { body: 'First response' })
+  assert.deepEqual(await getReview(post.id), { label: 'resolved', commentsSinceResponse: 0 })
+  await createComment(manager.user.id, post.id, { body: 'Manager comment', type: 'context' })
+  await createComment(author.user.id, post.id, { body: 'After response', type: 'question' })
+  assert.deepEqual(await getReview(post.id), { label: 'resolved', commentsSinceResponse: 1 })
+  await updateReview(manager.user.id, post.id, { label: 'needs_action' })
+  await publishResponse(manager.user.id, post.id, { body: 'Later response' })
+  assert.deepEqual(await getReview(post.id), { label: 'needs_action', commentsSinceResponse: 0 })
+  for (const value of [
     await getPost(post.id),
     await listPosts(),
     await getOutcome(post.id),
     await listDiscussion(post.id),
+    await getOfficialResponse(post.id, response.id),
     await listNotifications(author.user.id),
-  ]
-  for (const value of publicValues) {
-    for (const key of [
+  ]) {
+    for (const field of [
+      'label',
+      'commentsSinceResponse',
       'reviewedAt',
       'reviewedBy',
       'handledThrough',
       'needsFollowUp',
       'latestCommentId',
-      'workflowVersion',
-      'statusResponse',
-      'previousStatus',
     ]) {
-      assert.equal(JSON.stringify(value).includes(`"${key}"`), false, key)
+      assert.equal(JSON.stringify(value).includes(`"${field}"`), false, field)
     }
   }
   await setPostLocked(manager.user.id, post.id, true)
-  const handled = await updateReview(manager.user.id, post.id, {
-    version: 3,
-    latestCommentId: latest.id,
-    reviewed: true,
-  })
-  assert.equal(handled.needsFollowUp, false)
-  assert.equal((await listReviewQueue({ queue: 'needs_follow_up' })).posts.length, 0)
-  const reset = await updateReview(manager.user.id, post.id, { ...handled, reviewed: false })
-  assert.equal(reset.reviewedAt, null)
-  assert.equal(reset.reviewedBy, null)
-  assert.equal((await listReviewQueue()).posts[0]?.id, post.id)
-  const changes = (await getDatabase().select().from(eventLog)).filter(
+  assert.equal((await updateReview(manager.user.id, post.id, { label: null })).label, null)
+  const events = (await getDatabase().select().from(eventLog)).filter(
     (event) => event.eventType === 'feedback_review.updated',
   )
-  assert.equal(changes.length, 3)
+  assert.deepEqual(
+    events.map((event) => event.details),
+    [
+      { postId: post.id, label: 'resolved' },
+      { postId: post.id, label: 'needs_action' },
+      { postId: post.id, label: null },
+    ],
+  )
   await archivePost(manager.user.id, post.id)
   await assert.rejects(getReview(post.id), status(404))
-  await assert.rejects(
-    updateReview(manager.user.id, post.id, { ...reset, reviewed: true }),
-    status(404),
-  )
+  await assert.rejects(updateReview(manager.user.id, post.id, { label: 'resolved' }), status(404))
 })
 
-test('private review writes serialize concurrent managers and roll back when event logging fails', async () => {
-  const { manager, post } = await discussion()
+test('bulk labels are atomic, count changed posts, preserve locked posts and roll back failed events', async () => {
+  const { author, manager, post } = await discussion()
+  const other = await createFeedbackPost({ authorId: author.user.id })
+  await setPostLocked(manager.user.id, other.id, true)
+  const input = { postIds: [post.publicId, other.publicId], label: 'needs_action' as const }
+  assert.deepEqual(await updateReviews(manager.user.id, input), { updated: 2 })
+  assert.deepEqual(await updateReviews(manager.user.id, input), { updated: 0 })
+  const attempts = await Promise.all([
+    updateReviews(manager.user.id, { ...input, label: 'resolved' }),
+    updateReviews(manager.user.id, {
+      ...input,
+      postIds: [...input.postIds].reverse(),
+      label: 'resolved',
+    }),
+  ])
+  assert.equal(
+    attempts.reduce((sum, result) => sum + result.updated, 0),
+    2,
+  )
+  await assert.rejects(
+    updateReviews(manager.user.id, { postIds: [post.publicId, 'MissingId123'], label: null }),
+    status(404),
+  )
+  assert.equal((await getReview(post.id)).label, 'resolved')
   const database = getDatabase()
-  const input = { version: 1, latestCommentId: null, reviewed: true }
   await database.execute(
     sql`create function reject_review_event() returns trigger language plpgsql as $$ begin raise exception 'Simulated review event failure'; end $$`,
   )
@@ -894,67 +815,106 @@ test('private review writes serialize concurrent managers and roll back when eve
       sql`create trigger reject_review_event before insert on event_log for each row execute function reject_review_event()`,
     )
     try {
-      await assert.rejects(updateReview(manager.user.id, post.id, input))
-      assert.equal((await database.select().from(feedbackReview)).length, 0)
+      await assert.rejects(updateReviews(manager.user.id, { ...input, label: null }))
+      assert.equal((await getReview(post.id)).label, 'resolved')
+      assert.equal((await getReview(other.id)).label, 'resolved')
     } finally {
       await database.execute(sql`drop trigger reject_review_event on event_log`)
     }
   } finally {
     await database.execute(sql`drop function reject_review_event()`)
   }
-  const attempts = await Promise.allSettled([
-    updateReview(manager.user.id, post.id, input),
-    updateReview(manager.user.id, post.id, input),
-  ])
-  assert.equal(attempts.filter((attempt) => attempt.status === 'fulfilled').length, 1)
-  const rejected = attempts.find((attempt) => attempt.status === 'rejected')
-  assert.ok(rejected && status(409)(rejected.reason))
-  assert.equal((await getReview(post.id)).version, 2)
+  await archivePost(manager.user.id, other.id)
+  await assert.rejects(updateReviews(manager.user.id, { ...input, label: null }), status(404))
+  assert.equal((await getReview(post.id)).label, 'resolved')
 })
 
-test('new comments advance review checkpoints even when prior timestamps are ahead of the clock', async () => {
+test('queue sorts paginate stable ties and place posts without responses after known comment counts', async () => {
   const { author, manager, post } = await discussion()
   const database = getDatabase()
-  const future = new Date(Date.now() + 60_000)
-  await database.insert(feedbackOfficialResponse).values({
-    postId: post.id,
-    authorId: manager.user.id,
-    body: 'A response ahead of the application clock',
-    createdAt: future,
+  const a = await createFeedbackPost({
+    authorId: author.user.id,
+    createdAt: new Date('2020-01-01'),
   })
-  // The maximum UUIDv4 wins a timestamp tie against every newly generated UUID.
-  const [prior] = await database
-    .insert(feedbackComment)
-    .values({
-      id: 'ffffffff-ffff-4fff-bfff-ffffffffffff',
-      postId: post.id,
-      authorId: author.user.id,
-      body: 'Already seen by the manager',
-      type: 'context',
-      createdAt: new Date(future.getTime() + 1),
+  const b = await createFeedbackPost({
+    authorId: author.user.id,
+    createdAt: new Date('2020-01-01'),
+  })
+  const c = await createFeedbackPost({
+    authorId: author.user.id,
+    createdAt: new Date('2020-01-02'),
+  })
+  for (const target of [a, b, c]) {
+    await database.insert(feedbackOfficialResponse).values({
+      postId: target.id,
+      authorId: manager.user.id,
+      body: 'Response',
+      createdAt: new Date('2021-01-01'),
     })
-    .returning()
-  const checkpoint = await getReview(post.id)
-  assert.equal(checkpoint.latestCommentId, prior!.id)
-  const added = await createComment(author.user.id, post.id, {
-    body: 'Not yet seen',
-    type: 'context',
-  })
-  assert.equal((await getReview(post.id)).latestCommentId, added.id)
-  await assert.rejects(
-    updateReview(manager.user.id, post.id, { ...checkpoint, reviewed: true }),
-    status(409),
-  )
-  const anotherMember = await createMember()
-  await Promise.all([
-    createComment(author.user.id, post.id, { body: 'Concurrent first', type: 'context' }),
-    createComment(anotherMember.user.id, post.id, { body: 'Concurrent second', type: 'context' }),
+  }
+  await database.insert(feedbackComment).values([
+    {
+      postId: a.id,
+      authorId: author.user.id,
+      body: 'One',
+      type: 'context',
+      createdAt: new Date('2022-01-01'),
+    },
+    {
+      postId: a.id,
+      authorId: author.user.id,
+      body: 'Two',
+      type: 'context',
+      createdAt: new Date('2022-01-02'),
+    },
+    {
+      postId: b.id,
+      authorId: author.user.id,
+      body: 'One',
+      type: 'context',
+      createdAt: new Date('2022-01-01'),
+    },
+    {
+      postId: b.id,
+      authorId: author.user.id,
+      body: 'Two',
+      type: 'context',
+      createdAt: new Date('2022-01-02'),
+    },
+    {
+      postId: c.id,
+      authorId: manager.user.id,
+      body: 'Excluded manager',
+      type: 'context',
+      createdAt: new Date('2023-01-01'),
+    },
   ])
-  const comments = await database
-    .select()
-    .from(feedbackComment)
-    .where(eq(feedbackComment.postId, post.id))
-  const timestamps = comments.map((comment) => comment.createdAt.getTime())
-  assert.equal(new Set(timestamps).size, comments.length)
-  assert.ok(timestamps.every((timestamp) => timestamp > future.getTime()))
+  await database.update(feedbackPost).set({ updatedAt: new Date('2020-01-01') })
+  for (const sort of ['oldest', 'newest_activity', 'most_comments'] as const) {
+    const expected = (await listReviewQueue({ sort })).posts.map((row) => row.id)
+    const seen: string[] = []
+    let next: string | null = null
+    do {
+      const page = await listReviewQueue({
+        sort,
+        limit: 1,
+        ...(next ? { cursor: cursor(next) } : {}),
+      })
+      seen.push(...page.posts.map((row) => row.id))
+      next = page.nextCursor
+    } while (next)
+    assert.deepEqual(seen, expected)
+    assert.equal(new Set(seen).size, 4)
+  }
+  const ordered = (await listReviewQueue({ sort: 'most_comments' })).posts
+  assert.deepEqual(
+    ordered.map((row) => row.commentsSinceResponse),
+    [2, 2, 0, null],
+  )
+  assert.deepEqual(
+    ordered.slice(0, 2).map((row) => row.id),
+    [a.id, b.id].sort(),
+  )
+  assert.equal(ordered.at(-1)!.id, post.id)
+  assert.equal((await listReviewQueue({ sort: 'newest_activity' })).posts[0]!.id, c.id)
 })

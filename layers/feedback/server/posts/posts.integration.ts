@@ -73,7 +73,6 @@ test('submission persists the author follow and exposes only public author infor
       'createdAt',
       'updatedAt',
       'editedAt',
-      'version',
       'canEdit',
       'author',
     ].sort(),
@@ -264,7 +263,7 @@ test('post cooldown rejects repeat submissions and expires from the stored times
   assert.equal((await getDatabase().select().from(feedbackPost)).length, 2)
 })
 
-test('authors edit current post content only, unchanged saves do not mark edits, and stale writers conflict', async () => {
+test('authors edit current post content only, unchanged saves do not mark edits, and later saves replace prior content', async () => {
   const author = await createMember()
   const commenter = await createMember()
   const post = await createFeedbackPost({ authorId: author.user.id })
@@ -272,25 +271,24 @@ test('authors edit current post content only, unchanged saves do not mark edits,
     title: post.title,
     description: post.description,
     desiredImprovement: post.desiredImprovement,
-    version: 1,
   }
   await assert.rejects(editPost(commenter.user.id, post.id, original), status(403))
-  assert.deepEqual(await editPost(author.user.id, post.id, original), {
-    id: post.id,
-    version: 1,
-  })
+  assert.deepEqual(
+    (await editPost(author.user.id, post.id, original)).post,
+    await getPost(post.id, author.user.id),
+  )
   assert.equal((await getPost(post.id))?.editedAt, null)
   const input = { ...original, title: 'A clearer combat indicator' }
   const updated = await editPost(author.user.id, post.id, input)
-  assert.equal(updated.version, 2)
+  assert.deepEqual(updated.post, await getPost(post.id, author.user.id))
   const [event] = await getDatabase()
     .select()
     .from(eventLog)
     .where(eq(eventLog.eventType, 'post.edited'))
   assert.equal(event!.actorId, author.user.id)
-  assert.deepEqual(event!.details, { postId: post.id, version: 2, changedFields: ['title'] })
-  await assert.rejects(editPost(author.user.id, post.id, original), status(409))
-  await assert.rejects(editPost(author.user.id, post.id, input), status(409))
+  assert.deepEqual(event!.details, { postId: post.id, changedFields: ['title'] })
+  await editPost(author.user.id, post.id, original)
+  await editPost(author.user.id, post.id, input)
   const current = await getPost(post.id, author.user.id)
   assert.ok(current?.editedAt)
   assert.equal(current.title, input.title)
@@ -299,13 +297,12 @@ test('authors edit current post content only, unchanged saves do not mark edits,
   assert.equal((await getPost(post.id, commenter.user.id))?.canEdit, false)
   const outcomes = await Promise.allSettled(
     ['First writer', 'Second writer'].map((title) =>
-      editPost(author.user.id, post.id, { ...input, title, version: 2 }),
+      editPost(author.user.id, post.id, { ...input, title }),
     ),
   )
-  assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 1)
-  const rejected = outcomes.find((result) => result.status === 'rejected')
-  assert.ok(rejected && status(409)(rejected.reason))
-  assert.equal((await getPost(post.id))?.version, 3)
+  assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 2)
+  await editPost(author.user.id, post.id, { ...input, title: 'Latest save' })
+  assert.equal((await getPost(post.id))?.title, 'Latest save')
 })
 
 test('posts need no classification and referenced authors cannot be deleted', async () => {

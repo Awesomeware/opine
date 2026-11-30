@@ -1,12 +1,12 @@
 import { isContributionType, type ContributionType } from './contribution-types.ts'
 import type { ReactionKind } from './contracts.ts'
-import { fields, validVersion, validateBody, type Validation } from '../input.ts'
+import { fields, validateBody, type Validation } from '../input.ts'
 
 export { commentLimit } from '../input.ts'
 
 export type CommentInput = { body: string; type: ContributionType }
 
-export type CommentEditInput = { body: string; type?: ContributionType; version: number }
+export type CommentEditInput = { body: string; type?: ContributionType }
 
 export function validateCommentInput(input: unknown): Validation<CommentInput> {
   const value = fields(input, ['body', 'type'])
@@ -22,16 +22,14 @@ export function validateCommentInput(input: unknown): Validation<CommentInput> {
 }
 
 export function validateCommentEditInput(input: unknown): Validation<CommentEditInput> {
-  const value = fields(input, ['body', 'type', 'version'])
-  if (!value || !validVersion(value.version))
-    return { success: false, fieldErrors: { form: 'A valid comment version is required.' } }
+  const value = fields(input, ['body', 'type'])
+  if (!value)
+    return { success: false, fieldErrors: { form: 'The comment contains unexpected fields.' } }
   const parsed =
     'type' in value
       ? validateCommentInput({ body: value.body, type: value.type })
       : validateBody(value.body)
-  return parsed.success
-    ? { success: true, data: { ...parsed.data, version: value.version } }
-    : parsed
+  return parsed
 }
 
 export function validateReactionInput(input: unknown): Validation<{ kind: ReactionKind | null }> {

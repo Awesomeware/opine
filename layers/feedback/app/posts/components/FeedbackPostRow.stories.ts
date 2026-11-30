@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import FeedbackPostRow from './FeedbackPostRow.vue'
+import FeedbackReviewLabel from '../../review/components/FeedbackReviewLabel.vue'
 
 const meta = {
   title: 'Feedback/PostRow',
@@ -59,4 +60,13 @@ export const Narrow: StoryObj<typeof meta> = {
     },
   },
   decorators: [() => ({ template: '<div style="max-width: 320px"><story /></div>' })],
+}
+
+export const ManagerReview: StoryObj<typeof meta> = {
+  args: { post: { ...meta.args.post, lockedAt: '2026-11-20T13:00:00.000Z' } },
+  render: (args) => ({
+    components: { FeedbackPostRow, FeedbackReviewLabel },
+    setup: () => ({ args }),
+    template: `<FeedbackPostRow v-bind="args"><template #review><FeedbackReviewLabel :review="{ label: 'needs_action', commentsSinceResponse: 1 }" /></template></FeedbackPostRow>`,
+  }),
 }

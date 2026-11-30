@@ -58,15 +58,12 @@ test('following accepts repeated assignments, inboxes stay private, and unfollow
   await setFollowing(author.user.id, post.id, true)
   const response = await publishResponse(manager.user.id, post.id, {
     body: 'First response',
-    version: 1,
   })
   const secondResponse = await publishResponse(manager.user.id, post.id, {
     body: 'Second response',
-    version: 2,
   })
   const thirdResponse = await publishResponse(manager.user.id, post.id, {
     body: 'Third response',
-    version: 3,
   })
   const notificationIds = [1, 2, 3].map(
     (id) => `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
@@ -112,7 +109,6 @@ test('following accepts repeated assignments, inboxes stay private, and unfollow
   await setFollowing(author.user.id, post.id, false)
   await publishResponse(manager.user.id, post.id, {
     body: 'Fourth response after unfollow',
-    version: 4,
   })
   assert.equal((await listNotifications(author.user.id)).notifications.length, 3)
   assert.equal((await getOutcome(post.id, author.user.id))?.following, false)
@@ -120,7 +116,7 @@ test('following accepts repeated assignments, inboxes stay private, and unfollow
 
 test('inbox rows and unread count share one snapshot during notification delivery', async (t) => {
   const { author, manager, post } = await discussion()
-  const response = await publishResponse(manager.user.id, post.id, { body: 'Reviewed', version: 1 })
+  const response = await publishResponse(manager.user.id, post.id, { body: 'Reviewed' })
   const writer = new Client({ connectionString: databaseUrl })
   await writer.connect()
   let inserted = false

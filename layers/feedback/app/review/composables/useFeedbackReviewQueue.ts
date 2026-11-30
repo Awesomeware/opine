@@ -1,11 +1,23 @@
 import { filterTagNames } from '../../utils/filter-tag-names'
-import { getReviewQueue, type ReviewPost, type ReviewFilters } from '../api/review'
+import {
+  getReviewQueue,
+  updateReviewLabels,
+  updatePostReview,
+  type ReviewPost,
+  type ReviewFilters,
+} from '../api/review'
 import { getTags } from '../../posts/api/tags'
 import type { FeedbackTag } from '../../../shared/posts/contracts'
-import { reviewQueues, type ReviewQueue } from '../../../shared/review/private-contracts'
+import {
+  reviewQueues,
+  reviewSorts,
+  type ReviewQueue,
+  type ReviewSort,
+  type ReviewLabel,
+} from '../../../shared/review/private-contracts'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useRequestScope } from '../../composables/useRequestScope'
-import { feedbackFailure } from '../../api/errors'
+import { feedbackFailure, feedbackWriteError } from '../../api/errors'
 
 /**
  * Queue and tag reads have separate lifetimes: an unavailable catalog must remain visible and retryable.
@@ -17,7 +29,10 @@ export function useFeedbackReviewQueue() {
     tags: filterTagNames(route.query.tags),
     queue: reviewQueues.includes(route.query.queue as ReviewQueue)
       ? (route.query.queue as ReviewQueue)
-      : 'awaiting_review',
+      : 'all',
+    sort: reviewSorts.includes(route.query.sort as ReviewSort)
+      ? (route.query.sort as ReviewSort)
+      : 'oldest',
   }))
   const filters = reactive({ ...applied.value, tags: [...applied.value.tags] })
   const posts = ref<ReviewPost[]>([])
@@ -26,6 +41,12 @@ export function useFeedbackReviewQueue() {
   const loaded = ref(false)
   const error = ref('')
   const scope = useRequestScope()
+  const selected = ref<string[]>([])
+  const bulkLabel = ref<ReviewLabel | ''>('')
+  const saving = ref(false)
+  const writeError = ref('')
+  const message = ref('')
+  let reloadAfterSave = false
 
   const tags = ref<FeedbackTag[]>([])
   const tagsError = ref('')
@@ -33,7 +54,7 @@ export function useFeedbackReviewQueue() {
   const tagsScope = useRequestScope()
 
   async function load(more = false) {
-    if (more && loading.value) {
+    if (saving.value || (more && loading.value)) {
       return
     }
 
@@ -43,6 +64,7 @@ export function useFeedbackReviewQueue() {
 
     if (!more) {
       posts.value = []
+      selected.value = []
       cursor.value = null
       loaded.value = false
     }
@@ -82,18 +104,93 @@ export function useFeedbackReviewQueue() {
   }
 
   async function apply() {
+    if (saving.value) return
     await navigateTo({
       query: {
         tags: filters.tags.join(',') || undefined,
         queue: filters.queue,
+        sort: filters.sort,
       },
     })
   }
 
   watch(applied, (value) => {
     Object.assign(filters, value, { tags: [...value.tags] })
-    void load()
+    if (saving.value) reloadAfterSave = true
+    else void load()
   })
+
+  function selectAll(checked: boolean) {
+    selected.value = checked ? posts.value.slice(0, 100).map((post) => post.publicId) : []
+  }
+
+  function updateRows(ids: string[], label: ReviewLabel | null) {
+    posts.value = posts.value.flatMap((post) => {
+      if (!ids.includes(post.publicId)) return [post]
+      if (applied.value.queue !== 'all' && applied.value.queue !== (label ?? 'unlabelled'))
+        return []
+      return [{ ...post, label }]
+    })
+    selected.value = selected.value.filter((id) => !ids.includes(id))
+  }
+
+  async function setLabel(postPublicId: string, label: ReviewLabel | null) {
+    if (saving.value || loading.value) return
+    saving.value = true
+    writeError.value = ''
+    message.value = ''
+    try {
+      const result = await updatePostReview(postPublicId, label)
+      if (!scope.isActive()) return
+      updateRows([postPublicId], result.label)
+      message.value = 'Private label saved.'
+    } catch (failure) {
+      if (scope.isActive()) handleWriteFailure(failure)
+    } finally {
+      if (scope.isActive()) {
+        saving.value = false
+        if (reloadAfterSave) {
+          reloadAfterSave = false
+          void load()
+        }
+      }
+    }
+  }
+
+  function handleWriteFailure(failure: unknown) {
+    if ([401, 403].includes(feedbackFailure(failure).status ?? 0)) {
+      posts.value = []
+      selected.value = []
+      cursor.value = null
+    }
+    writeError.value = feedbackWriteError(failure)
+  }
+
+  async function applyLabels() {
+    if (saving.value || loading.value || !selected.value.length || selected.value.length > 100)
+      return
+    const ids = [...selected.value]
+    const label = bulkLabel.value || null
+    saving.value = true
+    writeError.value = ''
+    message.value = ''
+    try {
+      const result = await updateReviewLabels(ids, label)
+      if (!scope.isActive()) return
+      updateRows(ids, label)
+      message.value = `${result.updated} private labels updated.`
+    } catch (failure) {
+      if (scope.isActive()) handleWriteFailure(failure)
+    } finally {
+      if (scope.isActive()) {
+        saving.value = false
+        if (reloadAfterSave) {
+          reloadAfterSave = false
+          void load()
+        }
+      }
+    }
+  }
 
   async function loadTags() {
     const isCurrent = tagsScope.startRequest()
@@ -122,6 +219,14 @@ export function useFeedbackReviewQueue() {
   })
 
   return {
+    selected,
+    bulkLabel,
+    saving,
+    writeError,
+    message,
+    selectAll,
+    setLabel,
+    applyLabels,
     filters,
     applied,
     posts,

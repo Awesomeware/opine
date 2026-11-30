@@ -3,7 +3,8 @@ import {
   type ContributionType,
 } from '../../shared/discussion/contribution-types.ts'
 import { parsePaginationInput, type PageCursor } from '../../../../server/pagination.ts'
-import { reviewQueues } from '../../shared/review/private-contracts.ts'
+import { parseReviewCursor } from '../review/queue-cursor.ts'
+import { reviewQueues, reviewSorts } from '../../shared/review/private-contracts.ts'
 
 export type ListPostsInput = {
   q?: string
@@ -105,15 +106,18 @@ export function parseDiscussionListInput(query: unknown) {
 }
 
 export function parseReviewInput(query: unknown) {
-  checkQueryFields(query, ['tags', 'queue', 'cursor', 'limit'], 'Invalid review filters.')
-  const { tags, queue = 'awaiting_review', ...pagination } = query
-  if (typeof queue !== 'string' || !reviewQueues.includes(queue as (typeof reviewQueues)[number])) {
+  checkQueryFields(query, ['tags', 'queue', 'sort', 'cursor', 'limit'], 'Invalid review filters.')
+  const { tags, queue = 'all', sort = 'oldest', cursor, limit } = query
+  if (typeof queue !== 'string' || !reviewQueues.includes(queue as (typeof reviewQueues)[number]))
     throw new Error('Invalid review queue.')
-  }
+  if (typeof sort !== 'string' || !reviewSorts.includes(sort as (typeof reviewSorts)[number]))
+    throw new Error('Invalid review sort.')
   return {
     tags: 'tags' in query ? parseTags(tags) : undefined,
     queue: queue as (typeof reviewQueues)[number],
-    ...parsePaginationInput(pagination),
+    sort: sort as (typeof reviewSorts)[number],
+    cursor: parseReviewCursor(cursor, sort as (typeof reviewSorts)[number]),
+    limit: parsePaginationInput(limit === undefined ? {} : { limit }).limit,
   }
 }
 

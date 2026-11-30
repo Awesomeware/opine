@@ -5,21 +5,16 @@ export type PostForm = {
   description: string
   desiredImprovement: string
   tagIds: string[]
-  version: number
 }
 
-export type SubmissionForm = Omit<PostForm, 'version'>
+export type SubmissionForm = PostForm
 
-/** Omission preserves existing assignments; [] explicitly clears tags. */
-export function postEditInput(form: PostForm, baselineTagIds: string[]) {
-  const tagsChanged =
-    JSON.stringify([...form.tagIds].sort()) !== JSON.stringify([...baselineTagIds].sort())
-
+/** Send the form's complete selection: the latest successful save wins. */
+export function postEditInput(form: PostForm) {
   return validatePostEditInput({
     title: form.title,
     description: form.description,
     desiredImprovement: form.desiredImprovement || null,
-    version: form.version,
-    ...(tagsChanged ? { tagIds: form.tagIds } : {}),
+    tagIds: form.tagIds,
   })
 }

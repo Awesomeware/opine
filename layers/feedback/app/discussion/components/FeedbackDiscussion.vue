@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { FeedbackComment } from '../../../shared/discussion/contracts'
 import FeedbackOfficialResponse from '../../review/components/FeedbackOfficialResponse.vue'
 import { ref, watch, nextTick } from 'vue'
 import {
@@ -30,6 +31,7 @@ const {
   loadComments,
   retryComments,
   selectFilter,
+  applySavedComment,
 } = useFeedbackDiscussion(props.postPublicId)
 const composer = ref<InstanceType<typeof FeedbackCommentComposer> | null>(null)
 const heading = ref<HTMLHeadingElement | null>(null)
@@ -66,11 +68,9 @@ async function loadMore() {
   }
 }
 
-async function refreshEditedComment() {
-  // Let the editor return focus before refreshing; its row may leave this filter/page.
-  await nextTick()
+async function refreshEditedComment(comment: FeedbackComment) {
   const focusedElement = document.activeElement
-  await retryComments()
+  applySavedComment(comment)
   await nextTick()
   if (focusedElement && !focusedElement.isConnected && document.activeElement === document.body) {
     heading.value?.focus()

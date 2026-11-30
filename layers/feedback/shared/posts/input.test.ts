@@ -39,11 +39,16 @@ test('feedback input normalizes optional text and rejects malformed or forged fi
 })
 
 test('post edits preserve author ownership and reject workflow fields', () => {
-  const edit = { title: ' Title ', description: ' Feedback ', desiredImprovement: '', version: 1 }
+  const edit = { title: ' Title ', description: ' Feedback ', desiredImprovement: '' }
   assert.deepEqual(validatePostEditInput(edit), {
     success: true,
-    data: { title: 'Title', description: 'Feedback', desiredImprovement: null, version: 1 },
+    data: { title: 'Title', description: 'Feedback', desiredImprovement: null },
   })
-  for (const extra of [{ categoryId: 'forged' }, { status: 'delivered' }, { authorId: 'forged' }])
+  for (const extra of [
+    { categoryId: 'forged' },
+    { status: 'delivered' },
+    { authorId: 'forged' },
+    { version: 1 },
+  ])
     assert.equal(validatePostEditInput({ ...edit, ...extra }).success, false)
 })

@@ -1,3 +1,7 @@
 export function changeFollowing(postPublicId: string, body: { following: boolean }) {
-  return $fetch(`/api/feedback/posts/${postPublicId}/follow`, { method: 'PUT', body, retry: 0 })
+  return $fetch<{ id: string }>(`/api/feedback/posts/${postPublicId}/follow`, {
+    method: 'PUT',
+    body,
+    retry: 0,
+  })
 }

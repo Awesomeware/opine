@@ -8,19 +8,18 @@ const post = {
   description: 'Feedback',
   desiredImprovement: '',
   tagIds: [],
-  version: 1,
 }
 
-test('post edits preserve unchanged tags and explicitly clear removed tags', () => {
-  const unchanged = postEditInput({ ...post, tagIds: [tagId] }, [tagId])
+test('post edits send selected tags and explicitly clear removed tags', () => {
+  const unchanged = postEditInput({ ...post, tagIds: [tagId] })
   assert.ok(unchanged.success)
-  assert.equal('tagIds' in unchanged.data, false)
+  assert.deepEqual(unchanged.data.tagIds, [tagId])
 
-  const cleared = postEditInput(post, [tagId])
+  const cleared = postEditInput(post)
   assert.ok(cleared.success)
   assert.deepEqual(cleared.data.tagIds, [])
 
-  const added = postEditInput({ ...post, tagIds: [tagId] }, [])
+  const added = postEditInput({ ...post, tagIds: [tagId] })
   assert.ok(added.success)
   assert.deepEqual(added.data.tagIds, [tagId])
 })

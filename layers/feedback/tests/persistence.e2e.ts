@@ -38,7 +38,7 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
     const postResponse = await request.get(base)
     expect(postResponse.status()).toBe(200)
     const post = (await postResponse.json()).post
-    expect(post.version).toBe(2)
+    expect(post).not.toHaveProperty('version')
     expect(post.editedAt).toBeTruthy()
     expect(post.tags.map((tag: { id: string }) => tag.id)).toEqual([saved.tagId])
 
@@ -57,7 +57,7 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
       .from(feedbackComment)
       .where(eq(feedbackComment.postId, saved.postId))
     expect(comments).toHaveLength(1)
-    expect(comments[0]).toMatchObject({ body: content.editedComment, type: 'context', version: 2 })
+    expect(comments[0]).toMatchObject({ body: content.editedComment, type: 'context' })
 
     await page.context().addCookies([saved.authorCookie])
     await page.reload()
@@ -78,12 +78,7 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
     const review = await (
       await request.get(`${base}/review`, { headers: headers(saved.managerCookie) })
     ).json()
-    expect(review).toMatchObject({
-      version: 4,
-      needsFollowUp: false,
-      latestCommentId: saved.commentId,
-    })
-    expect(review.reviewedAt).toBeTruthy()
+    expect(review).toEqual({ label: 'resolved', commentsSinceResponse: 0 })
     expect(outcome).not.toHaveProperty('version')
     await page.goto(
       `/feedback/${saved.postPublicId}?contribution=question&response=${saved.firstResponsePublicId}`,

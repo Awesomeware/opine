@@ -264,12 +264,9 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
         )
       }
       if (example.responses.length) {
-        const reviewedAt = at(hoursAgo - example.comments.length - example.responses.length)
         await transaction.insert(feedbackReview).values({
           postId,
-          reviewedAt,
-          reviewedBy: manager,
-          handledThrough: reviewedAt,
+          label: example.followUp ? 'needs_action' : 'resolved',
         })
       }
       if (example.followUp) {

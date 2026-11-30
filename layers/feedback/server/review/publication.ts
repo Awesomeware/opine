@@ -3,11 +3,10 @@ import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
 import type { OfficialResponseInput } from '../../shared/review/input.ts'
 import { lockPost } from '../posts/workflow.ts'
-import { feedbackComment, feedbackOfficialResponse, feedbackReview } from '../schema.ts'
+import { feedbackComment, feedbackOfficialResponse } from '../schema.ts'
 import { lockActorCreations, enforceContributionLimit } from '../common/creation-limits.ts'
 import { notifyFollowers } from '../subscriptions/notifications.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
-import { checkReviewVersion } from './guards.ts'
 
 export async function publishResponse(
   actorId: string,
@@ -23,11 +22,6 @@ export async function publishResponse(
       fallback: 20,
     })
 
-    const [review] = await transaction
-      .select()
-      .from(feedbackReview)
-      .where(eq(feedbackReview.postId, postId))
-    checkReviewVersion(review?.version ?? 1, input.version)
     const [latest] = await transaction
       .select({ createdAt: feedbackOfficialResponse.createdAt })
       .from(feedbackOfficialResponse)
@@ -68,11 +62,6 @@ export async function publishResponse(
     if (!response) {
       throw new FeedbackWriteError(503, 'Unable to assign a public ID. Please try again.')
     }
-    const version = input.version + 1
-    await transaction
-      .insert(feedbackReview)
-      .values({ postId, version })
-      .onConflictDoUpdate({ target: feedbackReview.postId, set: { version } })
     await appendEvent(transaction, {
       type: 'official_response.published',
       actorId,
@@ -80,6 +69,6 @@ export async function publishResponse(
     })
     await notifyFollowers(transaction, postId, response.id, createdAt)
 
-    return { id: response.id, publicId: response.publicId, version }
+    return { id: response.id, publicId: response.publicId }
   })
 }

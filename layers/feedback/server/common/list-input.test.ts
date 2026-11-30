@@ -111,8 +111,8 @@ test('search and tag validation report separate errors', () => {
 })
 
 test('review queues default privately and reject old public workflow filters', () => {
-  assert.equal(parseReviewInput({}).queue, 'awaiting_review')
-  for (const queue of ['all', 'awaiting_review', 'reviewed', 'needs_follow_up']) {
+  assert.equal(parseReviewInput({}).queue, 'all')
+  for (const queue of ['all', 'unlabelled', 'needs_action', 'resolved']) {
     assert.equal(parseReviewInput({ queue, limit: '2' }).queue, queue)
   }
   for (const query of [

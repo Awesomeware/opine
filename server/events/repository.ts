@@ -1,21 +1,22 @@
+import type { ReviewLabel } from '../../layers/feedback/shared/review/private-contracts.ts'
 import type { PrivilegedRole } from '../../layers/auth/shared/roles.ts'
 import type { getDatabase } from '../db/index.ts'
 import { eventLog } from './schema.ts'
 
 type Transaction = Parameters<Parameters<ReturnType<typeof getDatabase>['transaction']>[0]>[0]
 type PostDetails = { postId: string }
-type CommentDetails = PostDetails & { commentId: string; version: number }
+type CommentDetails = PostDetails & { commentId: string }
 type Reaction = 'agree' | 'disagree' | null
 
 type EventDetails = {
   'post.created': PostDetails
-  'post.edited': PostDetails & { version: number; changedFields: string[] }
+  'post.edited': PostDetails & { changedFields: string[] }
   'post.locked': PostDetails
   'post.unlocked': PostDetails
   'post.archived': PostDetails
   'comment.created': CommentDetails
   'comment.edited': CommentDetails & { changedFields: string[] }
-  'feedback_review.updated': PostDetails & { reviewed: boolean }
+  'feedback_review.updated': PostDetails & { label: ReviewLabel }
   'official_response.published': PostDetails & { responseId: string }
   'reaction.changed': PostDetails & { from: Reaction; to: Reaction }
   'post.followed': PostDetails

@@ -7,7 +7,7 @@ export function getReactions(postPublicId: string) {
 }
 
 export function setReaction(postPublicId: string, body: ReactionInput) {
-  return $fetch(`/api/feedback/posts/${postPublicId}/reactions`, {
+  return $fetch<{ id: string }>(`/api/feedback/posts/${postPublicId}/reactions`, {
     method: 'PUT',
     body,
     retry: 0,

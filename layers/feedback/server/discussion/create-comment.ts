@@ -3,7 +3,7 @@ import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
 import type { CommentInput } from '../../shared/discussion/input.ts'
 import { lockPost } from '../posts/workflow.ts'
-import { feedbackComment, feedbackOfficialResponse, feedbackReview } from '../schema.ts'
+import { feedbackComment, feedbackOfficialResponse } from '../schema.ts'
 import { lockActorCreations, enforceContributionLimit } from '../common/creation-limits.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 
@@ -17,7 +17,7 @@ export async function createComment(actorId: string, postId: string, input: Comm
       fallback: 10,
     })
 
-    let comment: { id: string; publicId: string; version: number } | undefined
+    let comment: { id: string; publicId: string } | undefined
     for (let attempt = 0; attempt < 5; attempt++) {
       const [created] = await transaction
         .insert(feedbackComment)
@@ -26,22 +26,19 @@ export async function createComment(actorId: string, postId: string, input: Comm
           authorId: actorId,
           body: input.body,
           type: input.type,
-          // Serialize comments and advance their timestamps so every new comment changes the review checkpoint.
+          // Keep newly created comments after earlier comments and official responses.
           createdAt: sql`greatest(
             clock_timestamp(),
             (select max(created_at) + interval '1 millisecond'
              from ${feedbackComment} where post_id = ${postId}::uuid),
             (select max(created_at) + interval '1 millisecond'
-             from ${feedbackOfficialResponse} where post_id = ${postId}::uuid),
-            (select handled_through + interval '1 millisecond'
-             from ${feedbackReview} where post_id = ${postId}::uuid)
+             from ${feedbackOfficialResponse} where post_id = ${postId}::uuid)
           )`,
         })
         .onConflictDoNothing({ target: feedbackComment.publicId })
         .returning({
           publicId: feedbackComment.publicId,
           id: feedbackComment.id,
-          version: feedbackComment.version,
         })
       if (created) {
         comment = created
@@ -55,7 +52,7 @@ export async function createComment(actorId: string, postId: string, input: Comm
     await appendEvent(transaction, {
       type: 'comment.created',
       actorId,
-      details: { postId, commentId: comment.id, version: comment.version },
+      details: { postId, commentId: comment.id },
     })
     return comment
   })

@@ -13,7 +13,6 @@ export type FeedbackComment = {
   author: { name: string }
   createdAt: string
   editedAt: string | null
-  version: number
   canEdit: boolean
 }
 

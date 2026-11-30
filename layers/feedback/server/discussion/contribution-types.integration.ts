@@ -11,7 +11,6 @@ import { user } from '../../../auth/server/schema.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
 import { createFeedbackPost } from '../../tests/fixtures.ts'
 import { feedbackComment, feedbackPost } from '../schema.ts'
-import { FeedbackWriteError } from '../common/errors.ts'
 import { createComment } from './create-comment.ts'
 import { editComment } from './edit-comment.ts'
 import { getComment, listComments } from './comment-queries.ts'
@@ -33,10 +32,6 @@ async function discussion() {
   const member = await createMember()
   const post = await createFeedbackPost({ authorId: member.user.id })
   return { member, post }
-}
-
-function conflict(error: unknown) {
-  return error instanceof FeedbackWriteError && error.statusCode === 409
 }
 
 test('typed filtering precedes pagination, keeps timestamp ties, and leaves legacy comments accessible', async () => {
@@ -97,24 +92,15 @@ test('type-only edits mark content edited while omission preserves typed and leg
     body: 'A useful alternative',
     type: 'context',
   })
-  const changed = { body: 'A useful alternative', type: 'suggestion' as const, version: 1 }
+  const changed = { body: 'A useful alternative', type: 'suggestion' as const }
   const result = await editComment(member.user.id, post.id, created.id, changed)
-  assert.equal(result.version, 2)
+  assert.equal(result.comment.type, 'suggestion')
   const edited = await getComment(post.id, created.id)
   assert.equal(edited?.type, 'suggestion')
   assert.ok(edited?.editedAt)
-  await assert.rejects(editComment(member.user.id, post.id, created.id, changed), conflict)
-  await assert.rejects(
-    editComment(member.user.id, post.id, created.id, { ...changed, type: 'question' }),
-    conflict,
-  )
-  await assert.rejects(
-    editComment(member.user.id, post.id, created.id, { ...changed, type: 'question' }),
-    conflict,
-  )
-  await editComment(member.user.id, post.id, created.id, { ...changed, version: 2 })
+  await editComment(member.user.id, post.id, created.id, { ...changed })
   assert.deepEqual(await getComment(post.id, created.id), edited)
-  await editComment(member.user.id, post.id, created.id, { body: 'More detail', version: 2 })
+  await editComment(member.user.id, post.id, created.id, { body: 'More detail' })
   assert.equal((await getComment(post.id, created.id))?.type, 'suggestion')
 
   const [legacy] = await getDatabase()
@@ -122,17 +108,15 @@ test('type-only edits mark content edited while omission preserves typed and leg
     .values({ postId: post.id, authorId: member.user.id, body: 'Before types' })
     .returning()
   assert.ok(legacy)
-  await editComment(member.user.id, post.id, legacy.id, { body: 'Before types', version: 1 })
+  await editComment(member.user.id, post.id, legacy.id, { body: 'Before types' })
   assert.equal((await getComment(post.id, legacy.id))?.editedAt, null)
-  await editComment(member.user.id, post.id, legacy.id, { body: 'Updated legacy text', version: 1 })
+  await editComment(member.user.id, post.id, legacy.id, { body: 'Updated legacy text' })
   assert.equal((await getComment(post.id, legacy.id))?.type, null)
   await editComment(member.user.id, post.id, legacy.id, {
     body: 'Updated legacy text',
-    version: 2,
     type: 'question',
   })
   assert.equal((await getComment(post.id, legacy.id))?.type, 'question')
-  assert.equal((await getComment(post.id, legacy.id))?.version, 3)
 })
 
 test('new contributions preserve each requested type', async () => {

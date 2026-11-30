@@ -95,23 +95,20 @@ test('optional tag sets save atomically with text, retain disabled assignments, 
     title: input.title,
     description: input.description,
     desiredImprovement: null,
-    version: 1,
   }
-  assert.equal((await editPost(member.user.id, post.id, { ...edit, tagIds: ids })).version, 1)
+  assert.equal(
+    (await editPost(member.user.id, post.id, { ...edit, tagIds: ids })).post.editedAt,
+    null,
+  )
   await editPost(member.user.id, post.id, { ...edit, title: 'Updated' })
   assert.equal((await getPost(post.id))!.tags.length, 2)
-  await assert.rejects(
-    editPost(admin.user.id, post.id, { ...edit, version: 2, tagIds: [] }),
-    status(403),
-  )
-  await assert.rejects(editPost(member.user.id, post.id, { ...edit, tagIds: [] }), status(409))
+  await assert.rejects(editPost(admin.user.id, post.id, { ...edit, tagIds: [] }), status(403))
   const cleared = await editPost(member.user.id, post.id, {
     ...edit,
     title: 'Updated',
-    version: 2,
     tagIds: [],
   })
-  assert.equal(cleared.version, 3)
+  assert.deepEqual(cleared.post.tags, [])
   const stored = await getPost(post.id)
   assert.deepEqual(stored!.tags, [])
   assert.ok(stored!.editedAt)
@@ -119,7 +116,6 @@ test('optional tag sets save atomically with text, retain disabled assignments, 
     editPost(member.user.id, post.id, {
       ...edit,
       title: 'Must roll back',
-      version: 3,
       tagIds: [ids[0]!],
     }),
     status(400),

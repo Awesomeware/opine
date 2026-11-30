@@ -15,5 +15,9 @@ export function createPost(body: PostInput) {
 }
 
 export function editPost(publicId: string, body: PostEditInput) {
-  return $fetch(`/api/feedback/posts/${publicId}`, { method: 'PATCH', body, retry: 0 })
+  return $fetch<{ post: FeedbackPost }>(`/api/feedback/posts/${publicId}`, {
+    method: 'PATCH',
+    body,
+    retry: 0,
+  })
 }

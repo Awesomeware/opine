@@ -17,6 +17,7 @@ export function useFeedbackReactions(props: { postPublicId: string; owner: strin
 
   const writeError = ref('')
   const reacting = ref(false)
+  const uncertain = ref(false)
   const explain = ref(false)
   const expired = ref(false)
 
@@ -28,6 +29,7 @@ export function useFeedbackReactions(props: { postPublicId: string; owner: strin
       if (isCurrent()) {
         reactions.value = result
         readError.value = ''
+        uncertain.value = false
       }
     } catch {
       if (isCurrent()) {
@@ -37,14 +39,14 @@ export function useFeedbackReactions(props: { postPublicId: string; owner: strin
   }
 
   async function react(kind: ReactionKind) {
-    if (!reactions.value || reacting.value) {
+    if (!reactions.value || reacting.value || uncertain.value) {
       return
     }
     await saveReaction({ kind: reactions.value.mine === kind ? null : kind })
   }
 
   async function saveReaction(payload: ReactionInput) {
-    if (reacting.value || !props.owner) {
+    if (reacting.value || uncertain.value || !props.owner) {
       return
     }
     reacting.value = true
@@ -56,10 +58,19 @@ export function useFeedbackReactions(props: { postPublicId: string; owner: strin
         return
       }
 
+      scope.startRequest()
+      if (reactions.value) {
+        const counts = { ...reactions.value }
+        if (counts.mine) counts[counts.mine] -= 1
+        if (payload.kind) counts[payload.kind] += 1
+        counts.mine = payload.kind
+        reactions.value = counts
+      }
       explain.value = payload.kind !== null
       await loadReactions()
     } catch (failure) {
       if (scope.isActive()) {
+        uncertain.value = true
         writeError.value = feedbackWriteError(failure)
         expired.value = feedbackFailure(failure).status === 401
         await loadReactions()
@@ -85,6 +96,7 @@ export function useFeedbackReactions(props: { postPublicId: string; owner: strin
     readError,
     writeError,
     reacting,
+    uncertain,
     explain,
     expired,
     loadReactions,

@@ -4,6 +4,7 @@ import { user } from '../../../auth/server/schema.ts'
 import { cursorCondition, defaultPageSize, paginateRows } from '../../../../server/pagination.ts'
 import type { ListPostsInput } from '../common/list-input.ts'
 import { feedbackPostTag, feedbackPost, feedbackTag, feedbackOfficialResponse } from '../schema.ts'
+import type { FeedbackTransaction } from '../common/database.ts'
 import { postTagsField } from './tags.ts'
 
 export const publicPostFields = {
@@ -19,15 +20,18 @@ export const publicPostFields = {
   author: { name: user.name },
 }
 
-export async function getPost(id: string, viewerId?: string) {
-  const [post] = await getDatabase()
+export async function getPost(
+  id: string,
+  viewerId?: string,
+  database: Pick<FeedbackTransaction, 'select'> = getDatabase(),
+) {
+  const [post] = await database
     .select({
       ...publicPostFields,
       description: feedbackPost.description,
       desiredImprovement: feedbackPost.desiredImprovement,
       updatedAt: feedbackPost.updatedAt,
       editedAt: feedbackPost.editedAt,
-      version: feedbackPost.version,
       canEdit: viewerId
         ? sql<boolean>`${feedbackPost.authorId} = ${viewerId} and ${feedbackPost.lockedAt} is null`
         : sql<boolean>`false`,

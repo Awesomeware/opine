@@ -54,9 +54,9 @@ async function closeEditor() {
   editButton.value?.focus()
 }
 
-function finishEditing() {
+function finishEditing(saved: FeedbackPost) {
+  data.value = { post: saved }
   void closeEditor()
-  refresh()
 }
 
 async function copyLink() {

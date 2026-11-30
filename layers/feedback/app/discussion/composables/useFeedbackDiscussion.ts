@@ -121,6 +121,19 @@ export function useFeedbackDiscussion(postPublicId: string) {
     return result
   })
 
+  function applySavedComment(comment: FeedbackComment) {
+    // Invalidate reads started before the confirmed save without resetting pagination or filters.
+    commentsScope.startRequest()
+    targetScope.startRequest()
+    loading.value = false
+    entries.value = entries.value.flatMap((entry) => {
+      if (entry.kind !== 'comment' || entry.comment.id !== comment.id) return [entry]
+      if (filter.value && filter.value !== comment.type) return []
+      return [{ kind: 'comment' as const, comment }]
+    })
+    if (target.value?.id === comment.id) target.value = comment
+  }
+
   async function selectFilter(value?: ContributionType | 'team') {
     await navigateTo({ query: { ...route.query, contribution: value } })
   }
@@ -153,5 +166,6 @@ export function useFeedbackDiscussion(postPublicId: string) {
     loadTarget,
     retryComments,
     selectFilter,
+    applySavedComment,
   }
 }

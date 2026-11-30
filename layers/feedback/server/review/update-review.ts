@@ -1,65 +1,64 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import { getDatabase } from '../../../../server/db/index.ts'
 import { appendEvent } from '../../../../server/events/repository.ts'
-import type { ReviewInput } from '../../shared/review/private-input.ts'
+import type { BulkReviewInput, ReviewInput } from '../../shared/review/private-input.ts'
+import type { ReviewLabel } from '../../shared/review/private-contracts.ts'
+import type { FeedbackTransaction } from '../common/database.ts'
 import { feedbackPost, feedbackReview } from '../schema.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
-import { checkReviewVersion } from './guards.ts'
-import { latestMemberComment } from './review-queries.ts'
+import { getReview } from './review-queries.ts'
+
+async function saveLabel(
+  transaction: FeedbackTransaction,
+  actorId: string,
+  postId: string,
+  label: ReviewLabel,
+) {
+  const [current] = await transaction
+    .select()
+    .from(feedbackReview)
+    .where(eq(feedbackReview.postId, postId))
+  if ((current?.label ?? null) === label) return false
+  await transaction
+    .insert(feedbackReview)
+    .values({ postId, label })
+    .onConflictDoUpdate({ target: feedbackReview.postId, set: { label } })
+  await appendEvent(transaction, {
+    type: 'feedback_review.updated',
+    actorId,
+    details: { postId, label },
+  })
+  return true
+}
 
 export async function updateReview(actorId: string, postId: string, input: ReviewInput) {
   return getDatabase().transaction(async (transaction) => {
-    // Also orders this checkpoint against comments, responses and moderation. Locked posts can be reviewed.
     const [post] = await transaction
       .select({ id: feedbackPost.id })
       .from(feedbackPost)
       .where(and(eq(feedbackPost.id, postId), isNull(feedbackPost.archivedAt)))
       .for('no key update')
     if (!post) throw new FeedbackWriteError(404, 'Feedback not found.')
-    const [review] = await transaction
-      .select()
-      .from(feedbackReview)
-      .where(eq(feedbackReview.postId, postId))
-    checkReviewVersion(review?.version ?? 1, input.version)
-    const latest = await latestMemberComment(transaction, postId)
-    if ((latest?.id ?? null) !== input.latestCommentId) {
-      throw new FeedbackWriteError(409, 'New comments have arrived. Review them before saving.')
+    await saveLabel(transaction, actorId, postId, input.label)
+    return getReview(postId, transaction)
+  })
+}
+
+export async function updateReviews(actorId: string, input: BulkReviewInput) {
+  return getDatabase().transaction(async (transaction) => {
+    // Consistent lock order makes overlapping selections safe; reject the whole request if any post is missing.
+    const posts = await transaction
+      .select({ id: feedbackPost.id })
+      .from(feedbackPost)
+      .where(and(inArray(feedbackPost.publicId, input.postIds), isNull(feedbackPost.archivedAt)))
+      .orderBy(asc(feedbackPost.id))
+      .for('no key update')
+    if (posts.length !== input.postIds.length)
+      throw new FeedbackWriteError(404, 'Feedback not found.')
+    let updated = 0
+    for (const post of posts) {
+      if (await saveLabel(transaction, actorId, post.id, input.label)) updated++
     }
-    const alreadyHandled = input.reviewed
-      ? review?.reviewedAt != null &&
-        (!latest || latest.createdAt.getTime() <= (review.handledThrough?.getTime() ?? 0))
-      : review?.reviewedAt == null
-    if (alreadyHandled) {
-      return {
-        version: review?.version ?? 1,
-        reviewedAt: review?.reviewedAt ?? null,
-        reviewedBy: review?.reviewedBy ?? null,
-        needsFollowUp: false,
-        latestCommentId: latest?.id ?? null,
-      }
-    }
-    const now = new Date()
-    const change = {
-      version: input.version + 1,
-      reviewedAt: input.reviewed ? now : null,
-      reviewedBy: input.reviewed ? actorId : null,
-      handledThrough: input.reviewed ? (latest?.createdAt ?? now) : null,
-    }
-    await transaction
-      .insert(feedbackReview)
-      .values({ postId, ...change })
-      .onConflictDoUpdate({ target: feedbackReview.postId, set: change })
-    await appendEvent(transaction, {
-      type: 'feedback_review.updated',
-      actorId,
-      details: { postId, reviewed: input.reviewed },
-    })
-    return {
-      version: change.version,
-      reviewedAt: change.reviewedAt,
-      reviewedBy: change.reviewedBy,
-      needsFollowUp: false,
-      latestCommentId: latest?.id ?? null,
-    }
+    return { updated }
   })
 }

@@ -23,14 +23,16 @@ defineProps<{ post: FeedbackPostSummary }>()
         </time>
       </p>
     </div>
-    <div class="row-status">
-      <FeedbackResponseIndicator
-        v-if="post.latestResponsePublicId"
-        :post-public-id="post.publicId"
-        :response-public-id="post.latestResponsePublicId"
-      />
+    <div class="row-metadata" :class="{ 'with-review': $slots.review }">
+      <div v-if="post.latestResponsePublicId || post.lockedAt" class="row-status">
+        <FeedbackResponseIndicator
+          v-if="post.latestResponsePublicId"
+          :post-public-id="post.publicId"
+          :response-public-id="post.latestResponsePublicId"
+        />
+        <Badge v-if="post.lockedAt">Locked</Badge>
+      </div>
       <slot name="review" />
-      <Badge v-if="post.lockedAt">Locked</Badge>
     </div>
   </article>
 </template>
@@ -87,7 +89,17 @@ h2 :slotted(a:focus-visible) {
   font-size: 0.8rem;
   overflow-wrap: anywhere;
 }
+.row-metadata {
+  display: grid;
+  gap: var(--space-3);
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.with-review {
+  width: 18rem;
+}
 .row-status {
+  align-items: flex-start;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;

@@ -21,7 +21,7 @@ test('tag selection normalizes sets while preserving omitted legacy create and e
   const omitted = validatePostInput(post)
   assert.ok(omitted.success)
   assert.equal('tagIds' in omitted.data, false)
-  const edit = validatePostEditInput({ title: 'Title', description: 'Feedback', version: 1 })
+  const edit = validatePostEditInput({ title: 'Title', description: 'Feedback' })
   assert.ok(edit.success)
   assert.equal('tagIds' in edit.data, false)
   for (const tagIds of [null, 'tag', ['bad'], Array(101).fill(id)])

@@ -1,10 +1,7 @@
-export const reviewQueues = ['awaiting_review', 'reviewed', 'needs_follow_up', 'all'] as const
+export const reviewLabels = ['needs_action', 'resolved'] as const
+export type ReviewLabel = (typeof reviewLabels)[number] | null
+export const reviewQueues = ['all', 'unlabelled', 'needs_action', 'resolved'] as const
 export type ReviewQueue = (typeof reviewQueues)[number]
-
-export type FeedbackReview = {
-  version: number
-  reviewedAt: string | null
-  reviewedBy: string | null
-  needsFollowUp: boolean
-  latestCommentId: string | null
-}
+export const reviewSorts = ['oldest', 'newest_activity', 'most_comments'] as const
+export type ReviewSort = (typeof reviewSorts)[number]
+export type FeedbackReview = { label: ReviewLabel; commentsSinceResponse: number | null }

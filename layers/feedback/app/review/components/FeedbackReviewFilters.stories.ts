@@ -11,26 +11,28 @@ const meta = {
       { id: 'ui', name: 'UI', icon: null, isActive: true, version: 1 },
     ],
     tags: [],
-    queue: 'awaiting_review',
+    queue: 'all',
+    sort: 'oldest',
   },
   render: (args) => ({
     components: { FeedbackReviewFilters },
     setup() {
       const tags = ref([...args.tags])
       const queue = ref(args.queue)
+      const sort = ref(args.sort)
       const applied = ref('Filters have not been applied.')
       function apply() {
         applied.value = `Applied: ${queue.value}.`
       }
-      return { args, tags, queue, applied, apply }
+      return { args, tags, queue, sort, applied, apply }
     },
-    template: `<main tabindex="-1"><FeedbackReviewFilters v-bind="args" v-model:tags="tags" v-model:queue="queue" @apply="apply" /><p role="status">{{ applied }}</p></main>`,
+    template: `<main tabindex="-1"><FeedbackReviewFilters v-bind="args" v-model:tags="tags" v-model:queue="queue" v-model:sort="sort" @apply="apply" /><p role="status">{{ applied }}</p></main>`,
   }),
 } satisfies Meta<typeof FeedbackReviewFilters>
 export default meta
 type Story = StoryObj<typeof meta>
-export const AwaitingReview: Story = {}
-export const NeedsFollowUp: Story = { args: { queue: 'needs_follow_up' } }
+export const AllFeedback: Story = {}
+export const NeedsAction: Story = { args: { queue: 'needs_action' } }
 export const TagsUnavailable: Story = { args: { tagsUnavailable: true } }
 export const Narrow: Story = {
   decorators: [() => ({ template: '<div style="max-width: 320px"><story /></div>' })],

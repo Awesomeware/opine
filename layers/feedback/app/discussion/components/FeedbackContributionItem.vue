@@ -13,7 +13,7 @@ defineProps<{
   outside: boolean
   outsideFilter: boolean
 }>()
-const emit = defineEmits<{ saved: [] }>()
+const emit = defineEmits<{ saved: [comment: FeedbackComment] }>()
 const route = useRoute()
 const editing = ref(false)
 const editButton = ref<InstanceType<typeof Button> | null>(null)
@@ -24,9 +24,10 @@ async function closeEditor() {
   editButton.value?.focus()
 }
 
-function saved() {
-  void closeEditor()
-  emit('saved')
+async function saved(comment: FeedbackComment) {
+  // Restore focus before applying the saved classification, which may remove this row.
+  await closeEditor()
+  emit('saved', comment)
 }
 </script>
 <template>

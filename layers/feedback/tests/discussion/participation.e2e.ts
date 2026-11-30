@@ -60,7 +60,6 @@ test('participation endpoints reject unauthenticated, cross-origin, and invalid 
           title: 'Changed',
           description: post.description,
           desiredImprovement: null,
-          version: 1,
         },
       },
     ]
@@ -107,7 +106,6 @@ test('participation endpoints reject unauthenticated, cross-origin, and invalid 
       title: 'A clearer combat indicator',
       description: 'Make hits easier to read.',
       desiredImprovement: null,
-      version: 1,
     }
     expect((await request.patch(base, { headers: headers(), data: postEdit })).status()).toBe(403)
     expect(
@@ -123,21 +121,20 @@ test('participation endpoints reject unauthenticated, cross-origin, and invalid 
   }
 })
 
-test('post edits reject repeated stale versions', async ({ request }) => {
+test('post edits use the latest authorized save without versions', async ({ request }) => {
   const { author, base, headers, cleanup } = await participation()
   try {
     const postEdit = {
       title: 'A clearer combat indicator',
       description: 'Make hits easier to read.',
       desiredImprovement: null,
-      version: 1,
     }
     const firstEdit = await request.patch(base, {
       headers: headers(author.cookieHeader),
       data: postEdit,
     })
     expect(firstEdit.status()).toBe(200)
-    expect((await firstEdit.json()).version).toBe(2)
+    expect((await firstEdit.json()).post.title).toBe(postEdit.title)
     expect(
       (
         await request.patch(base, {
@@ -145,7 +142,7 @@ test('post edits reject repeated stale versions', async ({ request }) => {
           data: postEdit,
         })
       ).status(),
-    ).toBe(409)
+    ).toBe(200)
     expect(
       (
         await request.patch(base, {
@@ -153,11 +150,12 @@ test('post edits reject repeated stale versions', async ({ request }) => {
           data: { ...postEdit, title: 'Stale edit' },
         })
       ).status(),
-    ).toBe(409)
+    ).toBe(200)
     const publicPost = (await (await request.get(base)).json()).post
     expect(publicPost.canEdit).toBe(false)
     expect(publicPost.editedAt).toBeTruthy()
-    expect(publicPost.version).toBe(2)
+    expect(publicPost).not.toHaveProperty('version')
+    expect(publicPost.title).toBe('Stale edit')
     expect(
       (await (await request.get(base, { headers: { cookie: author.cookieHeader } })).json()).post
         .canEdit,
@@ -168,7 +166,7 @@ test('post edits reject repeated stale versions', async ({ request }) => {
   }
 })
 
-test('comment writes create independent contributions and enforce ownership and versions', async ({
+test('comment writes create independent contributions and enforce ownership without edit versions', async ({
   request,
 }) => {
   const { author, member, base, headers, cleanup } = await participation()
@@ -190,7 +188,7 @@ test('comment writes create independent contributions and enforce ownership and 
       (
         await request.patch(commentPath, {
           headers: headers(author.cookieHeader),
-          data: { body: 'Not mine', version: 1 },
+          data: { body: 'Not mine' },
         })
       ).status(),
     ).toBe(403)
@@ -198,7 +196,7 @@ test('comment writes create independent contributions and enforce ownership and 
       (
         await request.patch(commentPath, {
           headers: headers(),
-          data: { body: 'A subtle configurable indicator.', version: 1 },
+          data: { body: 'A subtle configurable indicator.' },
         })
       ).status(),
     ).toBe(200)
@@ -206,12 +204,12 @@ test('comment writes create independent contributions and enforce ownership and 
       (
         await request.patch(commentPath, {
           headers: headers(),
-          data: { body: 'Old tab', version: 1 },
+          data: { body: 'Old tab' },
         })
       ).status(),
-    ).toBe(409)
+    ).toBe(200)
     const publicComment = (await (await request.get(commentPath)).json()).comment
-    expect(publicComment.body).toBe('A subtle configurable indicator.')
+    expect(publicComment.body).toBe('Old tab')
     expect(publicComment.editedAt).toBeTruthy()
     expect(publicComment.canEdit).toBe(false)
     expect(JSON.stringify(publicComment)).not.toContain(member.user.email)
@@ -411,7 +409,7 @@ test('members page through discussion and change or remove their reaction', asyn
   }
 })
 
-test('members submit and edit comments, then review conflicting post edits', async ({
+test('members submit and edit comments and save their current post content', async ({
   page,
   request,
 }, testInfo) => {
@@ -481,20 +479,10 @@ test('members submit and edit comments, then review conflicting post edits', asy
             title: 'A change from another tab',
             description: post.description,
             desiredImprovement: null,
-            version: 1,
           },
         })
       ).status(),
     ).toBe(200)
-    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Load latest version' })).toBeVisible()
-    await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
-      'Make combat indicators configurable',
-    )
-    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeDisabled()
-    await page.getByRole('button', { name: 'Load latest version' }).click()
-    await expect(page.getByText('A change from another tab', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'I’ve reviewed the latest version' }).click()
     await page.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(
       page.getByRole('heading', { name: 'Make combat indicators configurable', exact: true }),
@@ -598,5 +586,90 @@ test('a rejected comment type is rendered once with one accessible error identif
     await getDatabase().delete(feedbackComment).where(eq(feedbackComment.postId, post.id))
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.id, post.id))
     await member.cleanup()
+  }
+})
+
+test('confirmed post and comment edits remain usable when subsequent reads fail', async ({
+  page,
+}) => {
+  const { author, post, base, cleanup } = await participation()
+  const [comment] = await getDatabase()
+    .insert(feedbackComment)
+    .values({ postId: post.id, authorId: author.user.id, body: 'Before edit', type: 'context' })
+    .returning()
+  try {
+    await page.context().addCookies([author.cookie])
+    await page.goto(`/feedback/${post.publicId}`)
+    await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
+    await page.route(`**${base}`, (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ status: 503, json: {} })
+        : route.continue(),
+    )
+    await page.getByLabel('Title', { exact: true }).fill('Confirmed saved title')
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+    await expect(
+      page.getByRole('heading', { name: 'Confirmed saved title', exact: true }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
+    await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Confirmed saved title')
+    await page.getByRole('button', { name: 'Cancel edit', exact: true }).click()
+    const card = page.locator(`#comment-${comment!.publicId}`)
+    await card.getByRole('button', { name: 'Edit comment', exact: true }).click()
+    await page.route(`**${base}/comments**`, (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ status: 503, json: {} })
+        : route.continue(),
+    )
+    await page.route(`**${base}/discussion**`, (route) => route.fulfill({ status: 503, json: {} }))
+    await card.getByLabel('Edit comment', { exact: true }).fill('Confirmed saved comment')
+    await card.getByRole('button', { name: 'Save changes', exact: true }).click()
+    await expect(card).toContainText('Confirmed saved comment')
+    await card.getByRole('button', { name: 'Edit comment', exact: true }).click()
+    await expect(card.getByLabel('Edit comment', { exact: true })).toHaveValue(
+      'Confirmed saved comment',
+    )
+  } finally {
+    await cleanup()
+  }
+})
+
+test('confirmed reaction selection survives failed totals refresh and uncertain writes require reconciliation', async ({
+  page,
+}) => {
+  const { member, post, base, cleanup } = await participation()
+  try {
+    await page.context().addCookies([member.cookie])
+    await page.goto(`/feedback/${post.publicId}`)
+    const agree = page.getByRole('button', { name: /^Agree \d+$/ })
+    await expect(agree).toBeEnabled()
+    let uncertain = false
+    await page.route(`**${base}/reactions`, async (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ status: 503, json: {} })
+      const response = await route.fetch()
+      if (uncertain) return route.abort('failed')
+      return route.fulfill({ response })
+    })
+    await agree.click()
+    await expect(agree).toHaveAttribute('aria-pressed', 'true')
+    await expect(agree).toBeEnabled()
+    await agree.click()
+    await expect(agree).toHaveAttribute('aria-pressed', 'false')
+    uncertain = true
+    await agree.click()
+    await expect(
+      page.getByText(
+        'Unable to confirm the change. Check the current content before submitting again.',
+        { exact: true },
+      ),
+    ).toBeVisible()
+    await expect(agree).not.toHaveAttribute('aria-busy', 'true')
+    await expect(agree).toBeDisabled()
+    await page.unroute(`**${base}/reactions`)
+    await page.getByRole('button', { name: /reload reactions/i }).click()
+    await expect(agree).toBeEnabled()
+    await expect(agree).toHaveAttribute('aria-pressed', 'true')
+  } finally {
+    await cleanup()
   }
 })

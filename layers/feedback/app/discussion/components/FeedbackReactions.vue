@@ -9,6 +9,7 @@ const {
   readError,
   writeError,
   reacting,
+  uncertain,
   explain,
   expired,
   loadReactions,
@@ -24,7 +25,7 @@ const {
           variant="quiet"
           :aria-pressed="reactions.mine === 'agree'"
           :busy="reacting"
-          :disabled="!owner || locked"
+          :disabled="!owner || locked || uncertain"
           @click="react('agree')"
         >
           <Icon name="agree" />
@@ -35,7 +36,7 @@ const {
           variant="quiet"
           :aria-pressed="reactions.mine === 'disagree'"
           :busy="reacting"
-          :disabled="!owner || locked"
+          :disabled="!owner || locked || uncertain"
           @click="react('disagree')"
         >
           <Icon name="disagree" />

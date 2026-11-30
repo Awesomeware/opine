@@ -6,12 +6,9 @@ export function getOutcome(postPublicId: string) {
 }
 
 export function publishResponse(postPublicId: string, body: OfficialResponseInput) {
-  return $fetch<{ id: string; publicId: string; version: number }>(
-    `/api/feedback/posts/${postPublicId}/responses`,
-    {
-      method: 'POST',
-      body,
-      retry: 0,
-    },
-  )
+  return $fetch<{ id: string; publicId: string }>(`/api/feedback/posts/${postPublicId}/responses`, {
+    method: 'POST',
+    body,
+    retry: 0,
+  })
 }

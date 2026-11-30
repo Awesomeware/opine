@@ -8,9 +8,12 @@ export function getComment(postPublicId: string, publicId: string) {
 }
 
 export function editComment(postPublicId: string, publicId: string, body: CommentEditInput) {
-  return $fetch(`/api/feedback/posts/${postPublicId}/comments/${encodeURIComponent(publicId)}`, {
-    method: 'PATCH',
-    body,
-    retry: 0,
-  })
+  return $fetch<{ comment: FeedbackComment }>(
+    `/api/feedback/posts/${postPublicId}/comments/${encodeURIComponent(publicId)}`,
+    {
+      method: 'PATCH',
+      body,
+      retry: 0,
+    },
+  )
 }

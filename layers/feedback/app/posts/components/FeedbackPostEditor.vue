@@ -2,31 +2,23 @@
 import { nextTick, onMounted, ref } from 'vue'
 import Notice from '../../../../ui/app/components/Notice.vue'
 import Button from '../../../../ui/app/components/Button.vue'
-import FeedbackText from '../../components/FeedbackText.vue'
-import FeedbackTags from './FeedbackTags.vue'
 import FeedbackTagPicker from './FeedbackTagPicker.vue'
 import { usePostEditor } from '../composables/usePostEditor'
 import type { FeedbackPost } from '../../../shared/posts/contracts'
 import { postLimits } from '../../../shared/posts/input'
 
 const props = defineProps<{ owner: string; post: FeedbackPost }>()
-const emit = defineEmits<{ saved: []; cancel: [] }>()
+const emit = defineEmits<{ saved: [post: FeedbackPost]; cancel: [] }>()
 const editor = usePostEditor(props.owner, props.post)
 const {
   endpoint,
   form,
   busy,
   saving,
-  loadingLatest,
   message,
-  latestError,
   fieldErrors,
   expired,
-  conflict,
-  latest,
   signIn,
-  loadLatest,
-  acceptLatest,
   baselineTags,
   availableTags,
   tagsPending,
@@ -40,15 +32,10 @@ const errorSummary = ref<InstanceType<typeof Notice> | null>(null)
 
 onMounted(() => titleInput.value?.focus())
 
-async function reviewLatest() {
-  acceptLatest()
-  await nextTick()
-  titleInput.value?.focus()
-}
-
 async function save() {
-  if (await editor.save()) {
-    emit('saved')
+  const saved = await editor.save()
+  if (saved) {
+    emit('saved', saved)
   } else if (message.value) {
     await nextTick()
     errorSummary.value?.focus()
@@ -130,32 +117,11 @@ async function save() {
     >
       {{ fieldErrors[field] }}
     </p>
-    <p v-if="latestError" role="alert">{{ latestError }}</p>
-    <div v-if="conflict">
-      <Button type="button" :busy="loadingLatest" @click="loadLatest">Load latest version</Button>
-      <div v-if="latest" class="latest">
-        <h3>Latest saved content</h3>
-        <strong>{{ latest.title }}</strong>
-        <FeedbackText :text="latest.description" />
-        <FeedbackText v-if="latest.desiredImprovement" :text="latest.desiredImprovement" />
-        <p>Latest tags</p>
-        <FeedbackTags :tags="latest.tags ?? []" />
-        <p v-if="!latest.tags?.length">No tags</p>
-        <Button type="button" @click="reviewLatest">I’ve reviewed the latest version</Button>
-      </div>
-    </div>
     <div class="form-actions">
-      <Button type="submit" :busy="busy" :disabled="busy || conflict">
+      <Button type="submit" :busy="busy" :disabled="busy">
         {{ saving ? 'Saving…' : 'Save changes' }}
       </Button>
       <Button type="button" :busy="busy" @click="emit('cancel')">Cancel edit</Button>
     </div>
   </form>
 </template>
-<style scoped>
-.latest {
-  border-left: 3px solid currentColor;
-  padding: 1rem;
-  margin-top: 1rem;
-}
-</style>

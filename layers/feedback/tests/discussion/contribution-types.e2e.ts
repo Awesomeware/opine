@@ -161,7 +161,7 @@ test('contributions require a type and filter the full discussion while preservi
   }
 })
 
-test('reviewing a type conflict saves the choice shown in the editor', async ({
+test('saving a comment persists the contribution type shown in the editor', async ({
   page,
   request,
 }) => {
@@ -192,19 +192,10 @@ test('reviewing a type conflict saves the choice shown in the editor', async ({
           origin: process.env.BETTER_AUTH_URL!,
           cookie: member.cookieHeader,
         },
-        data: { body: comment!.body, type: 'question', version: 1 },
+        data: { body: comment!.body, type: 'question' },
       },
     )
     expect(changed.status()).toBe(200)
-    await editor.getByRole('button', { name: 'Save changes', exact: true }).click()
-    await editor.getByRole('button', { name: 'Load latest version', exact: true }).click()
-    await expect(editor).toContainText('Question')
-    await editor
-      .getByRole('button', { name: 'I’ve reviewed the latest version', exact: true })
-      .click()
-    await expect(
-      editor.getByRole('radio', { name: 'Context or example', exact: true }),
-    ).toBeChecked()
     await editor.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(card.locator('form')).toHaveCount(0)
     await expect(card).toContainText('Context or example')
@@ -214,7 +205,6 @@ test('reviewing a type conflict saves the choice shown in the editor', async ({
       .from(feedbackComment)
       .where(eq(feedbackComment.id, comment!.id))
     expect(saved?.type).toBe('context')
-    expect(saved?.version).toBe(3)
     expect(saved?.body).toBe(comment!.body)
   } finally {
     await getDatabase().delete(feedbackComment).where(eq(feedbackComment.postId, post.id))

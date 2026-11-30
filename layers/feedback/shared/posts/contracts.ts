@@ -19,7 +19,6 @@ export type FeedbackPostSummary = {
 export type FeedbackPost = Omit<FeedbackPostSummary, 'excerpt'> & {
   description: string
   desiredImprovement: string | null
-  version: number
   editedAt: string | null
   canEdit: boolean
   updatedAt: string
