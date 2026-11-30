@@ -64,7 +64,8 @@ onBeforeUnmount(() => {
       <summary ref="summary" :aria-label="`${label}: ${selection}`">
         <span>{{ selection }}</span>
       </summary>
-      <div class="filter-options">
+      <!-- Keep label pointer focus inside until native activation focuses its checkbox. -->
+      <div class="filter-options" tabindex="-1">
         <fieldset :aria-describedby="`${id}-help`">
           <legend>{{ label }}</legend>
           <p :id="`${id}-help`" class="field-help">{{ help }}</p>

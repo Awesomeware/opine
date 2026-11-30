@@ -26,7 +26,7 @@ const meta = {
       }
       return { args, tags, status, followUp, applied, apply }
     },
-    template: `<FeedbackReviewFilters v-bind="args" v-model:tags="tags" v-model:status="status" v-model:follow-up="followUp" @apply="apply" /><p role="status">{{ applied }}</p>`,
+    template: `<main tabindex="-1"><FeedbackReviewFilters v-bind="args" v-model:tags="tags" v-model:status="status" v-model:follow-up="followUp" @apply="apply" /><p role="status">{{ applied }}</p></main>`,
   }),
 } satisfies Meta<typeof FeedbackReviewFilters>
 export default meta
