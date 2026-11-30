@@ -12,9 +12,10 @@ Priorities below mean: **P1** — address before the next public deployment; **P
 
 ## Implementation status
 
-R1 and R3–R10 are implemented with the approved product amendments described below. R2 remains deliberately deferred; deployment configuration is unchanged. The original findings and suggested fixes below are historical evidence, not the current product contract; [feedback rules](docs/feedback.md) describe the resulting behavior.
+R1–R10 are addressed with the approved product amendments described below. R2 is resolved by the agreed maintenance exception for incompatible releases; normal automatic deployment and the pre-deploy migration command remain unchanged. This documents the release procedure, not completion of the pending live rollout. The original findings and suggested fixes below are historical evidence, not the current product contract; [feedback rules](docs/feedback.md) describe the resulting behavior.
 
 - R1: feedback mutation bodies are capped at 128 KiB before parsing, including chunked input.
+- R2: identify schema incompatibility against the live revision before pushing, enable maintenance, drain active work and complete a backup, then use the normal pipeline and verify privately before reopening traffic. This is an operator procedure, not an automated migration gate.
 - R3: official responses are independent append-only publications. Per the agreed simplification, post/comment edits use the latest authorized save; their numeric versions and conflict UI are removed. Tag administration retains version checks.
 - R4: the approved replacement removes review acknowledgements entirely. Managers optionally set Needs action / Resolved labels, individually or in bulk. Labels never change automatically, and an independent manager-only count shows member comments since the latest official response. No review mode, checkpoint, or mandatory discussion loading remains.
 - R5: authentication initializes at startup; readiness checks this release's required migration and schema columns, allowing later compatible migrations.
@@ -27,11 +28,11 @@ R1 and R3–R10 are implemented with the approved product amendments described b
 
 The final implementation passed 50 unit tests, 73 disposable-database integration tests, 57 production-browser journeys (including restart persistence), and 26 Storybook component tests. Application and Storybook typechecks, lint, formatting, migration-history checks, and the production build passed. The deployment image built and passed its isolated migration, seed, readiness, authentication, and public-route smoke checks. The local development database was backed up and migrated; these changes have not been pushed or deployed.
 
-### Proposed R2 approach (not implemented)
+### R2 release policy
 
-Use a controlled maintenance release for the incompatible migrations already in this branch, including `0012`, `0013`, and `0014`. Before pushing a deployable revision, disable automatic deployment. Stop traffic and the old application, take and verify a restorable backup, apply migrations once, then start the tested new revision. Resume traffic only after readiness and representative authenticated/public route checks pass. If migration or startup fails, keep traffic stopped; restore the backup into an empty database and start the matching previous revision. Rolling back application code alone is insufficient.
+The approved policy keeps ordinary releases automatic after CI passes. Only changes incompatible with the live revision require the [breaking-change maintenance procedure](docs/render.md#breaking-change-releases), unless they can be split into compatible releases whose prerequisite code is confirmed live. Review all pending migrations before pushing; the current upgrade includes incompatible migrations `0012`, `0013`, and `0014`.
 
-For subsequent releases, classify migrations before deployment: additive changes that preserve old-revision operation may use the normal rolling workflow; destructive changes require either this maintenance procedure or a separately staged expand/migrate/contract release. Encode that gate in the deployment workflow and document the operator steps before re-enabling automatic deploys. This task does not change Render settings or push the branch.
+The procedure and agent convention are documented. No deployment registry or automatic migration gate was added. The operator must enable maintenance, drain active work and finish a backup before pushing, retain maintenance during deployment and private checks, and keep it enabled on failure until repair or recovery succeeds. Application-only rollback cannot reverse incompatible schema changes. The live rollout is a separate verification step; the implementation evidence above covers local validation.
 
 ## Findings
 

@@ -36,6 +36,10 @@ Use [docs/development.md](docs/development.md) for Zed run/debug profiles and [d
 - `pnpm db:migrate` — apply migrations to the database configured by `DATABASE_URL`.
 - `pnpm backup` / `pnpm restore` — back up installation files and PostgreSQL / restore into an empty database; see [deployment and recovery](docs/deployment.md). These commands use native PostgreSQL connection settings, not `DATABASE_URL`.
 
+## Deployment
+
+Follow the [Render deployment guide](docs/render.md#ci-and-deployment). Normal compatible changes retain automatic deployment after CI passes and the existing pre-deploy migration command. Before pushing to the deployment branch, compare all pending migrations against the revision actually live, including reads, writes and required defaults. For incompatible changes, enable maintenance and verify public traffic is blocked, drain active work, and complete a database backup **before pushing**. Keep maintenance enabled through deployment and private verification; on failure, keep it enabled until repair or recovery succeeds. This is an operator procedure, not an automatic migration guard. Staged compatible releases may avoid maintenance once their prerequisite revision is confirmed live.
+
 ## Architecture
 
 Follow [docs/architecture.md](docs/architecture.md). Opine uses feature modules with vertical slices, assembled into one Nuxt application.
