@@ -12,7 +12,7 @@ Priorities below mean: **P1** — address before the next public deployment; **P
 
 ## Implementation status
 
-R1–R10 are addressed with the approved product amendments described below. R2 is resolved by the agreed maintenance exception for incompatible releases; normal automatic deployment and the pre-deploy migration command remain unchanged. This documents the release procedure, not completion of the pending live rollout. The original findings and suggested fixes below are historical evidence, not the current product contract; [feedback rules](docs/feedback.md) describe the resulting behavior.
+R1–R10 are addressed with the approved product amendments described below. R2 is resolved by the agreed maintenance exception for incompatible releases; normal automatic deployment and the pre-deploy migration command remain unchanged. The live rollout at `8a59191` completed using that procedure; see the hosted evidence below. The original findings and suggested fixes below are historical evidence, not the current product contract; [feedback rules](docs/feedback.md) describe the resulting behavior.
 
 - R1: feedback mutation bodies are capped at 128 KiB before parsing, including chunked input.
 - R2: identify schema incompatibility against the live revision before pushing, enable maintenance, drain active work and complete a backup, then use the normal pipeline and verify privately before reopening traffic. This is an operator procedure, not an automated migration gate.
@@ -26,13 +26,13 @@ R1–R10 are addressed with the approved product amendments described below. R2 
 
 ### Verification
 
-The final implementation passed 50 unit tests, 73 disposable-database integration tests, 57 production-browser journeys (including restart persistence), and 26 Storybook component tests. Application and Storybook typechecks, lint, formatting, migration-history checks, and the production build passed. The deployment image built and passed its isolated migration, seed, readiness, authentication, and public-route smoke checks. The local development database was backed up and migrated; these changes have not been pushed or deployed.
+The final implementation passed 50 unit tests, 73 disposable-database integration tests, 57 production-browser journeys (including restart persistence), and 26 Storybook component tests. Application and Storybook typechecks, lint, formatting, migration-history checks, and the production build passed. The deployment image built and passed its isolated migration, seed, readiness, authentication, and public-route smoke checks. The local development database was backed up and migrated. These changes were subsequently pushed and deployed at `8a59191`; see the [hosted maintenance-release evidence](docs/render.md#review-fixes-and-maintenance-rehearsal--2026-11-30).
 
 ### R2 release policy
 
-The approved policy keeps ordinary releases automatic after CI passes. Only changes incompatible with the live revision require the [breaking-change maintenance procedure](docs/render.md#breaking-change-releases), unless they can be split into compatible releases whose prerequisite code is confirmed live. Review all pending migrations before pushing; the current upgrade includes incompatible migrations `0012`, `0013`, and `0014`.
+The approved policy keeps ordinary releases automatic after CI passes. Only changes incompatible with the live revision require the [breaking-change maintenance procedure](docs/render.md#breaking-change-releases), unless they can be split into compatible releases whose prerequisite code is confirmed live. Review all pending migrations before pushing; the upgrade included incompatible migrations `0012`, `0013`, and `0014`.
 
-The procedure and agent convention are documented. No deployment registry or automatic migration gate was added. The operator must enable maintenance, drain active work and finish a backup before pushing, retain maintenance during deployment and private checks, and keep it enabled on failure until repair or recovery succeeds. Application-only rollback cannot reverse incompatible schema changes. The live rollout is a separate verification step; the implementation evidence above covers local validation.
+The procedure and agent convention are documented. No deployment registry or automatic migration gate was added. The operator must enable maintenance, drain active work and finish a backup before pushing, retain maintenance during deployment and private checks, and keep it enabled on failure until repair or recovery succeeds. Application-only rollback cannot reverse incompatible schema changes. The live rollout completed with maintenance, a verified backup, private checks and public HTTPS verification; see the hosted evidence linked above.
 
 ## Findings
 
