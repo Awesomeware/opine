@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick } from 'vue'
+import FilterToolbar from '../../../../ui/app/components/FilterToolbar.vue'
 import FeedbackPostRow from '../../posts/components/FeedbackPostRow.vue'
 import { useRequestScope } from '../../composables/useRequestScope'
 import { statusLabels, postStatuses } from '../../../shared/status'
@@ -117,8 +118,8 @@ async function loadMore() {
       </div>
       <NuxtLink class="ui-button ui-button-primary" to="/feedback/new">Share feedback</NuxtLink>
     </div>
-    <form class="filters" role="search" @submit.prevent="applyFilters">
-      <div class="field search-field">
+    <FilterToolbar class="filters" role="search" @submit="applyFilters">
+      <div class="field field--wide">
         <label for="search">Search feedback</label>
         <input id="search" v-model="filters.q" type="search" placeholder="Find feedback…" />
       </div>
@@ -140,8 +141,10 @@ async function loadMore() {
           </option>
         </select>
       </div>
-      <Button type="submit">Apply filters</Button>
-    </form>
+      <template #actions>
+        <Button type="submit">Apply filters</Button>
+      </template>
+    </FilterToolbar>
     <p v-if="tagsError" role="alert">Tags could not be loaded. You can still search feedback.</p>
     <p class="list-caption">Newest feedback first</p>
     <p v-if="pending" role="status">Loading feedback…</p>
@@ -188,29 +191,7 @@ h1 {
   font-size: clamp(1.7rem, 3vw, 2.15rem);
 }
 .filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 12px;
   margin-bottom: 20px;
-}
-.filters .field {
-  flex: 1;
-  min-width: 150px;
-}
-.filters .search-field {
-  flex: 2;
-  min-width: 220px;
-}
-.filters label {
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-}
-.filters input,
-.filters select {
-  min-height: 38px;
-  padding: 6px 10px;
-  font-size: 0.85rem;
 }
 .list-caption {
   color: var(--color-text-muted);
@@ -238,12 +219,6 @@ h1 {
   }
   .page-heading .ui-button {
     margin: 0;
-  }
-  .filters .field {
-    min-width: 140px;
-  }
-  .filters .search-field {
-    flex-basis: 100%;
   }
 }
 </style>

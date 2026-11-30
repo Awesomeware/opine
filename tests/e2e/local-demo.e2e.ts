@@ -13,7 +13,9 @@ const databaseName = decodeURIComponent(new URL(databaseUrl).pathname.slice(1))
 test.afterAll(closeDatabase)
 test.afterEach(() => resetDatabase(databaseName))
 
-test('local demo login opens populated manager queues and allows moderation', async ({ page }) => {
+test('local demo login opens populated manager queues and allows moderation', async ({
+  page,
+}, testInfo) => {
   await seedExampleData({ localDemo: true })
   const login = await startLocalDemoLogin()
   try {
@@ -26,9 +28,23 @@ test('local demo login opens populated manager queues and allows moderation', as
     await expect(page.getByLabel('Status', { exact: true })).toHaveValue('new')
     await expect(page.locator(`a[href="/feedback/${localDemoPostIds[0]}"]`)).toBeVisible()
 
+    await expect(page.getByRole('heading', { name: 'Awaiting review', exact: true })).toBeVisible()
+    await expect(page.locator('ol.feedback-list')).toHaveCSS('list-style-type', 'none')
+    await expect(page.locator('ol.feedback-list time').first()).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('review-queue-desktop.png'), fullPage: true })
+    await page.setViewportSize({ width: 320, height: 800 })
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath('review-queue-narrow.png'), fullPage: true })
     await page.getByLabel('Status', { exact: true }).selectOption('all')
     await page.getByLabel('Needs follow-up', { exact: true }).check()
-    await page.getByRole('button', { name: 'Apply queue filters', exact: true }).click()
+    const apply = page.getByRole('button', { name: 'Apply queue filters', exact: true })
+    await apply.focus()
+    await apply.press('Enter')
+    await expect(apply).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Needs follow-up', exact: true })).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 720 })
     await expect(page.locator(`a[href="/feedback/${localDemoPostIds[1]}"]`)).toBeVisible()
     await expect(page.locator(`a[href="/feedback/${localDemoPostIds[0]}"]`)).toHaveCount(0)
 

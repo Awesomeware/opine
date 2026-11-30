@@ -39,6 +39,8 @@ layers/ui/
     Brand.stories.ts
     Icon.vue
     Icon.stories.ts
+    FilterToolbar.vue
+    FilterToolbar.stories.ts
 layers/feedback/app/
   components/
     FeedbackText.vue
@@ -58,6 +60,8 @@ layers/feedback/app/
     FeedbackOfficialResponse.stories.ts
     FeedbackStatusBadge.vue
     FeedbackStatusBadge.stories.ts
+    FeedbackReviewFilters.vue
+    FeedbackReviewFilters.stories.ts
 .storybook/
   main.ts
   preview.ts
@@ -101,13 +105,15 @@ Buttons, status badges, and notices now use `Button`, `Badge`, and `Notice` in t
 
 The [approved visual direction](design/README.md) now drives the shared theme, application shell, feedback list, and discussion. `Brand` owns the SVG wordmark; `Icon` provides the small decorative symbols used by actions and contribution types. `Button` supports primary, quiet, and underline-style filter variants; filter buttons retain `aria-pressed` rather than claiming tab semantics. `FeedbackStatusBadge` owns the mapping from domain statuses to generic badge tones.
 
-`FeedbackPostRow` and `FeedbackOfficialResponse` render from props. Their link slots let the application provide `NuxtLink` while standalone stories use ordinary anchors. Preserve client-side navigation when using these components in Nuxt so local editor and pagination state survives. `FeedbackOutcome` composes its proposal slot, status/follow sidebar, latest response, and manager disclosures; `FeedbackReactions` owns the reaction controls and pending state near the proposal.
+`FilterToolbar` is a native form shared by the public feed and manager queue. Its default slot holds `.field` wrappers (`.field--wide` for search), with `actions` and optional `help` slots. It owns padding and responsive layout, prevents native navigation, and emits `submit`; callers own control labels, values and applying filters. `FeedbackReviewFilters` supplies the domain-specific queue controls and associated follow-up help without API or authentication dependencies. Both have interactive stories.
+
+`FeedbackPostRow` is shared by the feed and manager queue, with a two-line excerpt, tags, author/date metadata and distinct status/Locked badges. `FeedbackPostRow` and `FeedbackOfficialResponse` render from props. Their link slots let the application provide `NuxtLink` while standalone stories use ordinary anchors. Preserve client-side navigation when using these components in Nuxt so local editor and pagination state survives. `FeedbackOutcome` composes its proposal slot, status/follow sidebar, latest response, and manager disclosures; `FeedbackReactions` owns the reaction controls and pending state near the proposal.
 
 Root `app/assets/css/main.css` owns application page/form layout. Shared native form controls, field help/errors, and button foundations belong to the UI layer and load in both Nuxt and Storybook. Shell and feature presentation stays scoped to its owner. Do not load the application stylesheet in Storybook to hide an undeclared component dependency.
 
 `Badge` supports the default rounded shape and `shape="pill"`, with an optional plain-text `icon` (usually an emoji). Icons are decorative and hidden from assistive technology; the slot supplies the visible, accessible label. The component owns badge spacing, borders and colors using shared theme tokens. Storybook includes status tones, a text-only pill and a pill with an icon.
 
-`FeedbackTagPicker` uses native checkboxes with no default selection. It can retain disabled tags already assigned to a post and expose unavailable saved selections for removal. `FeedbackTags` renders a list of non-interactive `Badge` pills beneath list-row titles and on the proposal, distinct from status badges and discussion filters. Both accept data through props and have isolated stories.
+`FeedbackTagPicker` uses native checkboxes with no default selection. It can retain disabled tags already assigned to a post and expose unavailable saved selections for removal. `FeedbackTags` renders a list of non-interactive `Badge` pills beneath list-row excerpts and on the proposal, distinct from status badges and discussion filters. Both accept data through props and have isolated stories.
 
 ## Accessibility
 

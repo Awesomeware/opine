@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import FeedbackPostRow from './FeedbackPostRow.vue'
+
 const meta = {
   title: 'Feedback/PostRow',
   component: FeedbackPostRow,
@@ -21,6 +22,11 @@ const meta = {
 } satisfies Meta<typeof FeedbackPostRow>
 export default meta
 export const Default: StoryObj<typeof meta> = {}
+
+export const AwaitingReview: StoryObj<typeof meta> = {
+  args: { post: { ...meta.args.post, status: 'new' } },
+}
+
 export const LongContent: StoryObj<typeof meta> = {
   args: {
     post: {
@@ -40,4 +46,16 @@ export const Locked: StoryObj<typeof meta> = {
 
 export const WithoutTags: StoryObj<typeof meta> = {
   args: { post: { ...meta.args.post, tags: [] } },
+}
+
+export const Narrow: StoryObj<typeof meta> = {
+  args: {
+    post: {
+      ...meta.args.post,
+      ...LongContent.args?.post,
+      status: 'new',
+      lockedAt: '2026-11-20T13:00:00.000Z',
+    },
+  },
+  decorators: [() => ({ template: '<div style="max-width: 320px"><story /></div>' })],
 }

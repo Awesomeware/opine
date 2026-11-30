@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FeedbackTags from './FeedbackTags.vue'
 import FeedbackStatusBadge from '../../review/components/FeedbackStatusBadge.vue'
+import Badge from '../../../../ui/app/components/Badge.vue'
 import type { FeedbackPostSummary } from '../../../shared/posts/contracts'
 
 defineProps<{ post: FeedbackPostSummary }>()
@@ -12,10 +13,9 @@ defineProps<{ post: FeedbackPostSummary }>()
       <h2>
         <slot name="title"><a :href="`/feedback/${post.id}`">{{ post.title }}</a></slot>
       </h2>
-      <FeedbackTags :tags="post.tags" />
       <p class="row-excerpt">{{ post.excerpt }}</p>
+      <FeedbackTags :tags="post.tags" />
       <p class="row-byline">
-        <span v-if="post.lockedAt">Locked ·</span>
         <span>{{ post.author.name }}</span>
         <span aria-hidden="true">·</span>
         <time :datetime="post.createdAt">
@@ -23,7 +23,10 @@ defineProps<{ post: FeedbackPostSummary }>()
         </time>
       </p>
     </div>
-    <FeedbackStatusBadge class="row-status" :status="post.status" />
+    <div class="row-status">
+      <FeedbackStatusBadge :status="post.status" />
+      <Badge v-if="post.lockedAt">Locked</Badge>
+    </div>
   </article>
 </template>
 
@@ -33,18 +36,20 @@ defineProps<{ post: FeedbackPostSummary }>()
   gap: var(--space-5);
   justify-content: space-between;
   align-items: flex-start;
-  padding: 18px 4px;
+  padding: var(--space-5) var(--space-2);
   border-bottom: 1px solid var(--color-border);
 }
 .post-content {
   min-width: 0;
+  flex: 1;
 }
 h2 {
   font-family: var(--font-body);
   font-weight: var(--font-weight-bold);
   font-size: 1.05rem;
   line-height: 1.4;
-  margin: 0 0 3px;
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
 }
 h2 a,
 h2 :slotted(a) {
@@ -52,13 +57,19 @@ h2 :slotted(a) {
   text-decoration: none;
 }
 h2 a:hover,
-h2 :slotted(a:hover) {
+h2 a:focus-visible,
+h2 :slotted(a:hover),
+h2 :slotted(a:focus-visible) {
   color: var(--color-accent);
   text-decoration: underline;
 }
 .row-excerpt {
-  margin: 0 0 6px;
-  color: var(--color-text);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
   font-size: 0.95rem;
   overflow-wrap: anywhere;
 }
@@ -72,15 +83,20 @@ h2 :slotted(a:hover) {
   overflow-wrap: anywhere;
 }
 .row-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
   flex-shrink: 0;
   margin-top: 4px;
 }
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .post-row {
     gap: var(--space-3);
-    flex-wrap: wrap;
+    flex-direction: column;
   }
   .row-status {
+    justify-content: flex-start;
     margin-top: 0;
   }
 }

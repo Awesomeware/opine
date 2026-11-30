@@ -236,9 +236,7 @@ test('optional tags persist after an uncertain submission and author tag-only ed
     await expect(
       postRow.getByRole('list', { name: 'Tags', exact: true }).locator('[aria-hidden="true"]'),
     ).toHaveText(['🧭', '🧭'])
-    await expect(postRow.locator('h2 + ul[aria-label="Tags"] + .row-excerpt')).toHaveText(
-      'The map labels are too small.',
-    )
+    await expect(postRow.locator('.row-excerpt')).toHaveText('The map labels are too small.')
     await postRow
       .getByRole('link', { name: 'Make navigation clearer with optional tags', exact: true })
       .click()

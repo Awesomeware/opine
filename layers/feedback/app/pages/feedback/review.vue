@@ -16,3 +16,10 @@ useHead({ title: 'Review queue · Opine' })
     <p v-else>Sign in with a community-manager account to review feedback.</p>
   </main>
 </template>
+
+<style scoped>
+h1 {
+  margin: 0 0 10px;
+  font-size: clamp(1.7rem, 3vw, 2.15rem);
+}
+</style>

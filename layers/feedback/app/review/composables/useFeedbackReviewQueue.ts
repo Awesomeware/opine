@@ -123,6 +123,7 @@ export function useFeedbackReviewQueue() {
 
   return {
     filters,
+    applied,
     posts,
     tags,
     tagsError,

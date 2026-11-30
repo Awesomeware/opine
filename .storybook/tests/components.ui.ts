@@ -359,15 +359,65 @@ test('semantic theme colors retain readable text and distinguish controls and fo
   }
 })
 
-test('post rows place optional tag icons and names between the title and excerpt', async ({
-  page,
-}) => {
+test('post rows place optional tag icons and names after the excerpt', async ({ page }) => {
   await page.goto(story('feedback-postrow--default'))
   const row = page.getByRole('article')
   const tags = row.getByRole('list', { name: 'Tags', exact: true })
   await expect(tags.locator('[aria-hidden="true"]')).toHaveText(['🕹️', '💻'])
   await expect(tags.getByRole('listitem')).toContainText(['Gameplay', 'UI'])
-  await expect(row.locator('h2 + ul[aria-label="Tags"] + .row-excerpt')).toHaveText(
+  await expect(row.locator('.row-excerpt + ul[aria-label="Tags"]')).toBeVisible()
+  await expect(row.locator('h2 + .row-excerpt')).toHaveText(
     'Forty minutes organising a group, barely an hour left to play.',
   )
+})
+
+test('filter toolbar submits native keyboard controls without navigating', async ({ page }) => {
+  await page.goto(story('ui-filtertoolbar--default'))
+  await page.getByLabel('Search', { exact: true }).fill('raid')
+  await page.getByLabel('Status', { exact: true }).selectOption('open')
+  await page.getByRole('button', { name: 'Apply filters' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status')).toHaveText('Showing open matching “raid”')
+  await expect(page.getByRole('button', { name: 'Apply filters' })).toBeFocused()
+  await page.goto(story('ui-filtertoolbar--disabled'))
+  await expect(page.getByLabel('Search', { exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Apply filters' })).toBeDisabled()
+})
+
+test('review filters expose follow-up help, apply explicitly and reflow at 320px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto(story('feedback-reviewfilters--awaiting-review'))
+  await page.getByLabel('Status', { exact: true }).selectOption('all')
+  const followUp = page.getByRole('checkbox', { name: 'Needs follow-up' })
+  await expect(followUp).toHaveAccessibleDescription(
+    /member comments after the latest official response/,
+  )
+  await followUp.focus()
+  await page.keyboard.press('Space')
+  await expect(followUp).toBeChecked()
+  await expect(page.getByRole('status')).toHaveText('Filters have not been applied.')
+  await page.getByRole('button', { name: 'Apply queue filters' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status')).toHaveText('Applied: all, needs follow-up.')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  )
+  await page.goto(story('feedback-reviewfilters--tags-unavailable'))
+  await expect(page.getByLabel('Tag', { exact: true })).toBeDisabled()
+  await expect(page.getByLabel('Status', { exact: true })).toBeEnabled()
+})
+
+test('feedback rows distinguish locked state and give title links visible keyboard focus', async ({
+  page,
+}) => {
+  await page.goto(story('feedback-postrow--locked'))
+  const row = page.getByRole('article')
+  await expect(row.getByText('Locked', { exact: true })).toBeVisible()
+  await expect(row.getByText('Reviewing', { exact: true })).toBeVisible()
+  const link = row.getByRole('link')
+  await link.focus()
+  await expect(link).toHaveCSS('text-decoration-line', 'underline')
+  await expect(link).toHaveCSS('outline-style', 'solid')
 })

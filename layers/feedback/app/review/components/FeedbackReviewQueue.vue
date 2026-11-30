@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
-import FeedbackTags from '../../posts/components/FeedbackTags.vue'
+import { computed, nextTick, ref } from 'vue'
+import FeedbackPostRow from '../../posts/components/FeedbackPostRow.vue'
+import FeedbackReviewFilters from './FeedbackReviewFilters.vue'
+import Button from '../../../../ui/app/components/Button.vue'
+import Notice from '../../../../ui/app/components/Notice.vue'
 import { useFeedbackReviewQueue } from '../composables/useFeedbackReviewQueue'
-import { postStatuses, statusLabels } from '../../../shared/status'
+import { statusLabels } from '../../../shared/status'
 
 const {
   filters,
+  applied,
   posts,
   tags,
   tagsError,
@@ -18,6 +22,13 @@ const {
   load,
   apply,
 } = useFeedbackReviewQueue()
+
+const queueTitle = computed(() => {
+  if (applied.value.followUp) return 'Needs follow-up'
+  if (applied.value.status === 'new') return 'Awaiting review'
+  if (applied.value.status === 'all') return 'All feedback'
+  return `${statusLabels[applied.value.status]} feedback`
+})
 
 const items = ref<HTMLOListElement | null>(null)
 
@@ -38,60 +49,102 @@ async function loadMore() {
 }
 </script>
 <template>
-  <p>Oldest feedback first. The initial queue shows New posts awaiting review.</p>
-  <form class="panel filters" @submit.prevent="apply">
-    <div class="field">
-      <label for="queue-tag">Tag</label>
-      <select id="queue-tag" v-model="filters.tagId" :disabled="tagsLoading || !!tagsError">
-        <option value="">All tags</option>
-        <option v-for="tag in tags" :key="tag.id" :value="tag.id">
-          {{ tag.name }}
-        </option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="queue-status">Status</label>
-      <select id="queue-status" v-model="filters.status">
-        <option value="all">All statuses</option>
-        <option v-for="status in postStatuses" :key="status" :value="status">
-          {{ statusLabels[status] }}
-        </option>
-      </select>
-    </div>
-    <label>
-      <input v-model="filters.followUp" type="checkbox" aria-describedby="follow-up-help" />
-      Needs follow-up
-    </label>
-    <Button type="submit">Apply queue filters</Button>
-  </form>
-  <p v-if="tagsError" role="alert">
-    {{ tagsError }}
+  <p class="queue-intro">Acknowledge new feedback and keep the community informed.</p>
+  <FeedbackReviewFilters
+    v-model:tag-id="filters.tagId"
+    v-model:status="filters.status"
+    v-model:follow-up="filters.followUp"
+    :tags="tags"
+    :tags-unavailable="tagsLoading || !!tagsError"
+    @apply="apply"
+  />
+  <Notice v-if="tagsError" class="queue-notice" as="div" role="alert">
+    <p>{{ tagsError }}</p>
     <Button :busy="tagsLoading" @click="loadTags">Retry tags</Button>
-  </p>
-  <p id="follow-up-help" class="field-help">
-    Needs follow-up shows member comments since the latest official response. Select All statuses to
-    check follow-up across the workflow.
-  </p>
-  <p v-if="error" role="alert">
-    {{ error }}
+  </Notice>
+  <div class="queue-heading">
+    <h2>{{ queueTitle }}</h2>
+    <p>
+      Oldest feedback first
+      <span v-if="loaded">· {{ posts.length }} shown</span>
+    </p>
+  </div>
+  <Notice v-if="error" class="queue-notice" as="div" role="alert">
+    <p>{{ error }}</p>
     <Button type="button" @click="load()">Retry queue</Button>
-  </p>
-  <p v-if="loading" role="status">Loading queue…</p>
-  <p v-else-if="loaded && !posts.length" role="status">
-    No feedback needs review with these filters.
-  </p>
-  <ol ref="items" class="feedback-list">
-    <li tabindex="-1" v-for="post in posts" :key="post.id" class="panel feedback-card">
-      <p>
-        {{ statusLabels[post.status] }}
-        <span v-if="post.lockedAt">· Locked</span>
-      </p>
-      <h2><NuxtLink :to="`/feedback/${post.id}`">{{ post.title }}</NuxtLink></h2>
-      <FeedbackTags :tags="post.tags" />
-      <p>{{ post.excerpt }}</p>
+  </Notice>
+  <p v-if="loading" class="queue-progress" role="status">Loading queue…</p>
+  <div v-else-if="loaded && !posts.length && !error" class="empty-state" role="status">
+    <h3>No feedback needs review with these filters.</h3>
+    <p>Try another status or turn off Needs follow-up to broaden the queue.</p>
+  </div>
+  <ol ref="items" class="feedback-list" :aria-label="queueTitle">
+    <li v-for="post in posts" :key="post.id" tabindex="-1">
+      <FeedbackPostRow :post="post">
+        <template #title>
+          <NuxtLink :to="`/feedback/${post.id}`">{{ post.title }}</NuxtLink>
+        </template>
+      </FeedbackPostRow>
     </li>
   </ol>
-  <Button v-if="cursor" type="button" :busy="loading" @click="loadMore">
-    Load more review items
-  </Button>
+  <div v-if="cursor" class="load-more">
+    <Button type="button" :busy="loading" @click="loadMore">Load more review items</Button>
+  </div>
 </template>
+
+<style scoped>
+.queue-intro {
+  color: var(--color-text-muted);
+  margin: 0 0 24px;
+}
+.queue-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 28px 0 12px;
+}
+.queue-heading h2 {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+}
+.queue-heading p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+.feedback-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.feedback-list:not(:empty) {
+  border-top: 1px solid var(--color-border);
+}
+.queue-notice {
+  margin-top: 16px;
+}
+.queue-progress {
+  color: var(--color-text-muted);
+}
+.empty-state {
+  padding: 32px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  text-align: center;
+}
+.empty-state h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.empty-state p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+.load-more {
+  text-align: center;
+  margin: 28px 0;
+}
+</style>
