@@ -3,7 +3,7 @@ import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
 import type { PostEditInput } from '../../shared/posts/input.ts'
 import { feedbackPost, feedbackPostTag } from '../schema.ts'
-import { FeedbackWriteError } from '../writes.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
 import { lockPost } from './workflow.ts'
 import { replacePostTags } from './tags.ts'
 

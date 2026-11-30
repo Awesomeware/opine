@@ -1,5 +1,5 @@
-import { resolvePostId } from '../../../resource-ids.ts'
-import { feedbackResourceParam, requireFeedbackId, feedbackViewer } from '../../../http.ts'
+import { resolvePostId } from '../../../common/resource-ids.ts'
+import { feedbackResourceParam, requireFeedbackId, feedbackViewer } from '../../../common/http.ts'
 import { getPost } from '../../../posts/queries.ts'
 
 export default defineEventHandler(async (event) => {

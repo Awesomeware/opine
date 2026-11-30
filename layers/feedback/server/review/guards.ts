@@ -1,4 +1,4 @@
-import { FeedbackWriteError } from '../writes.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
 
 export function checkWorkflowVersion(actual: number, supplied: number) {
   if (actual !== supplied)

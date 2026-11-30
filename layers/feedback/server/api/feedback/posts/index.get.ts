@@ -1,4 +1,4 @@
-import { parseListInput } from '../../../list-input.ts'
+import { parseListInput } from '../../../common/list-input.ts'
 import { listPosts } from '../../../posts/queries.ts'
 
 export default defineEventHandler(async (event) => {

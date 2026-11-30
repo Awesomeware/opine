@@ -1,11 +1,11 @@
-import { resolvePostId } from '../../../../../resource-ids.ts'
+import { resolvePostId } from '../../../../../common/resource-ids.ts'
 import {
   feedbackActor,
   feedbackResourceParam,
   requireFeedbackId,
   feedbackResponse,
   validated,
-} from '../../../../../http.ts'
+} from '../../../../../common/http.ts'
 import { publishResponse } from '../../../../../review/publication.ts'
 import { validateOfficialResponseInput } from '../../../../../../shared/review/input.ts'
 

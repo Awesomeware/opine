@@ -1,10 +1,10 @@
-import { resolvePostId } from '../../../../resource-ids.ts'
+import { resolvePostId } from '../../../../common/resource-ids.ts'
 import {
   feedbackActor,
   feedbackResourceParam,
   requireFeedbackId,
   feedbackResponse,
-} from '../../../../http.ts'
+} from '../../../../common/http.ts'
 import { setPostLocked } from '../../../../review/moderation.ts'
 
 export default defineEventHandler(async (event) => {

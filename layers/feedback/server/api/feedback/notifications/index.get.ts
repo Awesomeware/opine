@@ -1,6 +1,6 @@
-import { feedbackViewer, feedbackResponse } from '../../../http.ts'
+import { feedbackViewer, feedbackResponse } from '../../../common/http.ts'
 import { listNotifications } from '../../../subscriptions/inbox.ts'
-import { parseNotificationListInput } from '../../../list-input.ts'
+import { parseNotificationListInput } from '../../../common/list-input.ts'
 
 export default defineEventHandler(async (event) => {
   const input = await getValidatedQuery(event, parseNotificationListInput)

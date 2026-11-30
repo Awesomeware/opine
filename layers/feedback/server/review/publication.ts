@@ -4,9 +4,9 @@ import { getDatabase } from '../../../../server/db/index.ts'
 import type { OfficialResponseInput } from '../../shared/review/input.ts'
 import { lockPost, updatePostWorkflow } from '../posts/workflow.ts'
 import { feedbackComment, feedbackOfficialResponse } from '../schema.ts'
-import { lockActorCreations, enforceContributionLimit } from '../write-repository.ts'
+import { lockActorCreations, enforceContributionLimit } from '../common/creation-limits.ts'
 import { notifyFollowers } from '../subscriptions/notifications.ts'
-import { FeedbackWriteError } from '../writes.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
 import { checkWorkflowVersion } from './guards.ts'
 
 export async function publishResponse(

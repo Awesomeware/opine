@@ -1,7 +1,9 @@
 import { and, count, eq, gte } from 'drizzle-orm'
-import { user } from '../../auth/server/schema.ts'
-import { feedbackComment, feedbackOfficialResponse } from './schema.ts'
-import { FeedbackWriteError, positiveInteger, type FeedbackTransaction } from './writes.ts'
+import { user } from '../../../auth/server/schema.ts'
+import { feedbackComment, feedbackOfficialResponse } from '../schema.ts'
+import { FeedbackWriteError } from './errors.ts'
+import { positiveInteger } from './config.ts'
+import type { FeedbackTransaction } from './database.ts'
 
 // Serialize creation limits for an actor; NO KEY UPDATE permits notification fanout.
 export async function lockActorCreations(transaction: FeedbackTransaction, actorId: string) {

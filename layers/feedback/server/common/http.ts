@@ -1,9 +1,9 @@
 import { fromNodeHeaders } from 'better-auth/node'
 import { createError, getHeader, getRouterParam, setResponseHeader, type H3Event } from 'h3'
-import { hasRole, type PrivilegedRole } from '../../auth/shared/roles.ts'
-import { getAccess } from '../../auth/server/access.ts'
-import { isUuid } from '../shared/input.ts'
-import { FeedbackWriteError } from './writes.ts'
+import { hasRole, type PrivilegedRole } from '../../../auth/shared/roles.ts'
+import { getAccess } from '../../../auth/server/access.ts'
+import { isUuid } from '../../shared/input.ts'
+import { FeedbackWriteError } from './errors.ts'
 
 export async function feedbackViewer(event: H3Event, requiredRole?: PrivilegedRole) {
   setResponseHeader(event, 'Cache-Control', 'no-store')

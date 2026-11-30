@@ -1,6 +1,10 @@
-import { resolvePostId, resolveCommentId } from '../../../../../resource-ids.ts'
-import { feedbackResourceParam, requireFeedbackId, feedbackViewer } from '../../../../../http.ts'
-import { getComment } from '../../../../../discussion/comments.ts'
+import { resolvePostId, resolveCommentId } from '../../../../../common/resource-ids.ts'
+import {
+  feedbackResourceParam,
+  requireFeedbackId,
+  feedbackViewer,
+} from '../../../../../common/http.ts'
+import { getComment } from '../../../../../discussion/comment-queries.ts'
 
 export default defineEventHandler(async (event) => {
   const commentIdReference = feedbackResourceParam(event, 'commentId')

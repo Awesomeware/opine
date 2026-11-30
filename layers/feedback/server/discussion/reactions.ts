@@ -4,7 +4,7 @@ import { getDatabase } from '../../../../server/db/index.ts'
 import type { ReactionKind } from '../../shared/discussion/contracts.ts'
 import { lockPost } from '../posts/workflow.ts'
 import { feedbackPost, feedbackReaction } from '../schema.ts'
-import { FeedbackWriteError } from '../writes.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
 
 export async function setReaction(actorId: string, postId: string, kind: ReactionKind | null) {
   return getDatabase().transaction(async (transaction) => {

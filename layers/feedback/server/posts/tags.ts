@@ -4,7 +4,8 @@ import { getDatabase } from '../../../../server/db/index.ts'
 import type { FeedbackTag } from '../../shared/posts/contracts.ts'
 import type { TagEditInput, TagInput } from '../../shared/posts/tag-input.ts'
 import { feedbackPost, feedbackPostTag, feedbackTag } from '../schema.ts'
-import { FeedbackWriteError, type FeedbackTransaction } from '../writes.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
+import type { FeedbackTransaction } from '../common/database.ts'
 
 export const defaultFeedbackTags = [
   { name: 'Gameplay', icon: '🕹️' },

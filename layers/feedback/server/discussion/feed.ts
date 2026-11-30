@@ -10,8 +10,8 @@ import {
 } from '../../../../server/pagination.ts'
 import { responseFields } from '../review/outcome.ts'
 import { feedbackOfficialResponse, feedbackPost } from '../schema.ts'
-import { FeedbackWriteError } from '../writes.ts'
-import { listComments } from './comments.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
+import { listComments } from './comment-queries.ts'
 
 export async function listDiscussion(
   postId: string,

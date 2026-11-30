@@ -8,15 +8,23 @@ Each `app/<capability>/` groups its components/stories, composables, typed API c
 
 Create request scopes during setup. Mount account/resource workflows with stable identities and remount when those identities change; submission watches session changes explicitly. Each independent read stream invalidates stale results without cancelling committed server writes. Read errors and mutation outcomes remain separate, so a failed refresh can be retried without repeating a confirmed write. See [UI conventions](../../docs/ui.md).
 
+## Server structure
+
+`server/api/` contains Nitro HTTP handlers: parse and validate requests, resolve sessions and public resource IDs, invoke an operation, and return an HTTP response. Capability folders contain operations and queries; operations own their business checks and database transactions. For example, `server/discussion/create-comment.ts` and `edit-comment.ts` own writes, while `comment-queries.ts` owns reads.
+
+`server/common/` contains server-only helpers reused by capabilities: HTTP handling, filter parsing, resource-ID resolution, ID generation, creation limits, errors, configuration validation, and the shared transaction type. Keep capability-specific helpers with their capability. `server/schema.ts` and `server/example-data.ts` remain feature-wide definitions and seed data. Browser-safe contracts and validators belong in `shared/`, not `server/common/`.
+
+The browser's `app/<capability>/api/` modules send HTTP requests; `server/api/` receives them. See the [complete comment submission walkthrough](../../docs/architecture.md#a-complete-request-submit-a-comment) for the exact files and functions from the form through PostgreSQL and back to the interface.
+
 ## Public entrypoints
 
 - `GET /api/feedback/posts` lists public posts newest first. It accepts `q`, comma-separated tag names (`tags`), status, `limit` (1–50, default 20), and an opaque cursor. Search is a case-insensitive literal substring of the title or description, including literal `%` and `_` characters. Results contain an excerpt and public author name, without private account fields.
 - `GET /api/feedback/posts/:id` returns the public post and the author's current display name. Invalid or missing IDs return 404.
-- `POST /api/feedback/posts` requires a member session and the configured same-origin `Origin` header. It accepts only title, description, optional suggested improvement, and optional tag IDs. The server supplies author, status, identity, and timestamps. Success returns 201 with `{ id }`.
+- `POST /api/feedback/posts` requires a member session and the configured same-origin `Origin` header. It accepts only title, description, optional suggested improvement, and optional tag IDs. The server supplies author, status, identity, and timestamps. Success returns 201 with `{ id, publicId }`.
 
 The `server/posts/` functions own post use cases. In particular, `createPost` expects an already-authenticated internal user ID and validated input; it must not be exposed directly to arbitrary client-supplied authors. Future features must preserve this boundary.
 
-`shared/posts/input.ts` owns browser-safe post validation and limits. Each `shared/<capability>/contracts.ts` describes its serialized public responses; database types remain derived from Drizzle. Server-only `list-input.ts` validates feature filters and delegates cursor/page-size validation to root `server/pagination.ts`. Queries reuse its cursor predicates and page helpers; see [server pagination](../../docs/architecture.md#server-pagination).
+`shared/posts/input.ts` owns browser-safe post validation and limits. Each `shared/<capability>/contracts.ts` describes its serialized public responses; database types remain derived from Drizzle. Server-only `server/common/list-input.ts` validates feature filters and delegates cursor/page-size validation to root `server/pagination.ts`. Queries reuse its cursor predicates and page helpers; see [server pagination](../../docs/architecture.md#server-pagination).
 
 Additional endpoints:
 
@@ -41,7 +49,7 @@ Cross-capability endpoints are implemented in `server/review/`, `server/discussi
 - `PUT /api/feedback/posts/:id/lock` requires community-manager access and `{ locked: boolean }`.
 - `POST /api/feedback/posts/:id/archive` requires community-manager access and archives the whole post.
 - `GET /api/feedback/posts/:id/outcome` returns current `status`, workflow `version`, `latestResponse`, the latest status-changing `statusResponse`, viewer `following`, `canRespond`, and `canModerate`. A locked post disables response publication without removing CM moderation controls.
-- `POST /api/feedback/posts/:id/responses` requires current community-manager access and `{ body, version, status? }`. It returns `{ id, version }`; omitted status preserves the current status. Ordinary privileged comments are never automatically official.
+- `POST /api/feedback/posts/:id/responses` requires current community-manager access and `{ body, version, status? }`. It returns `{ id, publicId, version }`; omitted status preserves the current status. Ordinary privileged comments are never automatically official.
 - `GET /api/feedback/posts/:id/responses/:responseId` returns the immutable public response for direct links.
 - `GET /api/feedback/posts/:id/discussion` merges comments and official responses chronologically. Optional `type` accepts the four ordinary types or `team`; omission selects All. It returns discriminated `entries` and `nextCursor`; both sources share one consistent snapshot and are bounded before merging. The older comments API still returns only comments.
 - `PUT /api/feedback/posts/:id/follow` accepts `{ following: boolean }` and sets the member's subscription explicitly.
@@ -50,7 +58,7 @@ Cross-capability endpoints are implemented in `server/review/`, `server/discussi
 
 `shared/review/input.ts` validates official response commands; `shared/subscriptions/input.ts` validates follow and read commands. All new lists default to 20 and cap HTTP page sizes at 50. Direct official links use `?response=<id>` and resolve independently of discussion filters.
 
-All writes require a member session and the configured origin. Viewer-aware reads are `no-store`; public projections expose `canEdit` rather than user IDs. Input validators live in `shared/discussion/input.ts`; `shared/discussion/contribution-types.ts` owns type values, labels, and prompts. The page uses `?contribution=<type>` for its filter and a separate `comment` query parameter for a direct link. A linked contribution outside the selected filter is resolved independently and labelled accordingly. HTTP entrypoints use `server/http.ts`; post/comment editing use cases enforce ownership in their respective capability. `server/write-repository.ts` owns creation serialization and limits derived from existing rows; each use case owns its transaction explicitly.
+All writes require a member session and the configured origin. Viewer-aware reads are `no-store`; public projections expose `canEdit` rather than user IDs. Input validators live in `shared/discussion/input.ts`; `shared/discussion/contribution-types.ts` owns type values, labels, and prompts. The page uses `?contribution=<type>` for its filter and a separate `comment` query parameter for a direct link. A linked contribution outside the selected filter is resolved independently and labelled accordingly. HTTP entrypoints use `server/common/http.ts`; post/comment editing use cases enforce ownership in their respective capability. `server/common/creation-limits.ts` owns creation serialization and limits derived from existing rows; each use case owns its transaction explicitly.
 
 ## Cross-capability operations
 

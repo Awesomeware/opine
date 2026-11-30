@@ -3,9 +3,11 @@ import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
 import type { PostInput } from '../../shared/posts/input.ts'
 import { feedbackPost } from '../schema.ts'
-import { lockActorCreations } from '../write-repository.ts'
+import { lockActorCreations } from '../common/creation-limits.ts'
 import { followPost } from '../subscriptions/following.ts'
-import { FeedbackWriteError, positiveInteger, type FeedbackTransaction } from '../writes.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
+import { positiveInteger } from '../common/config.ts'
+import type { FeedbackTransaction } from '../common/database.ts'
 import { replacePostTags } from './tags.ts'
 
 // The caller supplies an authenticated internal user ID and validated input.

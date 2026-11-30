@@ -2,7 +2,8 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
 import { feedbackFollow, feedbackPost } from '../schema.ts'
-import { FeedbackWriteError, type FeedbackTransaction } from '../writes.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
+import type { FeedbackTransaction } from '../common/database.ts'
 
 export async function setFollowing(actorId: string, postId: string, following: boolean) {
   return getDatabase().transaction(async (transaction) => {

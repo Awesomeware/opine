@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { feedbackFollow, feedbackNotification } from '../schema.ts'
-import type { FeedbackTransaction } from '../writes.ts'
+import type { FeedbackTransaction } from '../common/database.ts'
 
 // Publication holds the visible, unlocked post through delivery and commit.
 // Keep delivery inside its transaction without loading the follower list.

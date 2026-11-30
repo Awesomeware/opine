@@ -1,10 +1,10 @@
-import { resolvePostId } from '../../../../resource-ids.ts'
+import { resolvePostId } from '../../../../common/resource-ids.ts'
 import {
   feedbackResourceParam,
   requireFeedbackId,
   feedbackResponse,
   feedbackViewer,
-} from '../../../../http.ts'
+} from '../../../../common/http.ts'
 import { getReactions } from '../../../../discussion/reactions.ts'
 
 export default defineEventHandler(async (event) => {

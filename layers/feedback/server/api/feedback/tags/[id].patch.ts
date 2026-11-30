@@ -1,4 +1,4 @@
-import { feedbackActor, feedbackResponse, validated, feedbackParam } from '../../../http.ts'
+import { feedbackActor, feedbackResponse, validated, feedbackParam } from '../../../common/http.ts'
 import { updateTag } from '../../../posts/tags.ts'
 import { validateTagEditInput } from '../../../../shared/posts/tag-input.ts'
 

@@ -17,9 +17,9 @@ import {
   feedbackOfficialResponse,
   feedbackPost,
 } from '../schema.ts'
-import { setFollowing } from '../subscriptions/following.ts'
-import { listNotifications, markNotificationRead } from '../subscriptions/inbox.ts'
-import { FeedbackWriteError } from '../writes.ts'
+import { setFollowing } from './following.ts'
+import { listNotifications, markNotificationRead } from './inbox.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
 
 const databaseUrl = process.env.OPINE_TEST_DATABASE_URL
 assert.ok(databaseUrl, 'Run with pnpm test:integration.')

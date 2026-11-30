@@ -1,12 +1,12 @@
-import { resolvePostId, resolveCommentId } from '../../../../../resource-ids.ts'
+import { resolvePostId, resolveCommentId } from '../../../../../common/resource-ids.ts'
 import {
   feedbackActor,
   feedbackResourceParam,
   requireFeedbackId,
   feedbackResponse,
   validated,
-} from '../../../../../http.ts'
-import { editComment } from '../../../../../discussion/comments.ts'
+} from '../../../../../common/http.ts'
+import { editComment } from '../../../../../discussion/edit-comment.ts'
 import { validateCommentEditInput } from '../../../../../../shared/discussion/input.ts'
 
 export default defineEventHandler(async (event) => {

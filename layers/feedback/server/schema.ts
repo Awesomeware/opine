@@ -15,7 +15,7 @@ import {
 import { user } from '../../auth/server/schema.ts'
 import { contributionTypes } from '../shared/discussion/contribution-types.ts'
 import { postStatuses } from '../shared/status.ts'
-import { createPublicId } from './public-id.ts'
+import { createPublicId } from './common/public-id.ts'
 
 export const feedbackStatus = pgEnum('feedback_status', postStatuses)
 export const feedbackPost = pgTable(

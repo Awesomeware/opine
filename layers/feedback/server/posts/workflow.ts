@@ -1,7 +1,8 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import type { PostStatus } from '../../shared/status.ts'
 import { feedbackPost } from '../schema.ts'
-import { FeedbackWriteError, type FeedbackTransaction } from '../writes.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
+import type { FeedbackTransaction } from '../common/database.ts'
 
 // Shared locks let comments proceed together while ordering them against moderation.
 export async function requirePost(transaction: FeedbackTransaction, postId: string) {

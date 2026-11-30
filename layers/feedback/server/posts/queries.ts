@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, ilike, isNull, or, sql } from 'drizzle-orm'
 import { getDatabase } from '../../../../server/db/index.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { cursorCondition, defaultPageSize, paginateRows } from '../../../../server/pagination.ts'
-import type { ListPostsInput } from '../list-input.ts'
+import type { ListPostsInput } from '../common/list-input.ts'
 import { feedbackPostTag, feedbackPost, feedbackTag } from '../schema.ts'
 import { postTagsField } from './tags.ts'
 

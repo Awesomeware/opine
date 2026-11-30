@@ -58,14 +58,20 @@ layers/feedback/
   server/
     api/feedback/            Stable HTTP entrypoints
     posts/                   Creation, editing, queries, tags, workflow writes
-    discussion/              Comments, reactions, combined feed
+    discussion/              create-comment.ts, edit-comment.ts, comment-queries.ts, feed, reactions
     review/                  Publication, outcome, queue, guards
     subscriptions/           Following, notification fanout, inbox
     schema.ts                One schema for this collaborating domain
-    write-repository.ts      Actor creation serialization and limits from existing rows
-    writes.ts                Shared transaction type, errors and configuration
-    http.ts                  Authenticated HTTP boundary and error mapping
-    list-input.ts            Feedback filter validation
+    example-data.ts          Repeatable seed data
+    common/                  Server-only helpers reused across capabilities
+      http.ts                Request authentication, validation and error mapping
+      list-input.ts          Feedback filter parsing and validation
+      resource-ids.ts        Public-ID lookups for HTTP requests
+      public-id.ts           Random public-ID generation
+      creation-limits.ts     Actor creation serialization and limits from existing rows
+      errors.ts              FeedbackWriteError
+      config.ts              Server setting validation
+      database.ts            Shared transaction type
   shared/
     posts/                   Post/tag inputs and response contracts
     discussion/              Comment/reaction inputs, contribution types, feed contracts
@@ -80,6 +86,12 @@ layers/feedback/
     fixtures.ts              Shared test identities/content setup
     persistence*.ts          Cross-capability restart journey
 ```
+
+`app/`, `server/`, and `shared/` describe runtime boundaries, not technical layers. In particular, `server/` means server-only code, not just database queries. Within it, `api/` is Nitro's file-based HTTP routing directory; capability folders and `common/` are our own organization. The repository's root `server/` owns application-wide infrastructure, while `layers/feedback/server/` owns feedback behavior.
+
+Use responsibility names inside each capability: `comment-queries.ts` owns reads, while `create-comment.ts` and `edit-comment.ts` own their business rules, transactions, and writes. Keep SQL with its operation unless a focused helper removes meaningful duplication; there is no mandatory service/repository split. `app/<capability>/api/` contains browser HTTP clients, whereas `server/api/` receives those requests.
+
+Keep helpers inside their capability until multiple capabilities use them; then place them in `server/common/` with an explicit responsibility name. This folder can contain database, HTTP, or pure server helpers. It is distinct from feature `shared/`, whose contracts and validation must be safe in the browser. `schema.ts` and `example-data.ts` remain at the server root as feature-wide definitions and seed data. Tests stay beside the modules they exercise, including common helpers.
 
 Database integration tests live beside their server capability. Shared validation and pure client conversion tests are colocated with their implementation. Browser journeys that span capabilities live with the initiating workflow. All database files remain in the existing logical suites.
 
@@ -107,17 +119,34 @@ The combined discussion feed keeps its bounded merge and snapshot transaction, u
 
 Community identity and rules are application-shell concerns, kept at the root rather than in a new feature layer. The server loads `config/community.json` and `config/rules.md` once at startup, validates their settings and renders Markdown with markdown-it's raw HTML support disabled. `GET /api/community` exposes only the public name, optional URL, footer disclaimer and rendered rules HTML. The root shell and public `/rules` page consume this contract; feedback contribution forms link to that page. Rendering stays on the server, and only the rendered rules use HTML insertion in Vue. Feedback content remains plain text. This requires no database table or administration editor. [Community configuration](community.md) owns file validation and deployment semantics.
 
-## A vertical slice: create feedback
+## A complete request: submit a comment
 
-The feature's `new.vue` page renders the submission form. `useFeedbackSubmission` owns its validation, in-memory form state, and submission state; `app/posts/api/posts.ts` sends the typed `POST /api/feedback/posts` request. The endpoint reads and validates the request, resolves its authenticated session, and delegates creation to `server/posts/creation.ts`.
+The example below follows a signed-in member submitting a contribution on a post. The browser sends the post's public ID; server operations use its internal UUID. The two functions named `createComment` live on opposite sides of HTTP and have different responsibilities.
 
-These browser folders separate responsibilities within the feature, without adding another Nuxt layer or a generic service framework. Simple reads may stay in pages. Post and comment editors accept their own domain contracts, and independent reads and writes keep separate loading/error states. See [UI development](ui.md) for component conventions.
+```text
+FeedbackCommentComposer.vue: submit()
+  → useCommentComposer.ts: submitComment()
+  → app/discussion/api/discussion.ts: createComment()
+  → POST /api/feedback/posts/:id/comments
+  → server/api/feedback/posts/[id]/comments/index.post.ts: default handler
+  → server/discussion/create-comment.ts: createComment()
+  → getDatabase().transaction(...) → PostgreSQL
+  ← committed { id, publicId, version } → HTTP 201 JSON
+  ← submitComment(): clear form, select new comment, refresh discussion
+```
 
-The HTTP boundary owns input validation and request authorization. The create operation owns the transaction that writes the post and its initial follow. It returns the result needed by the endpoint. Client-side validation can reuse browser-safe input rules, but server validation and authorization remain mandatory. Creation, follow controls, and notifications are implemented. Optional tags belong to the feedback feature; their vocabulary and assignment use cases share the existing post transaction and author edit version.
+1. **Render and validate the form.** [FeedbackCommentComposer.vue](../layers/feedback/app/discussion/components/FeedbackCommentComposer.vue) binds body and contribution type to the state returned by [useCommentComposer](../layers/feedback/app/discussion/composables/useCommentComposer.ts). Its `submit()` calls `submitComment()`, which checks submission state and runs browser-safe [validateCommentInput](../layers/feedback/shared/discussion/input.ts). The component owns rendering and error focus; the composable owns the submission workflow.
+2. **Send the HTTP request.** The browser's [createComment](../layers/feedback/app/discussion/api/discussion.ts) calls `$fetch` with the validated body and `POST /api/feedback/posts/<postPublicId>/comments`. It disables automatic retries. This module knows URLs and transport contracts, not SQL or authorization policy.
+3. **Receive, validate, and authorize.** Nitro maps [index.post.ts](../layers/feedback/server/api/feedback/posts/[id]/comments/index.post.ts) to that route and method. The default handler validates the public-ID syntax with `feedbackResourceParam`, reads JSON with `readBody`, and applies the same `validateCommentInput` through `validated`. It then calls `feedbackActor` to require a session and the configured request origin. These boundary helpers live in [common/http.ts](../layers/feedback/server/common/http.ts); browser validation never replaces them.
+4. **Resolve the resource.** The handler calls [resolvePostId](../layers/feedback/server/common/resource-ids.ts), which queries the post table for the public ID and excludes archived posts. `requireFeedbackId` turns a missing result into HTTP 404. The authenticated actor and resolved post UUID are passed to the server operation; neither comes from the submitted body.
+5. **Execute the operation in one transaction.** Server [createComment](../layers/feedback/server/discussion/create-comment.ts) calls [getDatabase](../server/db/index.ts), the shared Drizzle client backed by a PostgreSQL connection pool, and opens an explicit transaction. It calls `lockActorCreations` from [common/creation-limits.ts](../layers/feedback/server/common/creation-limits.ts), then [requirePost](../layers/feedback/server/posts/workflow.ts) to lock and check the post's current availability. It calls `enforceContributionLimit` from the same common module before inserting into `feedbackComment`, defined in [schema.ts](../layers/feedback/server/schema.ts). The insert supplies author, post, body, type, and ordering timestamp; the schema generates the public ID. A public-ID collision retries the insert within the bounded loop. Finally, [appendEvent](../server/events/repository.ts) writes `comment.created` using the same transaction. The operation returns `{ id, publicId, version }` only after commit; a failure rolls back the transaction.
+6. **Return the HTTP result.** Back in the handler, `feedbackResponse` maps a known `FeedbackWriteError` to its HTTP status/message and optional `Retry-After` header. On success, the handler sets status 201 and returns the operation result, which Nitro serializes as JSON. The handler owns HTTP details; the operation owns transaction ordering and business checks.
+7. **Update the browser.** `$fetch` resolves back into `submitComment()`. If its mounted request scope is still active, the composable clears the form and navigates to `/feedback/<postPublicId>?comment=<commentPublicId>`, then invokes its refresh callback. Failures are decoded through [feedbackWriteError](../layers/feedback/app/api/errors.ts) and displayed without clearing the draft.
+8. **Load and display the saved contribution.** [useFeedbackDiscussion](../layers/feedback/app/discussion/composables/useFeedbackDiscussion.ts) watches the selected comment and calls browser [getComment](../layers/feedback/app/discussion/api/comment-edits.ts). The [comment GET handler](../layers/feedback/server/api/feedback/posts/[id]/comments/[commentId].get.ts) resolves the public IDs and calls server [getComment](../layers/feedback/server/discussion/comment-queries.ts), which joins comment, post, and author data into a display projection. Independently, the refresh callback reloads the combined discussion via `loadComments()` and browser `getDiscussion`. [FeedbackDiscussion.vue](../layers/feedback/app/discussion/components/FeedbackDiscussion.vue) renders the target even when it is outside the current page or filter, and scrolls to it after rendering. Refresh errors have their own state, so they do not turn a committed submission into a failed write.
 
-Keep the operation's Drizzle queries near that behavior. Introduce a helper, service, or repository only when it makes existing code easier to understand or removes meaningful duplication. A small endpoint may contain its entire operation without an extra wrapper.
+The operation deliberately contains both business rules and Drizzle writes. Extract a helper only when it clarifies an existing responsibility or removes meaningful duplication; do not add a service or repository wrapper just to forward a call. Simple reads may stay in pages, and a small HTTP endpoint may contain its entire operation. See [UI development](ui.md) for client workflow conventions and [feedback concurrency](feedback.md#persistence-and-concurrency) for the transaction rules.
 
-`shared/posts/input.test.ts` verifies submission validation; `server/posts/posts.integration.ts` exercises transactions and database behavior. Browser journeys use `*.e2e.ts` and cover HTTP authorization as well as the interface. Keep feature-specific tests within their owning feature and register database-backed files in an appropriate suite.
+[Input tests](../layers/feedback/shared/discussion/input.test.ts) cover validation, [discussion integration tests](../layers/feedback/server/discussion/participation.integration.ts) exercise database operations, and [participation browser tests](../layers/feedback/tests/discussion/participation.e2e.ts) cover the HTTP and UI journey. Database-backed files belong to an appropriate suite in `tests/suites.ts`.
 
 ## Operations spanning capabilities
 
@@ -126,11 +155,11 @@ A business use case owns its transaction, including resource ownership checks, d
 - [Post creation](../layers/feedback/server/posts/creation.ts) calls `replacePostTags(transaction, ...)` and subscriptions' `followPost(transaction, ...)` before committing the new post.
 - [Official publication](../layers/feedback/server/review/publication.ts) receives a manager-authorized request and owns the workflow-version check, inserts the response, calls posts' `updatePostWorkflow(transaction, ...)`, and subscriptions' `notifyFollowers(transaction, ...)`. Notification failure rolls back the response, status, and notifications together.
 
-These persistence helpers assume an authorized use case with the documented locks/version checks; HTTP endpoints must call the use case rather than bypassing it through a helper. Each use case opens an explicit database transaction. Common operations live in `write-repository.ts`: serialize creations by one actor and enforce limits using existing domain rows. These functions receive the transaction and do not run callbacks. Keep ownership checks, version checks and mutations visible in execution order. Unchanged edits return the current version without storing another record.
+These persistence helpers assume an authorized use case with the documented locks/version checks; HTTP endpoints must call the use case rather than bypassing it through a helper. Each use case opens an explicit database transaction. Common creation operations live in `common/creation-limits.ts`: serialize creations by one actor and enforce limits using existing domain rows. These functions receive the transaction and do not run callbacks. Keep ownership checks, version checks and mutations visible in execution order. Unchanged edits return the current version without storing another record.
 
 Read projections belong to the capability presenting the view. The discussion feed may join ordinary comments and official responses; the review queue may query posts and comments; inbox queries may join notification, response, and post tables. Keep multi-query projections in one snapshot where consistency requires it. Shared schema access is explicit and does not authorize cross-capability writes.
 
-The shared schema, focused write repository and HTTP boundary remain inside this collaborating layer. Reuse recurring resource queries in capability-owned repository functions; keep one-off SQL with its use case when extraction would add no clarity. These modules are ordinary functions, with no generic repository base class or application-wide persistence facade. Capability operation imports are acyclic; queries may use the shared schema without importing another capability's mutation coordinator.
+The feature schema, common creation helpers, and HTTP boundary remain inside this collaborating layer. Reuse recurring resource queries in capability-owned repository functions; keep one-off SQL with its use case when extraction would add no clarity. These modules are ordinary functions, with no generic repository base class or application-wide persistence facade. Capability operation imports are acyclic; queries may use the shared schema without importing another capability's mutation coordinator.
 
 The review capability also owns whole-post lock/unlock and archive operations. Content writers check moderation state while holding the post lock; projections filter archived posts and their children, including notifications and unread counts. This does not require a separate moderation layer.
 

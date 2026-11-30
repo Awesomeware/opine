@@ -1,6 +1,6 @@
 import { and, eq, isNull } from 'drizzle-orm'
-import { getDatabase } from '../../../server/db/index.ts'
-import { feedbackComment, feedbackOfficialResponse, feedbackPost } from './schema.ts'
+import { getDatabase } from '../../../../server/db/index.ts'
+import { feedbackComment, feedbackOfficialResponse, feedbackPost } from '../schema.ts'
 
 // Public IDs are exact, case-sensitive keys; use cases receive the resolved internal UUID.
 export async function resolvePostId(publicId: string) {

@@ -11,7 +11,7 @@ import {
 import { user, userRole } from '../../../auth/server/schema.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
 import { feedbackPost, feedbackTag } from '../schema.ts'
-import { FeedbackWriteError } from '../writes.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
 import { createPost } from './creation.ts'
 import { editPost } from './editing.ts'
 import { getPost, listPosts } from './queries.ts'

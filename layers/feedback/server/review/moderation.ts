@@ -2,7 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { getDatabase } from '../../../../server/db/index.ts'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { feedbackPost } from '../schema.ts'
-import { FeedbackWriteError } from '../writes.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
 
 export async function setPostLocked(actorId: string, postId: string, locked: boolean) {
   return getDatabase().transaction(async (transaction) => {

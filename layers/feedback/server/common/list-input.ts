@@ -1,9 +1,9 @@
 import {
   isContributionType,
   type ContributionType,
-} from '../shared/discussion/contribution-types.ts'
-import { parsePaginationInput, type PageCursor } from '../../../server/pagination.ts'
-import { isPostStatus, type PostStatus } from '../shared/status.ts'
+} from '../../shared/discussion/contribution-types.ts'
+import { parsePaginationInput, type PageCursor } from '../../../../server/pagination.ts'
+import { isPostStatus, type PostStatus } from '../../shared/status.ts'
 
 export type ListPostsInput = {
   q?: string

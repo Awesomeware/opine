@@ -7,7 +7,7 @@ import {
   type Pagination,
 } from '../../../../server/pagination.ts'
 import { feedbackNotification, feedbackOfficialResponse, feedbackPost } from '../schema.ts'
-import { FeedbackWriteError } from '../writes.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
 
 export async function listNotifications(
   actorId: string,

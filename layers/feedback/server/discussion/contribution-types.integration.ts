@@ -11,8 +11,10 @@ import { user } from '../../../auth/server/schema.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
 import { createFeedbackPost } from '../../tests/fixtures.ts'
 import { feedbackComment, feedbackPost } from '../schema.ts'
-import { FeedbackWriteError } from '../writes.ts'
-import { createComment, editComment, getComment, listComments } from './comments.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
+import { createComment } from './create-comment.ts'
+import { editComment } from './edit-comment.ts'
+import { getComment, listComments } from './comment-queries.ts'
 
 const databaseUrl = process.env.OPINE_TEST_DATABASE_URL
 assert.ok(databaseUrl, 'Run with pnpm test:integration.')

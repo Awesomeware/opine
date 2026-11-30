@@ -4,8 +4,8 @@ import { drizzle } from 'drizzle-orm/node-postgres'
 import {
   applyMigrations,
   withMigrationDatabase,
-} from '../../../tests/helpers/migration-database.ts'
-import { feedbackComment, feedbackOfficialResponse, feedbackPost } from './schema.ts'
+} from '../../../../tests/helpers/migration-database.ts'
+import { feedbackComment, feedbackOfficialResponse, feedbackPost } from '../schema.ts'
 
 const databaseUrl = process.env.OPINE_TEST_DATABASE_URL
 assert.ok(databaseUrl, 'Run with pnpm test:integration.')

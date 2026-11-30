@@ -1,6 +1,6 @@
 import { validatePostInput } from '../../../../shared/posts/input.ts'
 import { createPost } from '../../../posts/creation.ts'
-import { feedbackActor, feedbackResponse } from '../../../http.ts'
+import { feedbackActor, feedbackResponse } from '../../../common/http.ts'
 
 export default defineEventHandler(async (event) => {
   const parsed = validatePostInput(await readBody(event))

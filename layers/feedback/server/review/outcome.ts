@@ -2,7 +2,7 @@ import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm'
 import { getDatabase } from '../../../../server/db/index.ts'
 import { user, userRole } from '../../../auth/server/schema.ts'
 import { feedbackFollow, feedbackOfficialResponse, feedbackPost } from '../schema.ts'
-import { FeedbackWriteError } from '../writes.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
 
 export const responseFields = {
   id: feedbackOfficialResponse.id,
