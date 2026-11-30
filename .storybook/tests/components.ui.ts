@@ -148,7 +148,7 @@ test('official responses preserve status explanations and stable links without i
   page,
 }) => {
   const responseId = 'response1234'
-  const permalink = `/feedback/grouping1234?response=response1234#response-response1234`
+  const permalink = `/feedback/grouping1234?response=response1234`
   await page.goto(story('feedback-officialresponse--default'))
   const response = page.getByRole('article')
   await expect(

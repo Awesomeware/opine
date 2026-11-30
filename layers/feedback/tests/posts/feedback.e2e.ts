@@ -402,14 +402,10 @@ test('public resource links reject internal UUIDs', async ({ page, request }) =>
     ]) {
       expect((await request.get(path)).status()).toBe(404)
     }
-    await page.goto(
-      `/feedback/${post.publicId}?comment=${comment!.publicId}#comment-${comment!.publicId}`,
-    )
+    await page.goto(`/feedback/${post.publicId}?comment=${comment!.publicId}`)
     await expect(page.locator(`#comment-${comment!.publicId}`)).toContainText(comment!.body)
     await expect(page.locator(`#comment-${comment!.id}`)).toHaveCount(0)
-    await page.goto(
-      `/feedback/${post.publicId}?response=${response!.publicId}#response-${response!.publicId}`,
-    )
+    await page.goto(`/feedback/${post.publicId}?response=${response!.publicId}`)
     await expect(page.locator(`#response-${response!.publicId}`)).toContainText(response!.body)
     await expect(page.locator(`#response-${response!.id}`)).toHaveCount(0)
     await page.goto(`/feedback/${post.id}`)

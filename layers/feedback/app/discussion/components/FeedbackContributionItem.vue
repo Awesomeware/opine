@@ -72,7 +72,6 @@ function saved() {
         :to="{
           path: `/feedback/${comment.postPublicId}`,
           query: { ...route.query, response: undefined, comment: comment.publicId },
-          hash: `#comment-${comment.publicId}`,
         }"
       >
         Comment link

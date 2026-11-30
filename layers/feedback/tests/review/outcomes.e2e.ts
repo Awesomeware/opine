@@ -89,7 +89,8 @@ test('a typed contribution receives an official outcome and followers can read i
     await page.evaluate(() => Reflect.set(window, 'opineResponseNavigationMarker', 'same-document'))
     await outcome.getByRole('link', { name: 'Response link', exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`response=${first.publicId}`))
-    await expect(page.locator(`#response-${first.publicId}`)).toBeVisible()
+    expect(new URL(page.url()).hash).toBe('')
+    await expect(page.locator(`#response-${first.publicId}`)).toBeInViewport()
     expect(await page.evaluate(() => Reflect.get(window, 'opineResponseNavigationMarker'))).toBe(
       'same-document',
     )

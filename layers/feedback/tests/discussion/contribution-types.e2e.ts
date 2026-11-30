@@ -131,10 +131,9 @@ test('contributions require a type and filter the full discussion while preservi
     await page.getByRole('button', { name: 'Load more comments', exact: true }).click()
     await expect(page.locator('article.comment')).toHaveCount(22)
     const linked = contexts.at(-1)!
-    await page.goto(
-      `/feedback/${post.publicId}?contribution=question&comment=${linked.publicId}#comment-${linked.publicId}`,
-    )
+    await page.goto(`/feedback/${post.publicId}?contribution=question&comment=${linked.publicId}`)
     await expect(page.locator(`#comment-${linked.publicId}`)).toContainText(linked.body)
+    await expect(page.locator(`#comment-${linked.publicId}`)).toBeInViewport()
     await expect(page.locator(`#comment-${question!.publicId}`)).toBeVisible()
     await page.getByRole('button', { name: 'Suggestions', exact: true }).click()
     await expect(page).toHaveURL(/contribution=suggestion/)
@@ -248,6 +247,12 @@ test('posting resolves its permalink once and filters leave the linked target al
     await expect(page.locator('article.comment')).toContainText('Permalink request regression')
     await expect(submit).toBeEnabled()
     expect(targetReads).toBe(1)
+    expect(new URL(page.url()).hash).toBe('')
+    await expect(page.locator('article.comment')).toBeInViewport()
+    await expect(page.getByRole('link', { name: 'Comment link', exact: true })).toHaveAttribute(
+      'href',
+      `/feedback/${post.publicId}?comment=${new URL(page.url()).searchParams.get('comment')}`,
+    )
 
     // Query-only navigation must not resolve or scroll to the same target again.
     await page.evaluate(() => {

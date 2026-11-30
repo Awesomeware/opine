@@ -23,9 +23,7 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
     cookie: `${cookie.name}=${cookie.value}`,
   })
   try {
-    await page.goto(
-      `/feedback/${saved.postPublicId}?comment=${saved.commentPublicId}#comment-${saved.commentPublicId}`,
-    )
+    await page.goto(`/feedback/${saved.postPublicId}?comment=${saved.commentPublicId}`)
     await expect(page.getByRole('heading', { name: content.title })).toBeVisible()
     await expect(page.locator(`#comment-${saved.commentPublicId}`)).toContainText(
       content.editedComment,
@@ -80,7 +78,7 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
       statusResponse: { id: saved.statusResponseId },
     })
     await page.goto(
-      `/feedback/${saved.postPublicId}?contribution=question&response=${saved.statusResponsePublicId}#response-${saved.statusResponsePublicId}`,
+      `/feedback/${saved.postPublicId}?contribution=question&response=${saved.statusResponsePublicId}`,
     )
     await expect(page.locator(`#response-${saved.statusResponsePublicId}`)).toContainText(
       content.statusResponse,

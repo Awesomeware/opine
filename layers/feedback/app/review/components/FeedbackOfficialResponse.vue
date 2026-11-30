@@ -13,8 +13,7 @@ const props = defineProps<{
 }>()
 
 const responseHref = computed(
-  () =>
-    `/feedback/${props.response.postPublicId}?response=${props.response.publicId}#response-${props.response.publicId}`,
+  () => `/feedback/${props.response.postPublicId}?response=${props.response.publicId}`,
 )
 </script>
 

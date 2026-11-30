@@ -92,7 +92,6 @@ export function useOfficialPublication(
       await navigateTo({
         path: `/feedback/${props.postPublicId}`,
         query: { response: result.publicId },
-        hash: `#response-${result.publicId}`,
       })
     } catch (failure) {
       if (!scope.isActive()) {

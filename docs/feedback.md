@@ -12,7 +12,7 @@ The author proposal, current status, and latest official response remain visible
 
 ## Public links
 
-Posts, comments, and official responses have stable, case-sensitive 12-character public IDs using URL-safe letters, digits, `_`, and `-`. Browser links and API resource paths use these IDs, for example `/feedback/R7m_kP2vQ9aB?comment=n4D8s_L2bX0q#comment-n4D8s_L2bX0q`. UUID resource paths are rejected. Resource lookups keep comments and responses scoped to their parent post and enforce the same visibility and authorization rules.
+Posts, comments, and official responses have stable, case-sensitive 12-character public IDs using URL-safe letters, digits, `_`, and `-`. Browser links and API resource paths use these IDs, for example `/feedback/R7m_kP2vQ9aB?comment=n4D8s_L2bX0q`. UUID resource paths are rejected. Resource lookups keep comments and responses scoped to their parent post and enforce the same visibility and authorization rules.
 
 UUIDs remain the internal primary keys, foreign keys, event references, and pagination tie-breakers. API projections expose `publicId` alongside `id`; discussion and notification projections include the parent's public ID for link construction. Public IDs are generated from nine cryptographically random bytes, enforced by unique indexes and format constraints, and retried on creation collisions. They are identifiers, not access credentials.
 
@@ -119,7 +119,7 @@ Public responses expose the author's current display name. They omit email, sess
 
 ## Discussion and reactions
 
-Contributions are flat, public, chronological, and loaded in batches of 20 (maximum 50). Types are `context`, `different_view`, `suggestion`, and `question`. The server applies type filters before pagination; changing the filter starts a new page sequence. The page stores the selected filter in `?contribution=<type>` (`team` for official responses), so reload and browser navigation preserve it. Comment links use `/feedback/<post-id>?comment=<comment-id>#comment-<comment-id>`; the independent `comment` parameter resolves a linked comment even outside the loaded page or selected type filter. That entry is shown separately with an explanation, without changing the filter. Plain text is escaped; HTTP/HTTPS URLs become links without permitting active markup.
+Contributions are flat, public, chronological, and loaded in batches of 20 (maximum 50). Types are `context`, `different_view`, `suggestion`, and `question`. The server applies type filters before pagination; changing the filter starts a new page sequence. The page stores the selected filter in `?contribution=<type>` (`team` for official responses), so reload and browser navigation preserve it. Comment links use `/feedback/<post-id>?comment=<comment-id>`; the independent `comment` parameter resolves a linked comment even outside the loaded page or selected type filter. The app scrolls to the resolved entry; no URL fragment is needed. An entry outside the current page or filter is shown separately with an explanation, without changing the filter. Plain text is escaped; HTTP/HTTPS URLs become links without permitting active markup.
 
 Each signed-in member may select Agree or Disagree, change their choice, or select it again to remove it. Authors may react to their own posts. Counts remain separate, with no score, ranking, visibility, or reputation effect. Neither choice implies following a post. An optional “Add a comment” action focuses the normal comment form; reactions and comments remain independent.
 

@@ -84,7 +84,6 @@ async function loadMore() {
           :to="{
             path: `/feedback/${notification.postPublicId}`,
             query: { response: notification.responsePublicId },
-            hash: `#response-${notification.responsePublicId}`,
           }"
         >
           {{ notification.postTitle }}

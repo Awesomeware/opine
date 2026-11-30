@@ -55,7 +55,6 @@ export function useCommentComposer(
       await navigateTo({
         path: `/feedback/${props.postPublicId}`,
         query: { ...route.query, response: undefined, comment: result.publicId },
-        hash: `#comment-${result.publicId}`,
       })
       if (scope.isActive()) {
         await submitted()

@@ -122,7 +122,7 @@ export function useFeedbackDiscussion(postPublicId: string) {
   })
 
   async function selectFilter(value?: ContributionType | 'team') {
-    await navigateTo({ query: { ...route.query, contribution: value }, hash: route.hash })
+    await navigateTo({ query: { ...route.query, contribution: value } })
   }
 
   watch(filter, () => {

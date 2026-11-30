@@ -39,6 +39,14 @@ const { busy: followBusy, message: followMessage, follow } = useFeedbackFollowin
 
 const responseInput = ref<HTMLTextAreaElement | null>(null)
 
+function scrollToResponse(event: MouseEvent, publicId: string) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return
+  }
+  // Selecting the same response does not trigger the discussion's target watcher again.
+  document.getElementById(`response-${publicId}`)?.scrollIntoView({ block: 'center' })
+}
+
 async function reviewLatest() {
   acceptLatest()
   await nextTick()
@@ -70,10 +78,10 @@ async function publishResponse() {
           <NuxtLink
             v-if="outcome.statusResponse"
             class="status-explanation"
+            @click="scrollToResponse($event, outcome.statusResponse.publicId)"
             :to="{
               path: `/feedback/${postPublicId}`,
               query: { response: outcome.statusResponse.publicId },
-              hash: `#response-${outcome.statusResponse.publicId}`,
             }"
           >
             Why this status?
@@ -106,7 +114,11 @@ async function publishResponse() {
         :response="outcome.latestResponse"
         featured
       >
-        <template #link="{ href }"><NuxtLink :to="href">Response link</NuxtLink></template>
+        <template #link="{ href }">
+          <NuxtLink :to="href" @click="scrollToResponse($event, outcome.latestResponse.publicId)">
+            Response link
+          </NuxtLink>
+        </template>
       </FeedbackOfficialResponse>
       <div v-else class="awaiting-response">
         <h2>Official response</h2>
@@ -172,7 +184,12 @@ async function publishResponse() {
                   featured
                 >
                   <template #link="{ href }">
-                    <NuxtLink :to="href">Response link</NuxtLink>
+                    <NuxtLink
+                      :to="href"
+                      @click="scrollToResponse($event, latest.latestResponse.publicId)"
+                    >
+                      Response link
+                    </NuxtLink>
                   </template>
                 </FeedbackOfficialResponse>
                 <Button type="button" @click="reviewLatest">
