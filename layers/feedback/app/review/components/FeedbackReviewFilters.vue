@@ -6,10 +6,10 @@ import FilterToolbar from '../../../../ui/app/components/FilterToolbar.vue'
 import type { FeedbackTag } from '../../../shared/posts/contracts'
 import { postStatuses, statusLabels, type PostStatus } from '../../../shared/status'
 
-withDefaults(defineProps<{ tags: FeedbackTag[]; tagsUnavailable?: boolean }>(), {
+withDefaults(defineProps<{ availableTags: FeedbackTag[]; tagsUnavailable?: boolean }>(), {
   tagsUnavailable: false,
 })
-const tagIds = defineModel<string[]>('tagIds', { required: true })
+const tags = defineModel<string[]>('tags', { required: true })
 const status = defineModel<PostStatus | 'all'>('status', { required: true })
 const followUp = defineModel<boolean>('followUp', { required: true })
 defineEmits<{ apply: [] }>()
@@ -19,13 +19,13 @@ const id = useId()
 <template>
   <FilterToolbar aria-label="Review queue filters" @submit="$emit('apply')">
     <MultiSelectFilter
-      v-model="tagIds"
+      v-model="tags"
       class="field"
       label="Tags"
       empty-label="All tags"
       clear-label="Clear tags"
       help="Matches any selected tag"
-      :options="tags.map((tag) => ({ value: tag.id, label: tag.name }))"
+      :options="availableTags.map((tag) => ({ value: tag.name.toLowerCase(), label: tag.name }))"
       :disabled="tagsUnavailable"
     />
     <div class="field">

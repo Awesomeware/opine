@@ -51,10 +51,10 @@ async function loadMore() {
 <template>
   <p class="queue-intro">Acknowledge new feedback and keep the community informed.</p>
   <FeedbackReviewFilters
-    v-model:tag-ids="filters.tagIds"
+    v-model:tags="filters.tags"
     v-model:status="filters.status"
     v-model:follow-up="filters.followUp"
-    :tags="tags"
+    :available-tags="tags"
     :tags-unavailable="tagsLoading || !!tagsError"
     @apply="apply"
   />

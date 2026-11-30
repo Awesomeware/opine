@@ -191,7 +191,7 @@ export const feedbackTag = pgTable(
     uniqueIndex('feedback_tag_name_unique').on(sql`lower(${table.name})`),
     check(
       'feedback_tag_name_valid',
-      sql`char_length(btrim(${table.name})) between 1 and 40 and char_length(${table.name}) <= 40`,
+      sql`char_length(btrim(${table.name})) between 1 and 40 and char_length(${table.name}) <= 40 and position(',' in ${table.name}) = 0`,
     ),
     check('feedback_tag_version_positive', sql`${table.version} > 0`),
   ],

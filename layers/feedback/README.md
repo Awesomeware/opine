@@ -10,7 +10,7 @@ Create request scopes during setup. Mount account/resource workflows with stable
 
 ## Public entrypoints
 
-- `GET /api/feedback/posts` lists public posts newest first. It accepts `q`, tag ID (`tagId`), status, `limit` (1–50, default 20), and an opaque cursor. Search is a case-insensitive literal substring of the title or description, including literal `%` and `_` characters. Results contain an excerpt and public author name, without private account fields.
+- `GET /api/feedback/posts` lists public posts newest first. It accepts `q`, comma-separated tag names (`tags`), status, `limit` (1–50, default 20), and an opaque cursor. Search is a case-insensitive literal substring of the title or description, including literal `%` and `_` characters. Results contain an excerpt and public author name, without private account fields.
 - `GET /api/feedback/posts/:id` returns the public post and the author's current display name. Invalid or missing IDs return 404.
 - `POST /api/feedback/posts` requires a member session and the configured same-origin `Origin` header. It accepts only title, description, optional suggested improvement, and optional tag IDs. The server supplies author, status, identity, and timestamps. Success returns 201 with `{ id }`.
 
@@ -46,7 +46,7 @@ Cross-capability endpoints are implemented in `server/review/`, `server/discussi
 - `GET /api/feedback/posts/:id/discussion` merges comments and official responses chronologically. Optional `type` accepts the four ordinary types or `team`; omission selects All. It returns discriminated `entries` and `nextCursor`; both sources share one consistent snapshot and are bounded before merging. The older comments API still returns only comments.
 - `PUT /api/feedback/posts/:id/follow` accepts `{ following: boolean }` and sets the member's subscription explicitly.
 - `GET /api/feedback/notifications` is private to the session owner. It accepts `unread=true|false`, cursor, and limit; returns notifications and the owner's total `unreadCount`. `PATCH /api/feedback/notifications/:notificationId` accepts `{ read: true }` and cannot read another member's item.
-- `GET /api/feedback/review` requires community-manager access. It accepts tag ID (`tagId`), status (default `new`, or `all`), `followUp=true|false`, cursor, and limit. Results are oldest-first. Follow-up requires an ordinary comment newer than the latest response, from an author who is not currently a community manager; unanswered posts are excluded.
+- `GET /api/feedback/review` requires community-manager access. It accepts comma-separated tag names (`tags`), status (default `new`, or `all`), `followUp=true|false`, cursor, and limit. Results are oldest-first. Follow-up requires an ordinary comment newer than the latest response, from an author who is not currently a community manager; unanswered posts are excluded.
 
 `shared/review/input.ts` validates official response commands; `shared/subscriptions/input.ts` validates follow and read commands. All new lists default to 20 and cap HTTP page sizes at 50. Direct official links use `?response=<id>#response-<id>` and resolve independently of discussion filters.
 

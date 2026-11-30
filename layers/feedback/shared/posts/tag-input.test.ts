@@ -53,3 +53,17 @@ test('tag icons trim, clear explicitly, preserve omission and reject invalid sho
     })
   }
 })
+
+test('tag names cannot contain the comma used to separate filter names', () => {
+  const valid = { name: 'Combat tactics', icon: '⚔️' }
+  assert.equal(validateTagInput(valid).success, true)
+  const expected = {
+    success: false,
+    fieldErrors: { name: 'Tag names cannot contain commas.' },
+  }
+  assert.deepEqual(validateTagInput({ ...valid, name: 'Combat, tactics' }), expected)
+  assert.deepEqual(
+    validateTagEditInput({ ...valid, name: 'Combat, tactics', isActive: true, version: 1 }),
+    expected,
+  )
+})

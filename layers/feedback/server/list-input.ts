@@ -3,132 +3,141 @@ import {
   type ContributionType,
 } from '../shared/discussion/contribution-types.ts'
 import { parsePaginationInput, type PageCursor } from '../../../server/pagination.ts'
-import { isUuid } from '../shared/input.ts'
 import { isPostStatus, type PostStatus } from '../shared/status.ts'
 
 export type ListPostsInput = {
   q?: string
-  tagIds?: string[]
+  tags?: string[]
   status?: PostStatus
   cursor?: PageCursor
   limit: number
 }
 
-export function parseListInput(
-  query: Record<string, unknown>,
-): { success: true; data: ListPostsInput } | { success: false; message: string } {
-  for (const key of Object.keys(query)) {
-    if (
-      !['q', 'tagId', 'tagIds', 'status', 'cursor', 'limit'].includes(key) ||
-      (key !== 'tagIds' && typeof query[key] !== 'string')
-    ) {
-      return { success: false, message: 'Invalid feedback filters.' }
-    }
-  }
-  const q = typeof query.q === 'string' ? query.q.trim() : undefined
-  if ('tagId' in query && 'tagIds' in query)
-    return { success: false, message: 'Use only one tag filter.' }
-  const tags = 'tagIds' in query ? query.tagIds : query.tagId || []
-  const requestedTags = typeof tags === 'string' ? [tags] : tags
+function checkQueryFields(
+  query: unknown,
+  allowed: string[],
+  message: string,
+): asserts query is Record<string, unknown> {
   if (
-    (q && (q.length > 200 || q.includes('\0'))) ||
-    !Array.isArray(requestedTags) ||
-    requestedTags.length > 100 ||
-    !requestedTags.every(isUuid)
+    !query ||
+    typeof query !== 'object' ||
+    Array.isArray(query) ||
+    Object.keys(query).some((key) => !allowed.includes(key))
   ) {
-    return { success: false, message: 'Invalid search or tag.' }
+    throw new Error(message)
   }
-  const tagIds = [...new Set(requestedTags.map((tag) => tag.toLowerCase()))]
-  const status = query.status || undefined
-  if (status !== undefined && !isPostStatus(status))
-    return { success: false, message: 'Invalid status.' }
-  const parsed = parsePaginationInput({
-    ...(query.cursor !== undefined ? { cursor: query.cursor } : {}),
-    ...(query.limit !== undefined ? { limit: query.limit } : {}),
-  })
-  return parsed.success
-    ? {
-        success: true,
-        data: {
-          ...parsed.data,
-          q: q || undefined,
-          tagIds: tagIds.length ? tagIds : undefined,
-          status,
-        },
-      }
-    : parsed
 }
 
-export function parseCommentListInput(
-  query: Record<string, unknown>,
-):
-  | { success: true; data: { cursor?: PageCursor; limit: number; type?: ContributionType } }
-  | { success: false; message: string } {
-  if (Object.keys(query).some((key) => !['cursor', 'limit', 'type'].includes(key)))
-    return { success: false, message: 'Invalid discussion filters.' }
-  const { type, ...pagination } = query
-  if ('type' in query && !isContributionType(type))
-    return { success: false, message: 'Invalid contribution type.' }
-  const parsed = parsePaginationInput(pagination)
-  if (!parsed.success) return parsed
+function parseSearch(value: unknown) {
+  if (value === undefined) {
+    return undefined
+  }
+  if (typeof value !== 'string') {
+    throw new Error('Invalid search.')
+  }
+
+  const search = value.trim()
+  if (search.length > 200 || search.includes('\0')) {
+    throw new Error('Invalid search.')
+  }
+  return search || undefined
+}
+
+function parseTags(value: unknown) {
+  if (typeof value !== 'string') {
+    throw new Error('Invalid tags.')
+  }
+
+  const tags = value.split(',').map((tag) => tag.trim().toLowerCase())
+  if (tags.length > 100 || tags.some((tag) => !tag || tag.length > 40 || tag.includes('\0'))) {
+    throw new Error('Invalid tags.')
+  }
+  return [...new Set(tags)]
+}
+
+function parseStatus(value: unknown) {
+  if (value === undefined || value === '') {
+    return undefined
+  }
+  if (!isPostStatus(value)) {
+    throw new Error('Invalid status.')
+  }
+  return value
+}
+
+function parseBoolean(value: unknown, message: string) {
+  if (value !== undefined && value !== 'true' && value !== 'false') {
+    throw new Error(message)
+  }
+  return value === 'true'
+}
+
+export function parseListInput(query: unknown): ListPostsInput {
+  checkQueryFields(query, ['q', 'tags', 'status', 'cursor', 'limit'], 'Invalid feedback filters.')
+  const { q, tags, status, ...pagination } = query
+
   return {
-    success: true,
-    data: {
-      cursor: parsed.data.cursor,
-      limit: parsed.data.limit,
-      ...(isContributionType(type) ? { type } : {}),
-    },
+    q: parseSearch(q),
+    tags: 'tags' in query ? parseTags(tags) : undefined,
+    status: parseStatus(status),
+    ...parsePaginationInput(pagination),
   }
 }
 
-export function parseDiscussionListInput(query: Record<string, unknown>) {
-  if (query.type === 'team') {
-    const { type: _type, ...pagination } = query
-    const parsed = parseCommentListInput(pagination)
-    return parsed.success
-      ? { success: true as const, data: { ...parsed.data, type: 'team' as const } }
-      : parsed
+function parseCommentType(value: unknown): ContributionType {
+  if (!isContributionType(value)) {
+    throw new Error('Invalid contribution type.')
   }
-  return parseCommentListInput(query)
+  return value
 }
 
-export function parseReviewInput(query: Record<string, unknown>) {
-  if (
-    Object.keys(query).some(
-      (key) => !['tagId', 'tagIds', 'status', 'followUp', 'cursor', 'limit'].includes(key),
-    ) ||
-    (query.followUp !== undefined && query.followUp !== 'true' && query.followUp !== 'false')
-  )
-    return { success: false as const, message: 'Invalid review filters.' }
-  const { followUp, status, ...rest } = query
-  const parsed = parseListInput({
-    ...rest,
-    ...(status === 'all' ? {} : { status: status ?? 'new' }),
-  })
-  return parsed.success
-    ? {
-        success: true as const,
-        data: {
-          ...parsed.data,
-          status: status === 'all' ? ('all' as const) : parsed.data.status,
-          followUp: followUp === 'true',
-        },
-      }
-    : parsed
+export function parseCommentListInput(query: unknown): {
+  cursor?: PageCursor
+  limit: number
+  type?: ContributionType
+} {
+  checkQueryFields(query, ['cursor', 'limit', 'type'], 'Invalid discussion filters.')
+  const { type, ...pagination } = query
+  return {
+    ...parsePaginationInput(pagination),
+    ...('type' in query ? { type: parseCommentType(type) } : {}),
+  }
 }
 
-export function parseNotificationListInput(query: Record<string, unknown>) {
-  if (
-    Object.keys(query).some((key) => !['unread', 'cursor', 'limit'].includes(key)) ||
-    (query.unread !== undefined && query.unread !== 'true' && query.unread !== 'false')
+export function parseDiscussionListInput(query: unknown) {
+  checkQueryFields(query, ['cursor', 'limit', 'type'], 'Invalid discussion filters.')
+  const { type, ...pagination } = query
+
+  return {
+    ...parsePaginationInput(pagination),
+    ...('type' in query
+      ? { type: type === 'team' ? ('team' as const) : parseCommentType(type) }
+      : {}),
+  }
+}
+
+export function parseReviewInput(query: unknown) {
+  checkQueryFields(
+    query,
+    ['tags', 'status', 'followUp', 'cursor', 'limit'],
+    'Invalid review filters.',
   )
-    return { success: false as const, message: 'Invalid notification filters.' }
-  const { unread, ...rest } = query
-  const parsed = parsePaginationInput(rest)
-  return parsed.success
-    ? {
-        success: true as const,
-        data: { cursor: parsed.data.cursor, limit: parsed.data.limit, unread: unread === 'true' },
-      }
-    : parsed
+  const { tags, status, followUp, ...pagination } = query
+
+  return {
+    tags: 'tags' in query ? parseTags(tags) : undefined,
+    status: status === 'all' ? ('all' as const) : parseStatus(status ?? 'new'),
+    followUp: parseBoolean(followUp, 'Invalid review filters.'),
+    ...parsePaginationInput(pagination),
+  }
+}
+
+export function parseNotificationListInput(query: unknown) {
+  checkQueryFields(query, ['unread', 'cursor', 'limit'], 'Invalid notification filters.')
+  const { unread, ...pagination } = query
+
+  return {
+    unread: parseBoolean(unread, 'Invalid notification filters.'),
+    ...parsePaginationInput(pagination),
+  }
 }

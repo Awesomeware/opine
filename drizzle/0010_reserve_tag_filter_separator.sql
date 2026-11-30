@@ -1,0 +1,2 @@
+ALTER TABLE "feedback_tag" DROP CONSTRAINT "feedback_tag_name_valid";--> statement-breakpoint
+ALTER TABLE "feedback_tag" ADD CONSTRAINT "feedback_tag_name_valid" CHECK (char_length(btrim("feedback_tag"."name")) between 1 and 40 and char_length("feedback_tag"."name") <= 40 and position(',' in "feedback_tag"."name") = 0);

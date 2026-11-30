@@ -8,17 +8,16 @@ export type Pagination = { cursor?: PageCursor; limit?: number }
 export const defaultPageSize = 20
 const maximumPageSize = 50
 
-export function parsePaginationInput(
-  query: Record<string, unknown>,
-):
-  | { success: true; data: { cursor?: PageCursor; limit: number } }
-  | { success: false; message: string } {
+export function parsePaginationInput(query: Record<string, unknown>): {
+  cursor?: PageCursor
+  limit: number
+} {
   if (
     Object.keys(query).some(
       (key) => !['cursor', 'limit'].includes(key) || typeof query[key] !== 'string',
     )
   ) {
-    return { success: false, message: 'Invalid pagination.' }
+    throw new Error('Invalid pagination.')
   }
 
   const limit = query.limit === undefined ? defaultPageSize : Number(query.limit)
@@ -28,7 +27,7 @@ export function parsePaginationInput(
     limit > maximumPageSize ||
     (query.limit !== undefined && !/^\d+$/.test(String(query.limit)))
   ) {
-    return { success: false, message: 'Page size must be between 1 and 50.' }
+    throw new Error('Page size must be between 1 and 50.')
   }
 
   let cursor: PageCursor | undefined
@@ -60,11 +59,11 @@ export function parsePaginationInput(
 
       cursor = { id: decoded.id, createdAt: decoded.createdAt }
     } catch {
-      return { success: false, message: 'Invalid page cursor.' }
+      throw new Error('Invalid page cursor.')
     }
   }
 
-  return { success: true, data: { cursor, limit } }
+  return { cursor, limit }
 }
 
 /** Match the query's explicit ORDER BY on createdAt, then id, in the same direction. */

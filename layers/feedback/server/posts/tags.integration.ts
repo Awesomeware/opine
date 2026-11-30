@@ -84,6 +84,11 @@ test('optional tag sets save atomically with text, retain disabled assignments, 
   assert.equal((await getPost(post.id))!.tags.length, 2)
   assert.equal((await listPosts()).posts.find((row) => row.id === post.id)!.tags.length, 2)
   await updateTag(ids[0]!, { name: 'Renamed', isActive: false, version: 1 }, null)
+  assert.equal((await listPosts({ tags: ['renamed'] })).posts[0]?.id, post.id)
+  assert.equal(
+    (await listPosts({ tags: [defaultFeedbackTags[0]!.name.toLowerCase()] })).posts.length,
+    0,
+  )
   const other = await createMember()
   await assert.rejects(createPost(other.user.id, { ...input, tagIds: [ids[0]!] }), status(400))
   const edit = {
@@ -226,5 +231,51 @@ test('icon migration preserves custom names, disabled tags, assignments and nami
     assert.equal(tags.find((tag) => tag.name === 'Class Specific')!.id, defaultFeedbackTags[2]!.id)
     assert.equal(tags.filter((tag) => tag.name === 'Items').length, 1)
     assert.equal(tags.find((tag) => tag.name === 'Items')!.icon, null)
+  })
+})
+
+test('tag separator migration preserves valid names and enforces comma and case constraints', async () => {
+  await withMigrationDatabase(async (isolated) => {
+    await applyMigrations(isolated, 0, 10)
+    await isolated.query("insert into feedback_tag (name) values ('Combat tactics')")
+    const before = (await isolated.query('select * from feedback_tag order by id')).rows
+
+    await applyMigrations(isolated, 10, 11)
+
+    assert.deepEqual((await isolated.query('select * from feedback_tag order by id')).rows, before)
+    await assert.rejects(
+      isolated.query("insert into feedback_tag (name) values ('Combat, tactics')"),
+      { code: '23514', constraint: 'feedback_tag_name_valid' },
+    )
+    await assert.rejects(
+      isolated.query(
+        "update feedback_tag set name = 'Combat, tactics' where name = 'Combat tactics'",
+      ),
+      { code: '23514', constraint: 'feedback_tag_name_valid' },
+    )
+    await assert.rejects(
+      isolated.query("insert into feedback_tag (name) values ('COMBAT TACTICS')"),
+      { code: '23505', constraint: 'feedback_tag_name_unique' },
+    )
+  })
+})
+
+test('tag separator migration rejects existing comma names without changing stored data', async () => {
+  await withMigrationDatabase(async (isolated) => {
+    await applyMigrations(isolated, 0, 10)
+    await isolated.query("insert into feedback_tag (name) values ('Combat, tactics')")
+    const before = (await isolated.query('select * from feedback_tag order by id')).rows
+
+    await isolated.query('begin')
+    try {
+      await assert.rejects(applyMigrations(isolated, 10, 11), {
+        code: '23514',
+        constraint: 'feedback_tag_name_valid',
+      })
+    } finally {
+      await isolated.query('rollback')
+    }
+
+    assert.deepEqual((await isolated.query('select * from feedback_tag order by id')).rows, before)
   })
 })

@@ -3,7 +3,7 @@ import { getDatabase } from '../../../../server/db/index.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { cursorCondition, defaultPageSize, paginateRows } from '../../../../server/pagination.ts'
 import type { ListPostsInput } from '../list-input.ts'
-import { feedbackPostTag, feedbackPost } from '../schema.ts'
+import { feedbackPostTag, feedbackPost, feedbackTag } from '../schema.ts'
 import { postTagsField } from './tags.ts'
 
 export const publicPostFields = {
@@ -36,9 +36,24 @@ export async function getPost(id: string, viewerId?: string) {
   return post
 }
 
+/** EXISTS keeps each post unique even when several selected tags match. */
+export function matchesAnyTag(tags?: string[]) {
+  if (!tags?.length) {
+    return undefined
+  }
+
+  return sql`exists (
+    select 1
+    from ${feedbackPostTag}
+    inner join ${feedbackTag} on ${feedbackTag.id} = ${feedbackPostTag.tagId}
+    where ${feedbackPostTag.postId} = ${feedbackPost.id}
+      and ${inArray(sql`lower(${feedbackTag.name})`, tags)}
+  )`
+}
+
 export async function listPosts({
   q,
-  tagIds,
+  tags,
   status,
   cursor,
   limit = defaultPageSize,
@@ -55,9 +70,7 @@ export async function listPosts({
         pattern
           ? or(ilike(feedbackPost.title, pattern), ilike(feedbackPost.description, pattern))
           : undefined,
-        tagIds?.length
-          ? sql`exists (select 1 from ${feedbackPostTag} where ${feedbackPostTag.postId} = ${feedbackPost.id} and ${inArray(feedbackPostTag.tagId, tagIds)})`
-          : undefined,
+        matchesAnyTag(tags),
         status ? eq(feedbackPost.status, status) : undefined,
         cursorCondition(feedbackPost, cursor, 'desc'),
       ),

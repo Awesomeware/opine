@@ -1,4 +1,4 @@
-import { filterTagIds } from '../../utils/filter-tag-ids'
+import { filterTagNames } from '../../utils/filter-tag-names'
 import { getReviewQueue, type ReviewFilters } from '../api/review'
 import { getTags } from '../../posts/api/tags'
 import type { FeedbackTag, FeedbackPostSummary } from '../../../shared/posts/contracts'
@@ -14,12 +14,12 @@ import { feedbackFailure } from '../../api/errors'
 export function useFeedbackReviewQueue() {
   const route = useRoute()
   const applied = computed<ReviewFilters>(() => ({
-    tagIds: filterTagIds(route.query),
+    tags: filterTagNames(route.query.tags),
     status:
       isPostStatus(route.query.status) || route.query.status === 'all' ? route.query.status : 'new',
     followUp: route.query.followUp === 'true',
   }))
-  const filters = reactive({ ...applied.value, tagIds: [...applied.value.tagIds] })
+  const filters = reactive({ ...applied.value, tags: [...applied.value.tags] })
   const posts = ref<FeedbackPostSummary[]>([])
   const cursor = ref<string | null>(null)
   const loading = ref(false)
@@ -84,7 +84,7 @@ export function useFeedbackReviewQueue() {
   async function apply() {
     await navigateTo({
       query: {
-        tagIds: filters.tagIds.length ? filters.tagIds : undefined,
+        tags: filters.tags.join(',') || undefined,
         status: filters.status,
         followUp: filters.followUp ? 'true' : undefined,
       },
@@ -92,7 +92,7 @@ export function useFeedbackReviewQueue() {
   }
 
   watch(applied, (value) => {
-    Object.assign(filters, value, { tagIds: [...value.tagIds] })
+    Object.assign(filters, value, { tags: [...value.tags] })
     void load()
   })
 

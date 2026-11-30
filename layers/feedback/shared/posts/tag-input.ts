@@ -9,6 +9,9 @@ export function validateTagInput(input: unknown): Validation<TagInput> {
   const name = typeof value.name === 'string' ? value.name.trim() : ''
   if (!name || name.length > 40 || name.includes('\0'))
     return { success: false, fieldErrors: { name: 'Use 1–40 characters for the tag name.' } }
+  if (name.includes(',')) {
+    return { success: false, fieldErrors: { name: 'Tag names cannot contain commas.' } }
+  }
   if (value.icon !== undefined && value.icon !== null && typeof value.icon !== 'string')
     return { success: false, fieldErrors: { icon: 'Use up to 16 characters for the tag icon.' } }
   const icon = typeof value.icon === 'string' ? value.icon.trim() || null : value.icon

@@ -14,22 +14,16 @@ test('pagination preserves cursor format and millisecond timestamps across reque
     createdAt: row.createdAt.toISOString(),
   })
   assert.deepEqual(parsePaginationInput({ cursor, limit: '50' }), {
-    success: true,
-    data: { cursor: { id: row.id, createdAt: row.createdAt.toISOString() }, limit: 50 },
+    cursor: { id: row.id, createdAt: row.createdAt.toISOString() },
+    limit: 50,
   })
   assert.equal(cursorFor(row, false), null)
   assert.equal(cursorFor(undefined, true), null)
 })
 
 test('pagination defaults and strict query validation stay consistent for every endpoint', () => {
-  assert.deepEqual(parsePaginationInput({}), {
-    success: true,
-    data: { cursor: undefined, limit: 20 },
-  })
-  assert.deepEqual(parsePaginationInput({ limit: '1' }), {
-    success: true,
-    data: { cursor: undefined, limit: 1 },
-  })
+  assert.deepEqual(parsePaginationInput({}), { cursor: undefined, limit: 20 })
+  assert.deepEqual(parsePaginationInput({ limit: '1' }), { cursor: undefined, limit: 1 })
   for (const query of [
     { limit: '0' },
     { limit: '51' },
@@ -42,7 +36,7 @@ test('pagination defaults and strict query validation stay consistent for every 
     { type: 'question' },
     { q: 'text' },
   ]) {
-    assert.equal(parsePaginationInput(query).success, false)
+    assert.throws(() => parsePaginationInput(query))
   }
 })
 
@@ -61,11 +55,24 @@ test('pages omit the lookahead row and resume from the last returned row', () =>
   assert.deepEqual(page.items, rows.slice(0, 2))
   assert.ok(page.nextCursor)
   assert.deepEqual(parsePaginationInput({ cursor: page.nextCursor, limit: '2' }), {
-    success: true,
-    data: {
-      limit: 2,
-      cursor: { id: rows[1]!.id, createdAt: rows[1]!.createdAt.toISOString() },
-    },
+    limit: 2,
+    cursor: { id: rows[1]!.id, createdAt: rows[1]!.createdAt.toISOString() },
   })
   assert.equal(rows.length, 3)
+})
+
+test('empty cursors and digit-only limits preserve their existing meaning', () => {
+  assert.deepEqual(parsePaginationInput({ cursor: '', limit: '02' }), {
+    cursor: undefined,
+    limit: 2,
+  })
+  for (const query of [
+    { limit: '' },
+    { limit: ' 2' },
+    { limit: '+2' },
+    { cursor: null },
+    { limit: undefined },
+  ]) {
+    assert.throws(() => parsePaginationInput(query))
+  }
 })

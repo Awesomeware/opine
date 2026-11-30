@@ -103,7 +103,7 @@ test('public browsing combines filters, loads more, and handles empty and missin
       })
     }
     await createFeedbackPost({ authorId: member.user.id, title: 'Unrelated untagged feedback' })
-    await page.goto(`/feedback?tagId=${tag.id}`)
+    await page.goto(`/feedback?tags=${encodeURIComponent(tag.name)}`)
     await page.locator('summary[aria-label^="Tags:"]').click()
     await expect(page.getByRole('checkbox', { name: tag.name, exact: true })).toBeChecked()
     await page.locator('summary[aria-label^="Tags:"]').click()
@@ -308,7 +308,7 @@ test('public multi-tag filters match either tag and survive history, reload and 
       tagIds: [first.id, second.id],
     })
     await createFeedbackPost({ authorId: member.user.id, title: 'Neither selected tag' })
-    await page.goto(`/feedback?tagIds=${first.id}`)
+    await page.goto(`/feedback?tags=${encodeURIComponent(first.name)}`)
     const rows = page.locator('article.post-row')
     await expect(rows).toHaveCount(2)
     const disclosure = page.locator('summary[aria-label^="Tags:"]')
@@ -322,7 +322,9 @@ test('public multi-tag filters match either tag and survive history, reload and 
     await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
     await expect(rows).toHaveCount(3)
     await expect(page.getByRole('link', { name: 'Both selected tags', exact: true })).toHaveCount(1)
-    expect(new URL(page.url()).searchParams.getAll('tagIds')).toEqual([first.id, second.id])
+    expect(new URL(page.url()).searchParams.getAll('tags')).toEqual([
+      `${first.name.toLowerCase()},${second.name.toLowerCase()}`,
+    ])
     await page.goBack()
     await expect(rows).toHaveCount(2)
     await expect(firstOption).toBeChecked()
@@ -341,7 +343,7 @@ test('public multi-tag filters match either tag and survive history, reload and 
     await expect(
       page.getByRole('link', { name: 'Neither selected tag', exact: true }),
     ).toBeVisible()
-    expect(new URL(page.url()).searchParams.has('tagIds')).toBe(false)
+    expect(new URL(page.url()).searchParams.has('tags')).toBe(false)
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
     await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, first.id))

@@ -37,7 +37,7 @@ test('review queue pagination uses applied filters and browser history restores 
     })
     await database.insert(feedbackPostTag).values({ postId: other.id, tagId: tagB.id })
     await page.context().addCookies([manager.cookie])
-    await page.goto(`/feedback/review?tagId=${tagA.id}&status=new`)
+    await page.goto(`/feedback/review?tags=${encodeURIComponent(tagA.name)}&status=new`)
     const cards = page.locator('ol.feedback-list > li')
     await expect(cards).toHaveCount(20)
     await expect(cards.first()).toContainText('Combat queue item 1')
@@ -53,11 +53,11 @@ test('review queue pagination uses applied filters and browser history restores 
     await expect(page.getByRole('link', { name: 'Movement queue item', exact: true })).toHaveCount(
       0,
     )
-    expect(new URL(page.url()).searchParams.get('tagId')).toBe(tagA.id)
+    expect(new URL(page.url()).searchParams.get('tags')).toBe(tagA.name)
     await page.getByRole('button', { name: 'Apply queue filters', exact: true }).click()
     await expect(cards).toHaveCount(1)
     await expect(cards.first()).toContainText('Movement queue item')
-    expect(new URL(page.url()).searchParams.getAll('tagIds')).toEqual([tagB.id])
+    expect(new URL(page.url()).searchParams.getAll('tags')).toEqual([tagB.name.toLowerCase()])
     await page.goBack()
     await expect(page.getByLabel(tagA.name, { exact: true })).toBeChecked()
     await expect(page.getByLabel(tagB.name, { exact: true })).not.toBeChecked()
@@ -72,7 +72,9 @@ test('review queue pagination uses applied filters and browser history restores 
     await page.getByLabel(tagA.name, { exact: true }).check()
     await page.getByRole('button', { name: 'Apply queue filters', exact: true }).click()
     await expect(cards).toHaveCount(20)
-    expect(new URL(page.url()).searchParams.getAll('tagIds')).toEqual([tagB.id, tagA.id])
+    expect(new URL(page.url()).searchParams.getAll('tags')).toEqual([
+      `${tagB.name.toLowerCase()},${tagA.name.toLowerCase()}`,
+    ])
     await moreItems.click()
     await expect(cards).toHaveCount(22)
     await expect(cards.last()).toContainText('Movement queue item')
@@ -115,5 +117,40 @@ test('review queue reports a missing tag catalog and can retry it independently'
   } finally {
     await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, tag.id))
     await manager.cleanup()
+  }
+})
+
+test('list APIs validate query fields before authorization and accept only comma-separated tag names', async ({
+  request,
+}) => {
+  const first = '00000000-0000-4000-8000-000000000001'
+  const endpoints = [
+    '/api/feedback/posts',
+    '/api/feedback/review',
+    '/api/feedback/notifications',
+    `/api/feedback/posts/${first}/comments`,
+    `/api/feedback/posts/${first}/discussion`,
+  ]
+  for (const endpoint of endpoints) {
+    for (const query of ['limit=0', 'limit=1&limit=2', 'unexpected=true', 'cursor=invalid']) {
+      const response = await request.get(`${endpoint}?${query}`)
+      expect(response.status(), `${endpoint}?${query}`).toBe(400)
+    }
+  }
+  for (const endpoint of ['/api/feedback/posts', '/api/feedback/review']) {
+    for (const query of [
+      `tagId=${first}`,
+      'tags=Gameplay&tags=Combat',
+      'tags=Gameplay,',
+      `tags=Gameplay,${'x'.repeat(41)}`,
+      'tags=',
+      `tagIds=${first}`,
+    ]) {
+      expect((await request.get(`${endpoint}?${query}`)).status(), query).toBe(400)
+    }
+  }
+  for (const tags of ['Gameplay', 'Gameplay,Combat']) {
+    expect((await request.get(`/api/feedback/posts?tags=${tags}`)).status()).toBe(200)
+    expect((await request.get(`/api/feedback/review?tags=${tags}`)).status()).toBe(401)
   }
 })

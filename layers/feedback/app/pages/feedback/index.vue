@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick } from 'vue'
 import MultiSelectFilter from '../../../../ui/app/components/MultiSelectFilter.vue'
-import { filterTagIds } from '../../utils/filter-tag-ids'
+import { filterTagNames } from '../../utils/filter-tag-names'
 import FilterToolbar from '../../../../ui/app/components/FilterToolbar.vue'
 import FeedbackPostRow from '../../posts/components/FeedbackPostRow.vue'
 import { useRequestScope } from '../../composables/useRequestScope'
@@ -17,7 +17,7 @@ useHead({ title: 'Community feedback · Opine' })
 const route = useRoute()
 const query = computed(() => ({
   q: typeof route.query.q === 'string' ? route.query.q : '',
-  tagIds: filterTagIds(route.query),
+  tags: filterTagNames(route.query.tags),
   status: typeof route.query.status === 'string' ? route.query.status : '',
   limit: 20,
 }))
@@ -25,14 +25,20 @@ const query = computed(() => ({
 // Draft filter controls become active only when applied to the URL.
 const filters = reactive({
   q: query.value.q,
-  tagIds: [...query.value.tagIds],
+  tags: [...query.value.tags],
   status: query.value.status,
 })
 
-watch(query, (value) => Object.assign(filters, value, { tagIds: [...value.tagIds] }))
+watch(query, (value) => Object.assign(filters, value, { tags: [...value.tags] }))
 
 const { data: tags, error: tagsError } = useFetch<{ tags: FeedbackTag[] }>('/api/feedback/tags')
-const { data, pending, error, refresh } = useFetch<FeedbackPage>('/api/feedback/posts', { query })
+const apiQuery = computed(() => ({
+  ...query.value,
+  tags: query.value.tags.join(',') || undefined,
+}))
+const { data, pending, error, refresh } = useFetch<FeedbackPage>('/api/feedback/posts', {
+  query: apiQuery,
+})
 
 const pagination = useRequestScope()
 const extraPosts = ref<FeedbackPostSummary[]>([])
@@ -66,7 +72,7 @@ async function applyFilters() {
     path: '/feedback',
     query: {
       ...(filters.q.trim() ? { q: filters.q.trim() } : {}),
-      ...(filters.tagIds.length ? { tagIds: filters.tagIds } : {}),
+      ...(filters.tags.length ? { tags: filters.tags.join(',') } : {}),
       ...(filters.status ? { status: filters.status } : {}),
     },
   })
@@ -85,7 +91,7 @@ async function loadMore() {
 
   try {
     const page = await $fetch<FeedbackPage>('/api/feedback/posts', {
-      query: { ...query.value, cursor: nextCursor.value },
+      query: { ...apiQuery.value, cursor: nextCursor.value },
     })
     if (!isCurrent()) {
       return
@@ -126,13 +132,15 @@ async function loadMore() {
         <input id="search" v-model="filters.q" type="search" placeholder="Find feedback…" />
       </div>
       <MultiSelectFilter
-        v-model="filters.tagIds"
+        v-model="filters.tags"
         class="field"
         label="Tags"
         empty-label="All tags"
         clear-label="Clear tags"
         help="Matches any selected tag"
-        :options="(tags?.tags ?? []).map((tag) => ({ value: tag.id, label: tag.name }))"
+        :options="
+          (tags?.tags ?? []).map((tag) => ({ value: tag.name.toLowerCase(), label: tag.name }))
+        "
         :disabled="!!tagsError"
       />
       <div class="field">

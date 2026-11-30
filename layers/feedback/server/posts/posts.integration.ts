@@ -341,7 +341,7 @@ test('search combines literal text, any selected tags and status without duplica
     ])
   const result = await listPosts({
     q: '100%_clear',
-    tagIds: [combat!.id, gameplay!.id],
+    tags: [combat!.name.toLowerCase(), gameplay!.name.toLowerCase()],
     status: 'planned',
   })
   assert.deepEqual(
@@ -350,14 +350,17 @@ test('search combines literal text, any selected tags and status without duplica
   )
   assert.equal(result.posts[0]!.tags.length, 2)
   assert.equal(result.nextCursor, null)
-  assert.equal((await listPosts({ q: 'hit connects', tagIds: [combat!.id] })).posts.length, 3)
+  assert.equal(
+    (await listPosts({ q: 'hit connects', tags: [combat!.name.toLowerCase()] })).posts.length,
+    3,
+  )
   const gameplayOnly = await createFeedbackPost({ ...defaults, title: 'Gameplay only' })
   await database.insert(feedbackPostTag).values({ postId: gameplayOnly.id, tagId: gameplay!.id })
-  const tags = [combat!.id, gameplay!.id]
-  const page = await listPosts({ tagIds: tags, limit: 2 })
+  const tags = [combat!.name.toLowerCase(), gameplay!.name.toLowerCase()]
+  const page = await listPosts({ tags, limit: 2 })
   assert.ok(page.nextCursor)
   const next = await listPosts({
-    tagIds: tags,
+    tags,
     limit: 2,
     cursor: JSON.parse(Buffer.from(page.nextCursor, 'base64url').toString()),
   })
@@ -367,5 +370,5 @@ test('search combines literal text, any selected tags and status without duplica
     [match.id, wildcard.id, newPost.id, gameplayOnly.id].sort(),
   )
   assert.equal((await listPosts({ q: "' OR true --" })).posts.length, 0)
-  assert.equal((await listPosts({ tagIds: [randomUUID()] })).posts.length, 0)
+  assert.equal((await listPosts({ tags: ['missing tag'] })).posts.length, 0)
 })

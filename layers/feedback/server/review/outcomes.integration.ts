@@ -365,7 +365,7 @@ test('the review queue defaults to oldest New posts and follow-up excludes manag
     [second.id],
   )
   assert.deepEqual(
-    (await listReviewQueue({ tagIds: [tag!.id] })).posts.map((row) => row.id),
+    (await listReviewQueue({ tags: [tag!.name.toLowerCase()] })).posts.map((row) => row.id),
     [second.id],
   )
   const [anotherTag] = await database
@@ -376,15 +376,15 @@ test('the review queue defaults to oldest New posts and follow-up excludes manag
     { postId: oldest.id, tagId: anotherTag!.id },
     { postId: second.id, tagId: anotherTag!.id },
   ])
-  const tagIds = [tag!.id, anotherTag!.id]
-  const taggedPage = await listReviewQueue({ tagIds, limit: 1 })
+  const tags = [tag!.name.toLowerCase(), anotherTag!.name.toLowerCase()]
+  const taggedPage = await listReviewQueue({ tags, limit: 1 })
   assert.deepEqual(
     taggedPage.posts.map((row) => row.id),
     [oldest.id],
   )
   assert.ok(taggedPage.nextCursor)
   const taggedNext = await listReviewQueue({
-    tagIds,
+    tags,
     limit: 1,
     cursor: cursor(taggedPage.nextCursor),
   })
