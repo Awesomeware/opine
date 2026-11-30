@@ -3,12 +3,11 @@ import {
   type ContributionType,
 } from '../../shared/discussion/contribution-types.ts'
 import { parsePaginationInput, type PageCursor } from '../../../../server/pagination.ts'
-import { isPostStatus, type PostStatus } from '../../shared/status.ts'
+import { reviewQueues } from '../../shared/review/private-contracts.ts'
 
 export type ListPostsInput = {
   q?: string
   tags?: string[]
-  status?: PostStatus
   cursor?: PageCursor
   limit: number
 }
@@ -55,16 +54,6 @@ function parseTags(value: unknown) {
   return [...new Set(tags)]
 }
 
-function parseStatus(value: unknown) {
-  if (value === undefined || value === '') {
-    return undefined
-  }
-  if (!isPostStatus(value)) {
-    throw new Error('Invalid status.')
-  }
-  return value
-}
-
 function parseBoolean(value: unknown, message: string) {
   if (value !== undefined && value !== 'true' && value !== 'false') {
     throw new Error(message)
@@ -73,13 +62,12 @@ function parseBoolean(value: unknown, message: string) {
 }
 
 export function parseListInput(query: unknown): ListPostsInput {
-  checkQueryFields(query, ['q', 'tags', 'status', 'cursor', 'limit'], 'Invalid feedback filters.')
-  const { q, tags, status, ...pagination } = query
+  checkQueryFields(query, ['q', 'tags', 'cursor', 'limit'], 'Invalid feedback filters.')
+  const { q, tags, ...pagination } = query
 
   return {
     q: parseSearch(q),
     tags: 'tags' in query ? parseTags(tags) : undefined,
-    status: parseStatus(status),
     ...parsePaginationInput(pagination),
   }
 }
@@ -117,17 +105,14 @@ export function parseDiscussionListInput(query: unknown) {
 }
 
 export function parseReviewInput(query: unknown) {
-  checkQueryFields(
-    query,
-    ['tags', 'status', 'followUp', 'cursor', 'limit'],
-    'Invalid review filters.',
-  )
-  const { tags, status, followUp, ...pagination } = query
-
+  checkQueryFields(query, ['tags', 'queue', 'cursor', 'limit'], 'Invalid review filters.')
+  const { tags, queue = 'awaiting_review', ...pagination } = query
+  if (typeof queue !== 'string' || !reviewQueues.includes(queue as (typeof reviewQueues)[number])) {
+    throw new Error('Invalid review queue.')
+  }
   return {
     tags: 'tags' in query ? parseTags(tags) : undefined,
-    status: status === 'all' ? ('all' as const) : parseStatus(status ?? 'new'),
-    followUp: parseBoolean(followUp, 'Invalid review filters.'),
+    queue: queue as (typeof reviewQueues)[number],
     ...parsePaginationInput(pagination),
   }
 }

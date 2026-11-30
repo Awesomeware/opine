@@ -1,5 +1,3 @@
-import type { PostStatus } from '../status.ts'
-
 export type FeedbackNotification = {
   id: string
   postId: string
@@ -9,7 +7,6 @@ export type FeedbackNotification = {
   responsePublicId: string
   createdAt: string
   readAt: string | null
-  status: PostStatus | null
 }
 export type FeedbackNotificationsPage = {
   notifications: FeedbackNotification[]

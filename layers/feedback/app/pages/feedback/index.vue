@@ -5,7 +5,6 @@ import { filterTagNames } from '../../utils/filter-tag-names'
 import FilterToolbar from '../../../../ui/app/components/FilterToolbar.vue'
 import FeedbackPostRow from '../../posts/components/FeedbackPostRow.vue'
 import { useRequestScope } from '../../composables/useRequestScope'
-import { statusLabels, postStatuses } from '../../../shared/status'
 import type {
   FeedbackTag,
   FeedbackPage,
@@ -18,7 +17,6 @@ const route = useRoute()
 const query = computed(() => ({
   q: typeof route.query.q === 'string' ? route.query.q : '',
   tags: filterTagNames(route.query.tags),
-  status: typeof route.query.status === 'string' ? route.query.status : '',
   limit: 20,
 }))
 
@@ -26,7 +24,6 @@ const query = computed(() => ({
 const filters = reactive({
   q: query.value.q,
   tags: [...query.value.tags],
-  status: query.value.status,
 })
 
 watch(query, (value) => Object.assign(filters, value, { tags: [...value.tags] }))
@@ -73,7 +70,6 @@ async function applyFilters() {
     query: {
       ...(filters.q.trim() ? { q: filters.q.trim() } : {}),
       ...(filters.tags.length ? { tags: filters.tags.join(',') } : {}),
-      ...(filters.status ? { status: filters.status } : {}),
     },
   })
 }
@@ -143,15 +139,6 @@ async function loadMore() {
         "
         :disabled="!!tagsError"
       />
-      <div class="field">
-        <label for="status-filter">Status</label>
-        <select id="status-filter" v-model="filters.status">
-          <option value="">All statuses</option>
-          <option v-for="status in postStatuses" :key="status" :value="status">
-            {{ statusLabels[status] }}
-          </option>
-        </select>
-      </div>
       <template #actions>
         <Button type="submit">Apply filters</Button>
       </template>

@@ -128,15 +128,21 @@ test('the brand keeps its accessible name while the tree mark remains decorative
   await expect(brand.locator('svg')).toHaveAttribute('aria-hidden', 'true')
 })
 
-test('feedback rows preserve the public link, status, and long text on narrow screens', async ({
+test('feedback rows preserve the public link, response indicator, and long text on narrow screens', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto(story('feedback-postrow--long-content'))
   const row = page.getByRole('article')
   await expect(row.getByRole('heading', { level: 2 })).toBeVisible()
-  await expect(row.getByRole('link')).toHaveAttribute('href', '/feedback/grouping1234')
-  await expect(row).toContainText('Planned')
+  await expect(row.getByRole('heading').getByRole('link')).toHaveAttribute(
+    'href',
+    '/feedback/grouping1234',
+  )
+  await expect(row.getByRole('link', { name: 'Official response' })).toHaveAttribute(
+    'href',
+    '/feedback/grouping1234?response=response1234',
+  )
   await expect(row).toContainText('Gameplay')
   await expect(row.locator('time')).toHaveAttribute('datetime', '2026-11-20T12:00:00.000Z')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
@@ -144,9 +150,7 @@ test('feedback rows preserve the public link, status, and long text on narrow sc
   )
 })
 
-test('official responses preserve status explanations and stable links without inventing a status change', async ({
-  page,
-}) => {
+test('official responses preserve response content and stable links', async ({ page }) => {
   const responseId = 'response1234'
   const permalink = `/feedback/grouping1234?response=response1234`
   await page.goto(story('feedback-officialresponse--default'))
@@ -154,13 +158,13 @@ test('official responses preserve status explanations and stable links without i
   await expect(
     response.getByRole('heading', { name: 'Official response', exact: true }),
   ).toBeVisible()
-  await expect(response).toContainText('New → Reviewing')
+  await expect(response).not.toContainText('Planned')
   await expect(response).not.toHaveAttribute('id')
   await expect(response.getByRole('link', { name: 'Response link', exact: true })).toHaveAttribute(
     'href',
     permalink,
   )
-  await page.goto(story('feedback-officialresponse--status-unchanged'))
+  await page.goto(story('feedback-officialresponse--follow-up'))
   await expect(response).toContainText('Thank you for the examples.')
   await expect(response.locator('.status-change')).toHaveCount(0)
   await expect(response).not.toContainText('Reviewing')
@@ -390,25 +394,20 @@ test('review filters expose follow-up help, apply explicitly and reflow at 320px
 }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto(story('feedback-reviewfilters--awaiting-review'))
-  await page.getByLabel('Status', { exact: true }).selectOption('all')
-  const followUp = page.getByRole('checkbox', { name: 'Needs follow-up' })
-  await expect(followUp).toHaveAccessibleDescription(
-    /member comments after the latest official response/,
-  )
-  await followUp.focus()
-  await page.keyboard.press('Space')
-  await expect(followUp).toBeChecked()
+  const queue = page.getByLabel('Queue', { exact: true })
+  await expect(queue).toHaveAccessibleDescription(/new member comments since the last review/)
+  await queue.selectOption('needs_follow_up')
   await expect(page.getByRole('status')).toHaveText('Filters have not been applied.')
   await page.getByRole('button', { name: 'Apply queue filters' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('status')).toHaveText('Applied: all, needs follow-up.')
+  await expect(page.getByRole('status')).toHaveText('Applied: needs_follow_up.')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   )
   await page.goto(story('feedback-reviewfilters--tags-unavailable'))
   await page.locator('summary[aria-label^="Tags:"]').click()
   await expect(page.getByRole('checkbox', { name: 'Gameplay', exact: true })).toBeDisabled()
-  await expect(page.getByLabel('Status', { exact: true })).toBeEnabled()
+  await expect(page.getByLabel('Queue', { exact: true })).toBeEnabled()
 })
 
 test('feedback rows distinguish locked state and give title links visible keyboard focus', async ({
@@ -417,8 +416,8 @@ test('feedback rows distinguish locked state and give title links visible keyboa
   await page.goto(story('feedback-postrow--locked'))
   const row = page.getByRole('article')
   await expect(row.getByText('Locked', { exact: true })).toBeVisible()
-  await expect(row.getByText('Reviewing', { exact: true })).toBeVisible()
-  const link = row.getByRole('link')
+  await expect(row.getByRole('link', { name: 'Official response' })).toBeVisible()
+  const link = row.getByRole('heading').getByRole('link')
   await link.focus()
   await expect(link).toHaveCSS('text-decoration-line', 'underline')
   await expect(link).toHaveCSS('outline-style', 'solid')
@@ -487,9 +486,20 @@ test('tag names toggle their checkboxes without dismissing the dropdown', async 
   await expect(gameplay).toBeVisible()
   await page.getByLabel('UI', { exact: true }).check()
   await expect(page.getByLabel('UI', { exact: true })).toBeVisible()
-  await page.getByLabel('Status', { exact: true }).focus()
+  await page.getByLabel('Queue', { exact: true }).focus()
   await expect(gameplay).not.toBeVisible()
   await disclosure.click()
   await page.getByRole('status').click()
   await expect(gameplay).not.toBeVisible()
+})
+
+test('private review stories distinguish review and follow-up actions', async ({ page }) => {
+  await page.goto(story('feedback-reviewprogress--awaiting-review'))
+  await expect(page.getByRole('button', { name: 'Mark reviewed', exact: true })).toBeVisible()
+  await expect(page.getByText('Managers only')).toBeVisible()
+  await page.goto(story('feedback-reviewprogress--needs-follow-up'))
+  await expect(page.getByRole('button', { name: 'Mark follow-up handled' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Return to awaiting review' })).toBeVisible()
+  await page.goto(story('feedback-reviewprogress--saving'))
+  await expect(page.getByRole('button', { name: 'Mark reviewed', exact: true })).toBeDisabled()
 })

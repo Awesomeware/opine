@@ -1,5 +1,3 @@
-import type { PostStatus } from '../status.ts'
-
 export type FeedbackTag = {
   id: string
   name: string
@@ -14,7 +12,7 @@ export type FeedbackPostSummary = {
   title: string
   excerpt: string
   lockedAt: string | null
-  status: PostStatus
+  latestResponsePublicId: string | null
   createdAt: string
   author: { name: string }
 }

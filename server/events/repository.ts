@@ -15,6 +15,7 @@ type EventDetails = {
   'post.archived': PostDetails
   'comment.created': CommentDetails
   'comment.edited': CommentDetails & { changedFields: string[] }
+  'feedback_review.updated': PostDetails & { reviewed: boolean }
   'official_response.published': PostDetails & { responseId: string }
   'reaction.changed': PostDetails & { from: Reaction; to: Reaction }
   'post.followed': PostDetails

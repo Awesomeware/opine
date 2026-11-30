@@ -77,7 +77,7 @@ Append business events in the mutation's existing transaction, using typed metad
 
 ## Product direction
 
-Follow [requirements.md](requirements.md) for product scope and [docs/TODO.md](docs/TODO.md) for implementation status. Keep proposals, typed discussion, official responses, and status distinct. Preserve historical unclassified comments without guessing their type. New comment requests always require a type.
+Follow [requirements.md](requirements.md) for product scope and [docs/TODO.md](docs/TODO.md) for implementation status. Keep proposals, typed discussion, official responses, and private review tracking distinct. Public endpoints must never return private queue/review data; use explicit projections and manager-authorized endpoints for private tracking. Preserve historical unclassified comments without guessing their type. New comment requests always require a type.
 
 Follow [Visual direction](docs/design/README.md): the O encloses the tree, followed by lowercase pine. Prioritize desktop with simple narrow-screen reflow. Mockups do not expand the agreed feature scope.
 

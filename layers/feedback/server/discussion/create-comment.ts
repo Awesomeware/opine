@@ -2,15 +2,15 @@ import { sql } from 'drizzle-orm'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
 import type { CommentInput } from '../../shared/discussion/input.ts'
-import { requirePost } from '../posts/workflow.ts'
-import { feedbackComment, feedbackOfficialResponse } from '../schema.ts'
+import { lockPost } from '../posts/workflow.ts'
+import { feedbackComment, feedbackOfficialResponse, feedbackReview } from '../schema.ts'
 import { lockActorCreations, enforceContributionLimit } from '../common/creation-limits.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 
 export async function createComment(actorId: string, postId: string, input: CommentInput) {
   return getDatabase().transaction(async (transaction) => {
     await lockActorCreations(transaction, actorId)
-    await requirePost(transaction, postId)
+    await lockPost(transaction, postId)
 
     await enforceContributionLimit(transaction, actorId, feedbackComment, {
       env: 'FEEDBACK_COMMENT_MAX',
@@ -26,8 +26,16 @@ export async function createComment(actorId: string, postId: string, input: Comm
           authorId: actorId,
           body: input.body,
           type: input.type,
-          // A waiting transaction must appear after the response it follows.
-          createdAt: sql`greatest(clock_timestamp(), coalesce((select max(created_at) + interval '1 millisecond' from ${feedbackOfficialResponse} where post_id = ${postId}::uuid), clock_timestamp()))`,
+          // Serialize comments and advance their timestamps so every new comment changes the review checkpoint.
+          createdAt: sql`greatest(
+            clock_timestamp(),
+            (select max(created_at) + interval '1 millisecond'
+             from ${feedbackComment} where post_id = ${postId}::uuid),
+            (select max(created_at) + interval '1 millisecond'
+             from ${feedbackOfficialResponse} where post_id = ${postId}::uuid),
+            (select handled_through + interval '1 millisecond'
+             from ${feedbackReview} where post_id = ${postId}::uuid)
+          )`,
         })
         .onConflictDoNothing({ target: feedbackComment.publicId })
         .returning({

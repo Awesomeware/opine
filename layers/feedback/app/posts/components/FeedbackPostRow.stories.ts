@@ -15,7 +15,7 @@ const meta = {
       title: 'Finding a group takes most of my evening',
       excerpt: 'Forty minutes organising a group, barely an hour left to play.',
       lockedAt: null,
-      status: 'reviewing',
+      latestResponsePublicId: 'response1234',
       createdAt: '2026-11-20T12:00:00.000Z',
       author: { name: 'Thalen' },
     },
@@ -24,8 +24,8 @@ const meta = {
 export default meta
 export const Default: StoryObj<typeof meta> = {}
 
-export const AwaitingReview: StoryObj<typeof meta> = {
-  args: { post: { ...meta.args.post, status: 'new' } },
+export const WithoutResponse: StoryObj<typeof meta> = {
+  args: { post: { ...meta.args.post, latestResponsePublicId: null } },
 }
 
 export const LongContent: StoryObj<typeof meta> = {
@@ -36,7 +36,7 @@ export const LongContent: StoryObj<typeof meta> = {
         'A long proposal about making group invitations easier to notice during busy encounters',
       excerpt:
         'The invitation can disappear behind other windows while I am fighting. A clearer reminder would help groups get together without repeated messages.',
-      status: 'planned',
+      latestResponsePublicId: 'response1234',
     },
   },
 }
@@ -54,7 +54,7 @@ export const Narrow: StoryObj<typeof meta> = {
     post: {
       ...meta.args.post,
       ...LongContent.args?.post,
-      status: 'new',
+      latestResponsePublicId: null,
       lockedAt: '2026-11-20T13:00:00.000Z',
     },
   },

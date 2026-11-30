@@ -111,7 +111,6 @@ test('public browsing combines filters, loads more, and handles empty and missin
         authorId: member.user.id,
         tagIds: [tag.id],
         title: `Combat clarity ${index}`,
-        status: index === 22 ? 'planned' : 'new',
       })
     }
     await createFeedbackPost({ authorId: member.user.id, title: 'Unrelated untagged feedback' })
@@ -131,8 +130,7 @@ test('public browsing combines filters, loads more, and handles empty and missin
     await expect(page.locator('article.post-row')).toHaveCount(43)
     await expect(page.locator('ol.feedback-list > li').nth(40)).toBeFocused()
     await expect(more).toHaveCount(0)
-    await page.getByLabel('Status', { exact: true }).selectOption('planned')
-    await page.getByLabel('Search feedback').fill('Combat clarity')
+    await page.getByLabel('Search feedback').fill('Combat clarity 22')
     await page.getByRole('button', { name: 'Apply filters' }).click()
     await expect(page.locator('article.post-row')).toHaveCount(1)
     await expect(page.getByRole('link', { name: 'Combat clarity 22', exact: true })).toBeVisible()
@@ -206,7 +204,7 @@ test('submission enforces identity, origin, validation, and rate limits', async 
       .from(feedbackPost)
       .where(eq(feedbackPost.authorId, member.user.id))
     expect(records).toHaveLength(1)
-    expect(records.every((post) => post.status === 'new')).toBe(true)
+    expect(records.every((post) => !('status' in post))).toBe(true)
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
     await member.cleanup()
@@ -271,7 +269,6 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
     await contribution.fill('An unsent question')
     await page.getByText('Publish an official response', { exact: true }).click()
     await page.getByLabel('Official response', { exact: true }).fill('An unpublished answer')
-    await page.getByLabel('Status change', { exact: true }).selectOption('planned')
     await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
     await page.getByLabel('Title', { exact: true }).fill('An unsaved title edit')
     const card = page.locator(`#comment-${comment!.publicId}`)
@@ -283,7 +280,6 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
     await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
     await page.getByText('Publish an official response', { exact: true }).click()
     await expect(page.getByLabel('Official response', { exact: true })).toHaveValue('')
-    await expect(page.getByLabel('Status change', { exact: true })).toHaveValue('')
     await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
     await expect(page.getByLabel('Title', { exact: true })).toHaveValue(post.title)
     await card.getByRole('button', { name: 'Edit comment', exact: true }).click()

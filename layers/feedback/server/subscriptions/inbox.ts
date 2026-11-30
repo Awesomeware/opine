@@ -26,7 +26,6 @@ export async function listNotifications(
           responseId: t.responseId,
           createdAt: t.createdAt,
           readAt: t.readAt,
-          status: feedbackOfficialResponse.status,
         })
         .from(t)
         .innerJoin(feedbackOfficialResponse, eq(feedbackOfficialResponse.id, t.responseId))

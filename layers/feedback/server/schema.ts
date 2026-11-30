@@ -14,10 +14,8 @@ import {
 } from 'drizzle-orm/pg-core'
 import { user } from '../../auth/server/schema.ts'
 import { contributionTypes } from '../shared/discussion/contribution-types.ts'
-import { postStatuses } from '../shared/status.ts'
 import { createPublicId } from './common/public-id.ts'
 
-export const feedbackStatus = pgEnum('feedback_status', postStatuses)
 export const feedbackPost = pgTable(
   'feedback_post',
   {
@@ -29,12 +27,10 @@ export const feedbackPost = pgTable(
     title: text('title').notNull(),
     description: text('description').notNull(),
     desiredImprovement: text('desired_improvement'),
-    workflowVersion: integer('workflow_version').notNull().default(1),
     version: integer('version').notNull().default(1),
     editedAt: timestamp('edited_at', { withTimezone: true, precision: 3 }),
     lockedAt: timestamp('locked_at', { withTimezone: true, precision: 3 }),
     archivedAt: timestamp('archived_at', { withTimezone: true, precision: 3 }),
-    status: feedbackStatus('status').notNull().default('new'),
     // Match the precision of JS Date so pagination cursors preserve ordering exactly.
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
@@ -44,11 +40,6 @@ export const feedbackPost = pgTable(
     check('feedback_post_public_id_valid', sql`${table.publicId} ~ '^[A-Za-z0-9_-]{12}$'`),
     check('feedback_post_version_positive', sql`${table.version} > 0`),
     index('feedback_post_newest_idx').on(table.createdAt.desc(), table.id.desc()),
-    index('feedback_post_status_newest_idx').on(
-      table.status,
-      table.createdAt.desc(),
-      table.id.desc(),
-    ),
     index('feedback_post_author_idx').on(table.authorId),
     check(
       'feedback_post_title_valid',
@@ -63,6 +54,21 @@ export const feedbackPost = pgTable(
       sql`${table.desiredImprovement} is null or (char_length(btrim(${table.desiredImprovement})) between 1 and 5000 and char_length(${table.desiredImprovement}) <= 5000)`,
     ),
   ],
+)
+
+// Private manager workflow. Public reads must never join or serialize this table.
+export const feedbackReview = pgTable(
+  'feedback_review',
+  {
+    postId: uuid('post_id')
+      .primaryKey()
+      .references(() => feedbackPost.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull().default(1),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true, precision: 3 }),
+    reviewedBy: text('reviewed_by').references(() => user.id, { onDelete: 'restrict' }),
+    handledThrough: timestamp('handled_through', { withTimezone: true, precision: 3 }),
+  },
+  (table) => [check('feedback_review_version_positive', sql`${table.version} > 0`)],
 )
 
 export const feedbackFollow = pgTable(
@@ -152,8 +158,6 @@ export const feedbackOfficialResponse = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'restrict' }),
     body: text('body').notNull(),
-    previousStatus: feedbackStatus('previous_status'),
-    status: feedbackStatus('status'),
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [
@@ -165,10 +169,6 @@ export const feedbackOfficialResponse = pgTable(
     check(
       'feedback_response_body_valid',
       sql`char_length(btrim(${table.body})) between 1 and 10000 and char_length(${table.body}) <= 10000`,
-    ),
-    check(
-      'feedback_response_status_delta_valid',
-      sql`(${table.previousStatus} is null and ${table.status} is null) or (${table.previousStatus} is not null and ${table.status} is not null and ${table.previousStatus} <> ${table.status})`,
     ),
     index('feedback_response_chronological_idx').on(table.postId, table.createdAt, table.id),
   ],

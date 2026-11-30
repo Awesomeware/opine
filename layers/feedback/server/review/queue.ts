@@ -1,7 +1,8 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import { getDatabase } from '../../../../server/db/index.ts'
-import { user, userRole } from '../../../auth/server/schema.ts'
-import type { PostStatus } from '../../shared/status.ts'
+import { user } from '../../../auth/server/schema.ts'
+import type { ReviewQueue } from '../../shared/review/private-contracts.ts'
+import { needsFollowUpField } from './review-queries.ts'
 import {
   cursorCondition,
   defaultPageSize,
@@ -9,32 +10,33 @@ import {
   type Pagination,
 } from '../../../../server/pagination.ts'
 import { matchesAnyTag, publicPostFields } from '../posts/queries.ts'
-import { feedbackComment, feedbackOfficialResponse, feedbackPost } from '../schema.ts'
+import { feedbackReview, feedbackPost } from '../schema.ts'
 
 export async function listReviewQueue({
-  status = 'new',
+  queue = 'awaiting_review',
   tags,
-  followUp,
   cursor,
   limit = defaultPageSize,
-}: Pagination & { status?: PostStatus | 'all'; tags?: string[]; followUp?: boolean } = {}) {
+}: Pagination & { queue?: ReviewQueue; tags?: string[] } = {}) {
   const t = feedbackPost
   const rows = await getDatabase()
     .select({
       ...publicPostFields,
+      reviewedAt: feedbackReview.reviewedAt,
+      needsFollowUp: needsFollowUpField,
       excerpt: sql<string>`left(${t.description}, 240)`,
     })
     .from(t)
     .innerJoin(user, eq(user.id, t.authorId))
+    .leftJoin(feedbackReview, eq(feedbackReview.postId, t.id))
     .where(
       and(
         isNull(t.archivedAt),
-        status !== 'all' ? eq(t.status, status) : undefined,
+        queue === 'awaiting_review' ? isNull(feedbackReview.reviewedAt) : undefined,
+        queue === 'reviewed' ? sql`${feedbackReview.reviewedAt} is not null` : undefined,
+        queue === 'needs_follow_up' ? needsFollowUpField : undefined,
         matchesAnyTag(tags),
         cursorCondition(t, cursor, 'asc'),
-        followUp
-          ? sql`exists (select 1 from ${feedbackComment} c where c.post_id = ${t.id} and c.created_at > (select max(r.created_at) from ${feedbackOfficialResponse} r where r.post_id = ${t.id}) and not exists (select 1 from ${userRole} ur where ur.user_id = c.author_id and ur.role = 'community-manager'))`
-          : undefined,
       ),
     )
     .orderBy(asc(t.createdAt), asc(t.id))

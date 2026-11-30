@@ -1,10 +1,9 @@
 import { and, eq, isNull } from 'drizzle-orm'
-import type { PostStatus } from '../../shared/status.ts'
 import { feedbackPost } from '../schema.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 import type { FeedbackTransaction } from '../common/database.ts'
 
-// Shared locks let comments proceed together while ordering them against moderation.
+// Shared locks let comment edits proceed together while ordering them against moderation.
 export async function requirePost(transaction: FeedbackTransaction, postId: string) {
   const [post] = await transaction
     .select({ id: feedbackPost.id, lockedAt: feedbackPost.lockedAt })
@@ -24,19 +23,6 @@ export async function lockPost(transaction: FeedbackTransaction, postId: string)
   if (!post) throw new FeedbackWriteError(404, 'Feedback not found.')
   requireUnlocked(post)
   return post
-}
-
-// Callers hold the post lock and check the workflow version before coordinating changes.
-export async function updatePostWorkflow(
-  transaction: FeedbackTransaction,
-  postId: string,
-  version: number,
-  change: { status: PostStatus },
-) {
-  await transaction
-    .update(feedbackPost)
-    .set({ ...change, workflowVersion: version, updatedAt: new Date() })
-    .where(eq(feedbackPost.id, postId))
 }
 
 function requireUnlocked(post: { lockedAt: Date | null }) {

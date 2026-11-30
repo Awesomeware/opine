@@ -87,7 +87,7 @@ test('prepare explicit persistence state before database and application restart
   const first = await result(
     await request.post(`${base}/responses`, {
       headers: headers(manager.cookieHeader),
-      data: { body: content.statusResponse, status: 'reviewing', version: 1 },
+      data: { body: content.firstResponse, version: 1 },
     }),
     201,
   )
@@ -116,6 +116,13 @@ test('prepare explicit persistence state before database and application restart
       data: { body: content.latestResponse, version: 2 },
     }),
     201,
+  )
+
+  await result(
+    await request.put(`${base}/review`, {
+      headers: headers(manager.cookieHeader),
+      data: { version: 3, latestCommentId: comment.id, reviewed: true },
+    }),
   )
 
   const lockedPost = await result(
@@ -168,8 +175,9 @@ test('prepare explicit persistence state before database and application restart
     postPublicId: post.publicId,
     lockedPostPublicId: lockedPost.publicId,
     archivedPostPublicId: archivedPost.publicId,
+    commentId: comment.id,
     commentPublicId: comment.publicId,
-    statusResponsePublicId: first.publicId,
+    firstResponsePublicId: first.publicId,
     postId: post.id,
     lockedPostId: lockedPost.id,
     lockedAt: locked.lockedAt,
@@ -180,7 +188,8 @@ test('prepare explicit persistence state before database and application restart
     userIds: [author.user.id, follower.user.id, manager.user.id],
     authorCookie: author.cookie,
     followerCookie: follower.cookie,
-    statusResponseId: first.id,
+    managerCookie: manager.cookie,
+    firstResponseId: first.id,
     latestResponseId: second.id,
     notificationId,
   })

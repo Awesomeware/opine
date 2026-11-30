@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { OfficialResponse } from '../../../shared/review/contracts'
-import { statusLabels } from '../../../shared/status'
 import FeedbackText from '../../components/FeedbackText.vue'
-import FeedbackStatusBadge from './FeedbackStatusBadge.vue'
 
 const props = defineProps<{
   response: OfficialResponse
@@ -28,7 +26,6 @@ const responseHref = computed(
     </p>
     <header>
       <component :is="featured ? 'h2' : 'h3'">Official response</component>
-      <FeedbackStatusBadge v-if="response.status" :status="response.status" />
     </header>
     <p class="response-byline">
       <strong>{{ response.author.name }}</strong>
@@ -40,9 +37,6 @@ const responseHref = computed(
     <FeedbackText :text="response.body" />
     <footer>
       <slot name="link" :href="responseHref"><a :href="responseHref">Response link</a></slot>
-      <span v-if="response.status && response.previousStatus" class="status-change">
-        {{ statusLabels[response.previousStatus] }} → {{ statusLabels[response.status] }}
-      </span>
     </footer>
   </article>
 </template>
@@ -90,7 +84,6 @@ a,
 :slotted(a) {
   color: var(--color-official);
 }
-.status-change,
 .outside {
   color: var(--color-text-muted);
 }

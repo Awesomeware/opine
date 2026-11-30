@@ -3,7 +3,8 @@ import { useRequestScope } from '../../composables/useRequestScope'
 import { feedbackFailure, feedbackWriteError } from '../../api/errors'
 import { getOutcome, publishResponse } from '../api/outcomes'
 import type { FeedbackOutcome } from '../../../shared/review/contracts'
-import { type PostStatus } from '../../../shared/status'
+import type { FeedbackReview } from '../../../shared/review/private-contracts'
+import { getPostReview, updatePostReview } from '../api/review'
 import { validateOfficialResponseInput } from '../../../shared/review/input'
 
 /** Keeps publication fields and conflict review scoped to one mounted account/post. */
@@ -21,17 +22,34 @@ export function useOfficialPublication(
   const reviewing = ref(false)
   const reviewError = ref('')
 
-  const form = reactive<{ body: string; status: PostStatus | ''; version: number }>({
-    body: '',
-    status: '',
-    version: 0,
-  })
+  const review = ref<FeedbackReview | null>(null)
+  const privateError = ref('')
+  const privateBusy = ref(false)
+  const privateLoading = ref(false)
+  const privateMessage = ref('')
+  const latestReview = ref<FeedbackReview | null>(null)
+  const form = reactive({ body: '', version: 0 })
 
   const scope = useRequestScope()
 
   const outcomeScope = useRequestScope()
   const reviewScope = useRequestScope()
-  let initialized = false
+  const privateScope = useRequestScope()
+
+  function clearPrivateState() {
+    privateScope.startRequest()
+    reviewScope.startRequest()
+    review.value = null
+    latestReview.value = null
+    latest.value = null
+    form.version = 0
+    form.body = ''
+    privateMessage.value = ''
+    privateError.value = ''
+    privateLoading.value = false
+    reviewing.value = false
+    conflict.value = false
+  }
 
   async function load() {
     const current = outcomeScope.startRequest()
@@ -43,9 +61,10 @@ export function useOfficialPublication(
       }
       outcome.value = result
       error.value = ''
-      if (!initialized) {
-        form.version = result.version
-        initialized = true
+      if (result.canModerate && props.owner && !review.value) {
+        await loadReview()
+      } else if (!result.canModerate) {
+        clearPrivateState()
       }
     } catch {
       if (current()) {
@@ -55,13 +74,19 @@ export function useOfficialPublication(
   }
 
   async function publish() {
-    if (busy.value || conflict.value || !props.owner) {
+    if (
+      busy.value ||
+      privateBusy.value ||
+      privateLoading.value ||
+      conflict.value ||
+      !props.owner ||
+      !review.value
+    ) {
       return
     }
 
     const payload = {
       body: form.body.trim(),
-      ...(form.status ? { status: form.status } : {}),
       version: form.version,
     }
     bodyError.value = ''
@@ -82,8 +107,10 @@ export function useOfficialPublication(
       }
 
       form.body = ''
-      form.status = ''
       form.version = result.version
+      if (review.value) {
+        review.value = { ...review.value, version: result.version }
+      }
       await load()
       if (!scope.isActive()) {
         return
@@ -97,7 +124,9 @@ export function useOfficialPublication(
       if (!scope.isActive()) {
         return
       }
-      if (feedbackFailure(failure).status === 409) {
+      const status = feedbackFailure(failure).status
+      if (status === 401 || status === 403) clearPrivateState()
+      if (status === 409) {
         conflict.value = true
         message.value =
           'The team workflow changed. Your text remains in the form. Review the latest outcome before publishing.'
@@ -117,12 +146,19 @@ export function useOfficialPublication(
     reviewError.value = ''
 
     try {
+      // Read the version first: a response published afterwards must still cause a conflict.
+      const privateResult = await getPostReview(props.postPublicId)
       const result = await getOutcome(props.postPublicId)
       if (current()) {
         latest.value = result
+        latestReview.value = privateResult
       }
-    } catch {
+    } catch (failure) {
       if (current()) {
+        const status = feedbackFailure(failure).status
+        if (status === 401 || status === 403) {
+          clearPrivateState()
+        }
         reviewError.value = 'Unable to load the latest outcome. Please retry.'
       }
     } finally {
@@ -133,22 +169,92 @@ export function useOfficialPublication(
   }
 
   function acceptLatest() {
-    if (!latest.value) {
+    if (!latest.value || !latestReview.value) {
       return
     }
     outcome.value = latest.value
     // Reviewing a conflict changes the baseline, never the author's text.
-    form.version = latest.value.version
+    form.version = latestReview.value.version
+    review.value = latestReview.value
+    latestReview.value = null
     latest.value = null
     conflict.value = false
 
     message.value = 'Latest outcome reviewed. Review your text before publishing.'
   }
 
+  async function loadReview() {
+    if (!props.owner || !outcome.value?.canModerate) return
+    const current = privateScope.startRequest()
+    privateLoading.value = true
+    privateError.value = ''
+    try {
+      const result = await getPostReview(props.postPublicId)
+      if (current()) {
+        review.value = result
+        if (form.version === 0) {
+          form.version = result.version
+        }
+      }
+    } catch (failure) {
+      if (current()) {
+        const status = feedbackFailure(failure).status
+        if (status === 401 || status === 403) {
+          clearPrivateState()
+        } else {
+          review.value = null
+        }
+        privateError.value = feedbackWriteError(failure)
+      }
+    } finally {
+      if (current()) privateLoading.value = false
+    }
+  }
+
+  async function markReviewed(reviewed: boolean) {
+    if (!review.value || privateBusy.value || busy.value || privateLoading.value) return
+    privateBusy.value = true
+    privateError.value = ''
+    privateMessage.value = ''
+    try {
+      const result = await updatePostReview(props.postPublicId, {
+        version: review.value.version,
+        latestCommentId: review.value.latestCommentId,
+        reviewed,
+      })
+      if (!scope.isActive()) return
+      privateScope.startRequest()
+      review.value = result
+      form.version = result.version
+      privateMessage.value = reviewed
+        ? 'Review recorded. No public update was sent.'
+        : 'Returned to awaiting review.'
+    } catch (failure) {
+      if (!scope.isActive()) return
+      const status = feedbackFailure(failure).status
+      if (status === 401 || status === 403) {
+        clearPrivateState()
+      }
+      privateError.value =
+        status === 409
+          ? 'The discussion or review changed. Reload review and read the latest contributions before marking it handled.'
+          : feedbackWriteError(failure)
+    } finally {
+      if (scope.isActive()) privateBusy.value = false
+    }
+  }
+
   onMounted(load)
 
   return {
     outcome,
+    review,
+    privateError,
+    privateBusy,
+    privateLoading,
+    privateMessage,
+    loadReview,
+    markReviewed,
     reviewing,
     reviewError,
     error,

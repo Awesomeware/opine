@@ -3,7 +3,7 @@ import { getDatabase } from '../../../../server/db/index.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { cursorCondition, defaultPageSize, paginateRows } from '../../../../server/pagination.ts'
 import type { ListPostsInput } from '../common/list-input.ts'
-import { feedbackPostTag, feedbackPost, feedbackTag } from '../schema.ts'
+import { feedbackPostTag, feedbackPost, feedbackTag, feedbackOfficialResponse } from '../schema.ts'
 import { postTagsField } from './tags.ts'
 
 export const publicPostFields = {
@@ -12,7 +12,9 @@ export const publicPostFields = {
   id: feedbackPost.id,
   publicId: feedbackPost.publicId,
   title: feedbackPost.title,
-  status: feedbackPost.status,
+  latestResponsePublicId: sql<
+    string | null
+  >`(select r.public_id from ${feedbackOfficialResponse} r where r.post_id = ${feedbackPost.id} order by r.created_at desc, r.id desc limit 1)`,
   createdAt: feedbackPost.createdAt,
   author: { name: user.name },
 }
@@ -55,7 +57,6 @@ export function matchesAnyTag(tags?: string[]) {
 export async function listPosts({
   q,
   tags,
-  status,
   cursor,
   limit = defaultPageSize,
 }: Partial<ListPostsInput> = {}) {
@@ -72,7 +73,6 @@ export async function listPosts({
           ? or(ilike(feedbackPost.title, pattern), ilike(feedbackPost.description, pattern))
           : undefined,
         matchesAnyTag(tags),
-        status ? eq(feedbackPost.status, status) : undefined,
         cursorCondition(feedbackPost, cursor, 'desc'),
       ),
     )

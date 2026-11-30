@@ -2,12 +2,12 @@ import { desc, eq } from 'drizzle-orm'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
 import type { OfficialResponseInput } from '../../shared/review/input.ts'
-import { lockPost, updatePostWorkflow } from '../posts/workflow.ts'
-import { feedbackComment, feedbackOfficialResponse } from '../schema.ts'
+import { lockPost } from '../posts/workflow.ts'
+import { feedbackComment, feedbackOfficialResponse, feedbackReview } from '../schema.ts'
 import { lockActorCreations, enforceContributionLimit } from '../common/creation-limits.ts'
 import { notifyFollowers } from '../subscriptions/notifications.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
-import { checkWorkflowVersion } from './guards.ts'
+import { checkReviewVersion } from './guards.ts'
 
 export async function publishResponse(
   actorId: string,
@@ -16,14 +16,18 @@ export async function publishResponse(
 ) {
   return getDatabase().transaction(async (transaction) => {
     await lockActorCreations(transaction, actorId)
-    const post = await lockPost(transaction, postId)
+    await lockPost(transaction, postId)
 
     await enforceContributionLimit(transaction, actorId, feedbackOfficialResponse, {
       env: 'FEEDBACK_RESPONSE_MAX',
       fallback: 20,
     })
 
-    checkWorkflowVersion(post.workflowVersion, input.version)
+    const [review] = await transaction
+      .select()
+      .from(feedbackReview)
+      .where(eq(feedbackReview.postId, postId))
+    checkReviewVersion(review?.version ?? 1, input.version)
     const [latest] = await transaction
       .select({ createdAt: feedbackOfficialResponse.createdAt })
       .from(feedbackOfficialResponse)
@@ -44,7 +48,6 @@ export async function publishResponse(
         (latestComment?.createdAt.getTime() ?? 0) + 1,
       ),
     )
-    const changed = input.status !== undefined && input.status !== post.status
     let response: { id: string; publicId: string } | undefined
     for (let attempt = 0; attempt < 5; attempt++) {
       const [created] = await transaction
@@ -54,8 +57,6 @@ export async function publishResponse(
           authorId: actorId,
           body: input.body,
           createdAt,
-          previousStatus: changed ? post.status : null,
-          status: changed ? input.status : null,
         })
         .onConflictDoNothing({ target: feedbackOfficialResponse.publicId })
         .returning({ publicId: feedbackOfficialResponse.publicId, id: feedbackOfficialResponse.id })
@@ -67,10 +68,11 @@ export async function publishResponse(
     if (!response) {
       throw new FeedbackWriteError(503, 'Unable to assign a public ID. Please try again.')
     }
-    const version = post.workflowVersion + 1
-    await updatePostWorkflow(transaction, postId, version, {
-      status: input.status ?? post.status,
-    })
+    const version = input.version + 1
+    await transaction
+      .insert(feedbackReview)
+      .values({ postId, version })
+      .onConflictDoUpdate({ target: feedbackReview.postId, set: { version } })
     await appendEvent(transaction, {
       type: 'official_response.published',
       actorId,

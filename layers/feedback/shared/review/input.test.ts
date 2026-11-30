@@ -3,14 +3,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { validateOfficialResponseInput } from './input.ts'
 
-test('official responses require a meaningful explanation and an explicit valid workflow version', () => {
+test('official responses require a meaningful explanation and an explicit valid review version', () => {
   assert.deepEqual(
     validateOfficialResponseInput({
       body: '  We are reviewing it.  ',
-      status: 'reviewing',
       version: 1,
     }),
-    { success: true, data: { body: 'We are reviewing it.', status: 'reviewing', version: 1 } },
+    { success: true, data: { body: 'We are reviewing it.', version: 1 } },
   )
   assert.deepEqual(validateOfficialResponseInput({ body: 'More detail', version: 2 }), {
     success: true,

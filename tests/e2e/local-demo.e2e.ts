@@ -33,7 +33,7 @@ test('local demo login opens populated manager queues and allows moderation', as
     await expect(page.getByText('Sign in as Morgan', { exact: false })).toBeVisible()
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(page).toHaveURL('/feedback/review')
-    await expect(page.getByLabel('Status', { exact: true })).toHaveValue('new')
+    await expect(page.getByLabel('Queue', { exact: true })).toHaveValue('awaiting_review')
     await expect(page.locator(`a[href="/feedback/${publicIds[0]}"]`)).toBeVisible()
 
     await expect(page.getByRole('heading', { name: 'Awaiting review', exact: true })).toBeVisible()
@@ -45,8 +45,7 @@ test('local demo login opens populated manager queues and allows moderation', as
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
     await page.screenshot({ path: testInfo.outputPath('review-queue-narrow.png'), fullPage: true })
-    await page.getByLabel('Status', { exact: true }).selectOption('all')
-    await page.getByLabel('Needs follow-up', { exact: true }).check()
+    await page.getByLabel('Queue', { exact: true }).selectOption('needs_follow_up')
     const apply = page.getByRole('button', { name: 'Apply queue filters', exact: true })
     await apply.focus()
     await apply.press('Enter')
@@ -75,7 +74,11 @@ test('local demo login opens populated manager queues and allows moderation', as
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Moderation', exact: true })).toHaveCount(0)
     await page.goto('/feedback/review')
-    await expect(page.getByRole('alert')).toContainText('Only community managers')
+    await expect(
+      page.getByText('Sign in with a community-manager account to review feedback.', {
+        exact: true,
+      }),
+    ).toBeVisible()
   } finally {
     await new Promise<void>((resolve) => login.server.close(() => resolve()))
   }

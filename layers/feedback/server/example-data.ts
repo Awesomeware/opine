@@ -3,7 +3,6 @@ import { defaultFeedbackTags } from './posts/tags.ts'
 import { getDatabase } from '../../../server/db/index.ts'
 import { user, userRole } from '../../auth/server/schema.ts'
 import type { ContributionType } from '../shared/discussion/contribution-types.ts'
-import type { PostStatus } from '../shared/status.ts'
 import {
   feedbackComment,
   feedbackFollow,
@@ -13,6 +12,7 @@ import {
   feedbackTag,
   feedbackPostTag,
   feedbackReaction,
+  feedbackReview,
 } from './schema.ts'
 
 // Reserved identifiers let repeated runs preserve existing examples and user edits.
@@ -23,7 +23,7 @@ export const examplePostIds = [exampleId(1), exampleId(2), exampleId(3)] as cons
 const players = ['opine-example-alex', 'opine-example-sam', 'opine-example-riley'] as const
 const manager = 'opine-example-morgan'
 type ExampleComment = { type: ContributionType; body: string }
-type ExampleResponse = { body: string; status?: PostStatus }
+type ExampleResponse = { body: string }
 type ExamplePost = {
   title: string
   description: string
@@ -62,11 +62,10 @@ const examples: ExamplePost[] = [
     ],
     responses: [
       {
-        status: 'reviewing',
         body: 'Fictional example response, not an EQ: Legends team statement: we are reviewing a comparison layout that keeps upgrade levels and effect changes together.',
       },
       {
-        body: 'Fictional example follow-up: the proposed layout would show changes first, with full item details available on demand. This demonstrates a follow-up without changing the post status.',
+        body: 'Fictional example follow-up: the proposed layout would show changes first, with full item details available on demand. This demonstrates another official response.',
       },
     ],
   },
@@ -93,8 +92,7 @@ const examples: ExamplePost[] = [
     ],
     responses: [
       {
-        status: 'planned',
-        body: 'Fictional example response, not an EQ: Legends roadmap commitment: class labels and filters are marked planned here to demonstrate how an official status update appears in Opine.',
+        body: 'Fictional example response, not an EQ: Legends roadmap commitment: class labels and filters could make ability lists clearer. This example demonstrates an official response without a roadmap commitment.',
       },
     ],
   },
@@ -132,9 +130,7 @@ const localExamples: ExamplePost[] = [
     desiredImprovement: 'Allow players to separate important messages from routine combat text.',
     tagNames: ['UI', 'Combat'],
     comments: [{ type: 'suggestion', body: 'An optional separate message panel could help.' }],
-    responses: [
-      { status: 'reviewing', body: 'Fictional team response: we are reviewing message filters.' },
-    ],
+    responses: [{ body: 'Fictional team response: we are reviewing message filters.' }],
     followUp: {
       type: 'question',
       body: 'Could those filters also distinguish messages about my group? This question arrived after the team response and needs follow-up.',
@@ -151,8 +147,7 @@ const localExamples: ExamplePost[] = [
     ],
     responses: [
       {
-        status: 'planned',
-        body: 'Fictional team response: a readiness check is planned in this demonstration.',
+        body: 'Fictional team response: an optional readiness check could help groups coordinate in this demonstration.',
       },
     ],
     locked: true,
@@ -195,7 +190,6 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
     for (const [index, example] of selectedExamples.entries()) {
       const postId = exampleId(index + 1)
       const hoursAgo = 72 - index * 12
-      const status = example.responses.findLast((response) => response.status)?.status ?? 'new'
       const [post] = await transaction
         .insert(feedbackPost)
         .values({
@@ -204,8 +198,6 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
           title: example.title,
           description: example.description,
           desiredImprovement: example.desiredImprovement,
-          status,
-          workflowVersion: 1 + example.responses.length + (example.locked ? 1 : 0),
           lockedAt: example.locked
             ? at(hoursAgo - example.comments.length - example.responses.length - 1)
             : null,
@@ -252,7 +244,6 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
           updatedAt: at(hoursAgo - 1),
         })),
       )
-      let previousStatus: PostStatus = 'new'
       for (const [responseIndex, response] of example.responses.entries()) {
         const responseId = exampleId(200 + index * 10 + responseIndex)
         const createdAt = at(hoursAgo - example.comments.length - responseIndex - 1)
@@ -261,11 +252,8 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
           postId,
           authorId: manager,
           body: response.body,
-          previousStatus: response.status ? previousStatus : null,
-          status: response.status ?? null,
           createdAt,
         })
-        if (response.status) previousStatus = response.status
         await transaction.insert(feedbackNotification).values(
           players.map((userId, playerIndex) => ({
             id: exampleId(300 + index * 100 + responseIndex * 10 + playerIndex),
@@ -274,6 +262,15 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
             createdAt,
           })),
         )
+      }
+      if (example.responses.length) {
+        const reviewedAt = at(hoursAgo - example.comments.length - example.responses.length)
+        await transaction.insert(feedbackReview).values({
+          postId,
+          reviewedAt,
+          reviewedBy: manager,
+          handledThrough: reviewedAt,
+        })
       }
       if (example.followUp) {
         await transaction.insert(feedbackComment).values({

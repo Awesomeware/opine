@@ -16,7 +16,7 @@ export const persistenceContent = {
   description: 'Keep combat indicators visible.',
   comment: 'A concrete example of the problem.',
   editedComment: 'A clearer example of the problem.',
-  statusResponse: 'We acknowledge the issue.',
+  firstResponse: 'We acknowledge the issue.',
   latestResponse: 'We are collecting examples.',
   tagName: 'Persistence tag',
 }
@@ -25,8 +25,9 @@ export interface PersistenceFixture {
   postPublicId: string
   lockedPostPublicId: string
   archivedPostPublicId: string
+  commentId: string
   commentPublicId: string
-  statusResponsePublicId: string
+  firstResponsePublicId: string
   postId: string
   lockedPostId: string
   lockedAt: string
@@ -37,7 +38,8 @@ export interface PersistenceFixture {
   userIds: string[]
   authorCookie: { name: string; value: string; url: string }
   followerCookie: { name: string; value: string; url: string }
-  statusResponseId: string
+  managerCookie: { name: string; value: string; url: string }
+  firstResponseId: string
   latestResponseId: string
   notificationId: string
 }

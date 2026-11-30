@@ -2,7 +2,6 @@
 import { nextTick, ref } from 'vue'
 import Button from '../../../../ui/app/components/Button.vue'
 import { useFeedbackInbox } from '../composables/useFeedbackInbox'
-import { statusLabels } from '../../../shared/status'
 
 defineProps<{ owner: string }>()
 
@@ -89,10 +88,7 @@ async function loadMore() {
           {{ notification.postTitle }}
         </NuxtLink>
       </h2>
-      <p>
-        New official response
-        <span v-if="notification.status">· {{ statusLabels[notification.status] }}</span>
-      </p>
+      <p>New official response</p>
       <time :datetime="notification.createdAt">
         {{ new Date(notification.createdAt).toLocaleString() }}
       </time>

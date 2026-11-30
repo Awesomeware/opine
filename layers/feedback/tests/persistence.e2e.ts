@@ -72,19 +72,26 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
       await request.get(`${base}/outcome`, { headers: headers(saved.authorCookie) })
     ).json()
     expect(outcome).toMatchObject({
-      version: 3,
       following: true,
       latestResponse: { id: saved.latestResponseId },
-      statusResponse: { id: saved.statusResponseId },
     })
+    const review = await (
+      await request.get(`${base}/review`, { headers: headers(saved.managerCookie) })
+    ).json()
+    expect(review).toMatchObject({
+      version: 4,
+      needsFollowUp: false,
+      latestCommentId: saved.commentId,
+    })
+    expect(review.reviewedAt).toBeTruthy()
+    expect(outcome).not.toHaveProperty('version')
     await page.goto(
-      `/feedback/${saved.postPublicId}?contribution=question&response=${saved.statusResponsePublicId}`,
+      `/feedback/${saved.postPublicId}?contribution=question&response=${saved.firstResponsePublicId}`,
     )
-    await expect(page.locator(`#response-${saved.statusResponsePublicId}`)).toContainText(
-      content.statusResponse,
+    await expect(page.locator(`#response-${saved.firstResponsePublicId}`)).toContainText(
+      content.firstResponse,
     )
     const panel = page.getByRole('region', { name: 'Feedback overview' })
-    await expect(panel).toContainText('Reviewing')
     await expect(panel).toContainText(content.latestResponse)
 
     const authorInbox = await (

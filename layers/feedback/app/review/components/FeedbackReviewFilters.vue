@@ -4,14 +4,13 @@ import MultiSelectFilter from '../../../../ui/app/components/MultiSelectFilter.v
 import Button from '../../../../ui/app/components/Button.vue'
 import FilterToolbar from '../../../../ui/app/components/FilterToolbar.vue'
 import type { FeedbackTag } from '../../../shared/posts/contracts'
-import { postStatuses, statusLabels, type PostStatus } from '../../../shared/status'
+import type { ReviewQueue } from '../../../shared/review/private-contracts'
 
 withDefaults(defineProps<{ availableTags: FeedbackTag[]; tagsUnavailable?: boolean }>(), {
   tagsUnavailable: false,
 })
 const tags = defineModel<string[]>('tags', { required: true })
-const status = defineModel<PostStatus | 'all'>('status', { required: true })
-const followUp = defineModel<boolean>('followUp', { required: true })
+const queue = defineModel<ReviewQueue>('queue', { required: true })
 defineEmits<{ apply: [] }>()
 const id = useId()
 </script>
@@ -29,40 +28,21 @@ const id = useId()
       :disabled="tagsUnavailable"
     />
     <div class="field">
-      <label :for="`${id}-status`">Status</label>
-      <select :id="`${id}-status`" v-model="status">
-        <option value="all">All statuses</option>
-        <option v-for="value in postStatuses" :key="value" :value="value">
-          {{ statusLabels[value] }}
-        </option>
+      <label :for="`${id}-queue`">Queue</label>
+      <select :id="`${id}-queue`" v-model="queue" :aria-describedby="`${id}-help`">
+        <option value="awaiting_review">Awaiting review</option>
+        <option value="reviewed">Reviewed</option>
+        <option value="needs_follow_up">Needs follow-up</option>
+        <option value="all">All feedback</option>
       </select>
     </div>
     <template #actions>
-      <label class="follow-up">
-        <input v-model="followUp" type="checkbox" :aria-describedby="`${id}-help`" />
-        Needs follow-up
-      </label>
       <Button type="submit">Apply queue filters</Button>
     </template>
     <template #help>
       <p :id="`${id}-help`" class="field-help">
-        Follow-up means member comments after the latest official response. Choose All statuses to
-        include every stage.
+        Private to community managers. Follow-up means new member comments since the last review.
       </p>
     </template>
   </FilterToolbar>
 </template>
-
-<style scoped>
-.follow-up {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 46px;
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-.follow-up input {
-  flex-shrink: 0;
-}
-</style>

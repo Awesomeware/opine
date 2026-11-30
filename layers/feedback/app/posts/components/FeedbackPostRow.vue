@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FeedbackTags from './FeedbackTags.vue'
-import FeedbackStatusBadge from '../../review/components/FeedbackStatusBadge.vue'
+import FeedbackResponseIndicator from '../../review/components/FeedbackResponseIndicator.vue'
 import Badge from '../../../../ui/app/components/Badge.vue'
 import type { FeedbackPostSummary } from '../../../shared/posts/contracts'
 
@@ -24,7 +24,12 @@ defineProps<{ post: FeedbackPostSummary }>()
       </p>
     </div>
     <div class="row-status">
-      <FeedbackStatusBadge :status="post.status" />
+      <FeedbackResponseIndicator
+        v-if="post.latestResponsePublicId"
+        :post-public-id="post.publicId"
+        :response-public-id="post.latestResponsePublicId"
+      />
+      <slot name="review" />
       <Badge v-if="post.lockedAt">Locked</Badge>
     </div>
   </article>

@@ -1,8 +1,8 @@
 import { filterTagNames } from '../../utils/filter-tag-names'
-import { getReviewQueue, type ReviewFilters } from '../api/review'
+import { getReviewQueue, type ReviewPost, type ReviewFilters } from '../api/review'
 import { getTags } from '../../posts/api/tags'
-import type { FeedbackTag, FeedbackPostSummary } from '../../../shared/posts/contracts'
-import { isPostStatus } from '../../../shared/status'
+import type { FeedbackTag } from '../../../shared/posts/contracts'
+import { reviewQueues, type ReviewQueue } from '../../../shared/review/private-contracts'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useRequestScope } from '../../composables/useRequestScope'
 import { feedbackFailure } from '../../api/errors'
@@ -15,12 +15,12 @@ export function useFeedbackReviewQueue() {
   const route = useRoute()
   const applied = computed<ReviewFilters>(() => ({
     tags: filterTagNames(route.query.tags),
-    status:
-      isPostStatus(route.query.status) || route.query.status === 'all' ? route.query.status : 'new',
-    followUp: route.query.followUp === 'true',
+    queue: reviewQueues.includes(route.query.queue as ReviewQueue)
+      ? (route.query.queue as ReviewQueue)
+      : 'awaiting_review',
   }))
   const filters = reactive({ ...applied.value, tags: [...applied.value.tags] })
-  const posts = ref<FeedbackPostSummary[]>([])
+  const posts = ref<ReviewPost[]>([])
   const cursor = ref<string | null>(null)
   const loading = ref(false)
   const loaded = ref(false)
@@ -85,8 +85,7 @@ export function useFeedbackReviewQueue() {
     await navigateTo({
       query: {
         tags: filters.tags.join(',') || undefined,
-        status: filters.status,
-        followUp: filters.followUp ? 'true' : undefined,
+        queue: filters.queue,
       },
     })
   }

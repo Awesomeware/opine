@@ -20,16 +20,17 @@ A non-NULL actor is the authenticated internal user responsible for the action. 
 
 ## Event vocabulary
 
-| Events                                          | Metadata purpose                                                      |
-| ----------------------------------------------- | --------------------------------------------------------------------- |
-| `post.created`, `post.edited`                   | Post identity, version and changed field names where relevant         |
-| `post.locked`, `post.unlocked`, `post.archived` | Post identity                                                         |
-| `comment.created`, `comment.edited`             | Post/comment identity, version and changed field names where relevant |
-| `official_response.published`                   | Post and response identity                                            |
-| `reaction.changed`                              | Post identity and previous/new reaction, including removal            |
-| `post.followed`, `post.unfollowed`              | Post identity                                                         |
-| `tag.created`, `tag.updated`                    | Tag identity, version and changed field names where relevant          |
-| `role.granted`, `role.revoked`                  | Target user identity and role                                         |
+| Events                                          | Metadata purpose                                                         |
+| ----------------------------------------------- | ------------------------------------------------------------------------ |
+| `post.created`, `post.edited`                   | Post identity, version and changed field names where relevant            |
+| `post.locked`, `post.unlocked`, `post.archived` | Post identity                                                            |
+| `comment.created`, `comment.edited`             | Post/comment identity, version and changed field names where relevant    |
+| `feedback_review.updated`                       | Post identity and whether it is reviewed; manager-only internal metadata |
+| `official_response.published`                   | Post and response identity                                               |
+| `reaction.changed`                              | Post identity and previous/new reaction, including removal               |
+| `post.followed`, `post.unfollowed`              | Post identity                                                            |
+| `tag.created`, `tag.updated`                    | Tag identity, version and changed field names where relevant             |
+| `role.granted`, `role.revoked`                  | Target user identity and role                                            |
 
 Details are typed per event in [the server append operation](../server/events/repository.ts), constructed by trusted operations rather than accepted as arbitrary client payloads. Store IDs, versions, changed field names and small facts needed to explain the action. Do not store post/comment bodies, previous content, secrets, or complete requests. Historical category-change events may remain in existing installations, but no new category events are emitted.
 

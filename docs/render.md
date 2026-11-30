@@ -69,7 +69,7 @@ After deployment, open the **opine web service → Shell** in Render and run:
 pnpm db:seed
 ```
 
-This explicitly adds three fictional discussions: gear-upgrade previews, class labels for multiclass abilities, and preparation for small raids. They include eight typed comments and three fictional official responses across two posts, with `reviewing`, `planned` and `new` statuses. Their game themes draw on the [official game overview](https://www.everquestlegends.com/home); they are not reports of actual bugs or promises from the game team.
+This explicitly adds three fictional discussions: gear-upgrade previews, class labels for multiclass abilities, and preparation for small raids. They include eight typed comments and three fictional official responses across two posts, with private reviewed and awaiting-review examples. Their game themes draw on the [official game overview](https://www.everquestlegends.com/home); they are not reports of actual bugs or promises from the game team.
 
 Refresh `/feedback` to see them. The command uses the service's existing private database connection, applies pending migrations and preserves real accounts and contributions. Repeated runs do not duplicate examples or overwrite edits. If an older seed was already applied, its examples remain unchanged. Example accounts cannot sign in and their notifications do not go to real users. Archive unwanted example posts with your own community-manager account; do not reset the deployed database to remove examples.
 
@@ -84,3 +84,7 @@ Keep a protected copy of secrets, public configuration and the deployed Git revi
 The portable [backup/restore commands](deployment.md#back-up-an-installation) require PostgreSQL 18 client tools and a host with database connectivity. They are not installed in the application image. External database connections are blocked by this Blueprint; arrange deliberate operator access before attempting an external export. Monitor storage, memory, backup coverage and costs after realistic traffic.
 
 Before the public pilot, record hosted CI/deployment success, a recovery rehearsal, real Discord sign-in/reload/sign-out and the operational error-reporting review in [TODO #10](TODO.md#10-complete-final-deployment-and-retention-checks). Local image validation does not prove these hosted checks.
+
+## Private review migration
+
+Migration `0012` removes public status columns and introduces separate private review tracking. It preserves proposal/comment/response contents, public IDs, follows, notifications and event records. Existing posts start awaiting review; earlier status labels are not treated as review decisions. The new code and schema must be deployed together: the old application cannot run against the migrated schema. Take a backup before deployment; restoring removed status metadata requires that backup. Local installations run `pnpm db:migrate` before restarting the app.

@@ -2,7 +2,7 @@
 import { nextTick, ref } from 'vue'
 import type { PostLockResult } from '../../../shared/review/contracts'
 import FeedbackModeration from './FeedbackModeration.vue'
-import { statusLabels, postStatuses } from '../../../shared/status'
+import FeedbackReviewProgress from './FeedbackReviewProgress.vue'
 import { useOfficialPublication } from '../composables/useOfficialPublication'
 import { useFeedbackFollowing } from '../../subscriptions/composables/useFeedbackFollowing'
 
@@ -21,6 +21,13 @@ const emit = defineEmits<{
 
 const {
   outcome,
+  review,
+  privateError,
+  privateBusy,
+  privateLoading,
+  privateMessage,
+  loadReview,
+  markReviewed,
   reviewing,
   reviewError,
   error,
@@ -64,28 +71,20 @@ async function publishResponse() {
   <section aria-label="Feedback overview" class="overview">
     <div class="overview-top">
       <div class="proposal"><slot name="proposal" /></div>
-      <aside aria-label="Status and following" class="status-summary">
+      <aside aria-label="Official updates and following" class="updates-summary">
         <p v-if="error" role="alert">
           {{ error }}
           <Button variant="quiet" @click="load">Retry outcome</Button>
         </p>
         <template v-if="outcome">
-          <h2>Current status</h2>
-          <FeedbackStatusBadge :status="outcome.status" />
-          <p v-if="outcome.status === 'new'" class="status-explanation">
-            Awaiting initial review. New does not mean the team has acknowledged this feedback.
+          <h2>Official updates</h2>
+          <p>
+            {{
+              outcome.latestResponse
+                ? 'The team has posted an official response.'
+                : 'No official response yet.'
+            }}
           </p>
-          <NuxtLink
-            v-if="outcome.statusResponse"
-            class="status-explanation"
-            @click="scrollToResponse($event, outcome.statusResponse.publicId)"
-            :to="{
-              path: `/feedback/${postPublicId}`,
-              query: { response: outcome.statusResponse.publicId },
-            }"
-          >
-            Why this status?
-          </NuxtLink>
           <Button
             v-if="owner"
             variant="primary"
@@ -104,7 +103,7 @@ async function publishResponse() {
           </p>
           <p v-if="followMessage" role="alert">{{ followMessage }}</p>
         </template>
-        <p v-else-if="!error" role="status">Loading status…</p>
+        <p v-else-if="!error" role="status">Loading updates…</p>
       </aside>
     </div>
     <p v-if="message" role="alert">{{ message }}</p>
@@ -124,6 +123,28 @@ async function publishResponse() {
         <h2>Official response</h2>
         <p>No official response yet.</p>
       </div>
+      <section
+        v-if="owner && outcome.canModerate"
+        aria-label="Internal review"
+        class="internal-review"
+      >
+        <FeedbackReviewProgress
+          v-if="review"
+          :review="review"
+          :busy="privateBusy || busy || privateLoading"
+          @review="markReviewed"
+        />
+        <p v-if="privateLoading" role="status">Loading internal review…</p>
+        <p v-if="privateError" role="alert">{{ privateError }}</p>
+        <Button
+          v-if="privateError"
+          :disabled="privateBusy || busy || privateLoading"
+          @click="loadReview"
+        >
+          Reload review
+        </Button>
+        <p v-if="privateMessage" role="status">{{ privateMessage }}</p>
+      </section>
       <FeedbackModeration
         v-if="owner && outcome.canModerate"
         :post-public-id="postPublicId"
@@ -162,22 +183,12 @@ async function publishResponse() {
             <p v-if="bodyError" id="official-response-error" class="field-error" role="alert">
               {{ bodyError }}
             </p>
-            <div class="field">
-              <label for="official-response-status">Status change</label>
-              <select id="official-response-status" v-model="form.status" :disabled="busy">
-                <option value="">Keep current status</option>
-                <option v-for="status in postStatuses" :key="status" :value="status">
-                  {{ statusLabels[status] }}
-                </option>
-              </select>
-            </div>
             <div v-if="conflict">
               <p v-if="reviewError" role="alert">{{ reviewError }}</p>
               <Button type="button" :busy="reviewing" @click="loadLatest">
                 Load latest outcome
               </Button>
               <div v-if="latest">
-                <p>Current status: {{ statusLabels[latest.status] }}</p>
                 <FeedbackOfficialResponse
                   v-if="latest.latestResponse"
                   :response="latest.latestResponse"
@@ -197,7 +208,12 @@ async function publishResponse() {
                 </Button>
               </div>
             </div>
-            <Button variant="primary" type="submit" :busy="busy" :disabled="busy || conflict">
+            <Button
+              variant="primary"
+              type="submit"
+              :busy="busy"
+              :disabled="busy || conflict || !review || privateBusy || privateLoading"
+            >
               {{ busy ? 'Publishing…' : 'Publish official response' }}
             </Button>
           </form>
@@ -207,6 +223,12 @@ async function publishResponse() {
   </section>
 </template>
 <style scoped>
+.internal-review {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+}
 .overview-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 220px;
@@ -216,25 +238,21 @@ async function publishResponse() {
 .proposal {
   min-width: 0;
 }
-.status-summary {
+.updates-summary {
   border-left: 1px solid var(--color-border);
   padding-left: 1.5rem;
   font-size: 0.85rem;
   min-width: 0;
 }
-.status-summary h2 {
+.updates-summary h2 {
   font-family: var(--font-body);
   font-size: 0.8rem;
   font-weight: 400;
   color: var(--color-text-muted);
   margin: 0 0 0.4rem;
 }
-.status-explanation {
-  display: block;
-  margin: 0.75rem 0;
-  font-size: 0.8rem;
-}
-.status-summary > button {
+
+.updates-summary > button {
   margin-top: 0.75rem;
 }
 .follow-help {
@@ -287,7 +305,7 @@ summary {
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
   }
-  .status-summary {
+  .updates-summary {
     border-left: 0;
     border-top: 1px solid var(--color-border);
     padding: 1rem 0 0;

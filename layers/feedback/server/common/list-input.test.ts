@@ -17,7 +17,6 @@ test('list requests bound filters and page sizes and reject malformed cursors', 
   assert.deepEqual(
     parseListInput({
       q: ' map ',
-      status: 'new',
       tags: ' Gameplay ',
       limit: '2',
       cursor: encode(cursor),
@@ -25,7 +24,6 @@ test('list requests bound filters and page sizes and reject malformed cursors', 
     {
       q: 'map',
       tags: ['gameplay'],
-      status: 'new',
       limit: 2,
       cursor,
     },
@@ -112,20 +110,16 @@ test('search and tag validation report separate errors', () => {
   assert.throws(() => parseListInput({ q: 'map', tags: ',' }), { message: 'Invalid tags.' })
 })
 
-test('review defaults and explicit workflow filters remain distinct', () => {
-  const defaults = parseReviewInput({})
-  assert.equal(defaults.status, 'new')
-  assert.equal(defaults.followUp, false)
-  for (const status of ['all', 'new', '']) {
-    const parsed = parseReviewInput({ status, followUp: 'true', limit: '2' })
-    assert.equal(parsed.status, status || undefined)
-    assert.equal(parsed.followUp, true)
-    assert.equal(parsed.limit, 2)
+test('review queues default privately and reject old public workflow filters', () => {
+  assert.equal(parseReviewInput({}).queue, 'awaiting_review')
+  for (const queue of ['all', 'awaiting_review', 'reviewed', 'needs_follow_up']) {
+    assert.equal(parseReviewInput({ queue, limit: '2' }).queue, queue)
   }
   for (const query of [
-    { followUp: '1' },
-    { followUp: ['true'] },
-    { status: ['new'] },
+    { followUp: 'true' },
+    { status: 'new' },
+    { queue: '' },
+    { queue: ['reviewed'] },
     { q: 'map' },
   ]) {
     assert.throws(() => parseReviewInput(query))

@@ -5,7 +5,7 @@ import FeedbackReviewFilters from './FeedbackReviewFilters.vue'
 import Button from '../../../../ui/app/components/Button.vue'
 import Notice from '../../../../ui/app/components/Notice.vue'
 import { useFeedbackReviewQueue } from '../composables/useFeedbackReviewQueue'
-import { statusLabels } from '../../../shared/status'
+import Badge from '../../../../ui/app/components/Badge.vue'
 
 const {
   filters,
@@ -24,10 +24,12 @@ const {
 } = useFeedbackReviewQueue()
 
 const queueTitle = computed(() => {
-  if (applied.value.followUp) return 'Needs follow-up'
-  if (applied.value.status === 'new') return 'Awaiting review'
-  if (applied.value.status === 'all') return 'All feedback'
-  return `${statusLabels[applied.value.status]} feedback`
+  return {
+    awaiting_review: 'Awaiting review',
+    reviewed: 'Reviewed',
+    needs_follow_up: 'Needs follow-up',
+    all: 'All feedback',
+  }[applied.value.queue]
 })
 
 const items = ref<HTMLOListElement | null>(null)
@@ -49,11 +51,12 @@ async function loadMore() {
 }
 </script>
 <template>
-  <p class="queue-intro">Acknowledge new feedback and keep the community informed.</p>
+  <p class="queue-intro">
+    Private review progress for community managers. Opening feedback does not mark it reviewed.
+  </p>
   <FeedbackReviewFilters
     v-model:tags="filters.tags"
-    v-model:status="filters.status"
-    v-model:follow-up="filters.followUp"
+    v-model:queue="filters.queue"
     :available-tags="tags"
     :tags-unavailable="tagsLoading || !!tagsError"
     @apply="apply"
@@ -76,11 +79,22 @@ async function loadMore() {
   <p v-if="loading" class="queue-progress" role="status">Loading queue…</p>
   <div v-else-if="loaded && !posts.length && !error" class="empty-state" role="status">
     <h3>No feedback needs review with these filters.</h3>
-    <p>Try another status or turn off Needs follow-up to broaden the queue.</p>
+    <p>Choose another queue or clear tags to broaden the results.</p>
   </div>
   <ol ref="items" class="feedback-list" :aria-label="queueTitle">
     <li v-for="post in posts" :key="post.id" tabindex="-1">
       <FeedbackPostRow :post="post">
+        <template #review>
+          <Badge>
+            {{
+              post.needsFollowUp
+                ? 'Needs follow-up'
+                : post.reviewedAt
+                  ? 'Reviewed'
+                  : 'Awaiting review'
+            }}
+          </Badge>
+        </template>
         <template #title>
           <NuxtLink :to="`/feedback/${post.publicId}`">{{ post.title }}</NuxtLink>
         </template>

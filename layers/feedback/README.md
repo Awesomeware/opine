@@ -18,9 +18,9 @@ The browser's `app/<capability>/api/` modules send HTTP requests; `server/api/` 
 
 ## Public entrypoints
 
-- `GET /api/feedback/posts` lists public posts newest first. It accepts `q`, comma-separated tag names (`tags`), status, `limit` (1–50, default 20), and an opaque cursor. Search is a case-insensitive literal substring of the title or description, including literal `%` and `_` characters. Results contain an excerpt and public author name, without private account fields.
+- `GET /api/feedback/posts` lists public posts newest first. It accepts `q`, comma-separated tag names (`tags`), `limit` (1–50, default 20), and an opaque cursor. Search is a case-insensitive literal substring of the title or description, including literal `%` and `_` characters. Results contain an excerpt and public author name, without private account fields.
 - `GET /api/feedback/posts/:id` returns the public post and the author's current display name. Invalid or missing IDs return 404.
-- `POST /api/feedback/posts` requires a member session and the configured same-origin `Origin` header. It accepts only title, description, optional suggested improvement, and optional tag IDs. The server supplies author, status, identity, and timestamps. Success returns 201 with `{ id, publicId }`.
+- `POST /api/feedback/posts` requires a member session and the configured same-origin `Origin` header. It accepts only title, description, optional suggested improvement, and optional tag IDs. The server supplies author, identity, and timestamps. Success returns 201 with `{ id, publicId }`.
 
 The `server/posts/` functions own post use cases. In particular, `createPost` expects an already-authenticated internal user ID and validated input; it must not be exposed directly to arbitrary client-supplied authors. Future features must preserve this boundary.
 
@@ -28,7 +28,7 @@ The `server/posts/` functions own post use cases. In particular, `createPost` ex
 
 Additional endpoints:
 
-- `PATCH /api/feedback/posts/:id` accepts title, description, optional desired improvement, optional tag IDs, and loaded version. Only the author may edit text and tags; status is forbidden.
+- `PATCH /api/feedback/posts/:id` accepts title, description, optional desired improvement, optional tag IDs, and loaded version. Only the author may edit text and tags.
 - `GET /api/feedback/posts/:id/comments` accepts optional `type` (`context`, `different_view`, `suggestion`, `question`), an opaque cursor, and limit (1–50, default 20). Type filtering happens before chronological pagination. Omitting type includes legacy unclassified comments.
 - `GET /api/feedback/posts/:id/comments/:commentId` resolves a direct comment link without loading preceding pages.
 - `POST /api/feedback/posts/:id/comments` requires body text, at most 10,000 characters, and one of the four contribution types.
@@ -48,13 +48,14 @@ Cross-capability endpoints are implemented in `server/review/`, `server/discussi
 
 - `PUT /api/feedback/posts/:id/lock` requires community-manager access and `{ locked: boolean }`.
 - `POST /api/feedback/posts/:id/archive` requires community-manager access and archives the whole post.
-- `GET /api/feedback/posts/:id/outcome` returns current `status`, workflow `version`, `latestResponse`, the latest status-changing `statusResponse`, viewer `following`, `canRespond`, and `canModerate`. A locked post disables response publication without removing CM moderation controls.
-- `POST /api/feedback/posts/:id/responses` requires current community-manager access and `{ body, version, status? }`. It returns `{ id, publicId, version }`; omitted status preserves the current status. Ordinary privileged comments are never automatically official.
+- `GET /api/feedback/posts/:id/outcome` returns only `latestResponse`, viewer `following`, `canRespond`, and `canModerate`. A locked post disables response publication without removing CM moderation controls.
+- `POST /api/feedback/posts/:id/responses` requires current community-manager access and `{ body, version }`, using the private review version. It returns `{ id, publicId, version }`. Publication does not mark review handled. Ordinary privileged comments are never automatically official.
 - `GET /api/feedback/posts/:id/responses/:responseId` returns the immutable public response for direct links.
 - `GET /api/feedback/posts/:id/discussion` merges comments and official responses chronologically. Optional `type` accepts the four ordinary types or `team`; omission selects All. It returns discriminated `entries` and `nextCursor`; both sources share one consistent snapshot and are bounded before merging. The older comments API still returns only comments.
 - `PUT /api/feedback/posts/:id/follow` accepts `{ following: boolean }` and sets the member's subscription explicitly.
 - `GET /api/feedback/notifications` is private to the session owner. It accepts `unread=true|false`, cursor, and limit; returns notifications and the owner's total `unreadCount`. `PATCH /api/feedback/notifications/:notificationId` accepts `{ read: true }` and cannot read another member's item.
-- `GET /api/feedback/review` requires community-manager access. It accepts comma-separated tag names (`tags`), status (default `new`, or `all`), `followUp=true|false`, cursor, and limit. Results are oldest-first. Follow-up requires an ordinary comment newer than the latest response, from an author who is not currently a community manager; unanswered posts are excluded.
+- `GET /api/feedback/posts/:id/review` requires community-manager access and returns `{ version, reviewedAt, reviewedBy, needsFollowUp, latestCommentId }`. `PUT` accepts `{ version, latestCommentId, reviewed }` to mark review handled or return it to awaiting review. Stale versions or unseen new comments return 409. Neither endpoint is a public post projection.
+- `GET /api/feedback/review` requires community-manager access. It accepts comma-separated tag names (`tags`), `queue=awaiting_review|reviewed|needs_follow_up|all` (default `awaiting_review`), cursor and limit. Results are oldest-first and include private review state. Follow-up compares non-manager comments against the handled checkpoint.
 
 `shared/review/input.ts` validates official response commands; `shared/subscriptions/input.ts` validates follow and read commands. All new lists default to 20 and cap HTTP page sizes at 50. Direct official links use `?response=<id>` and resolve independently of discussion filters.
 
@@ -62,7 +63,7 @@ All writes require a member session and the configured origin. Viewer-aware read
 
 ## Cross-capability operations
 
-- Posts expose `server/posts/workflow.ts` for post locking and workflow persistence. `updatePostWorkflow` requires the caller's transaction, post lock, and checked workflow version.
+- Posts expose `server/posts/workflow.ts` for post locking and availability checks. Review owns private tracking and publication concurrency in `server/review/review-queries.ts` and `server/review/update-review.ts`.
 - Subscriptions expose `followPost(transaction, postId, userId)` from `server/subscriptions/following.ts` and `notifyFollowers(transaction, postId, responseId, createdAt)` from `server/subscriptions/notifications.ts`. They participate in creation/publication rather than opening their own transaction.
 - Review owns publication and whole-post moderation coordination. The HTTP boundary validates the request and requires the appropriate role before invoking review or tag operations; use cases do not recheck roles mid-write. Discussion owns the combined feed; cross-capability read projections may reference the shared schema explicitly.
 

@@ -153,3 +153,73 @@ test('removing categories preserves posts, assigned tags and business events', a
     )
   })
 })
+
+test('private review migration preserves public content without inferring review decisions', async () => {
+  await withMigrationDatabase(async (database) => {
+    await applyMigrations(database, 0, 12)
+    await database.query(
+      "insert into auth_user (id, name, email) values ('review-upgrade', 'Manager', 'review@example.test')",
+    )
+    const {
+      rows: [post],
+    } = await database.query(
+      "insert into feedback_post (public_id, author_id, title, description, status, workflow_version) values ('postReview12', 'review-upgrade', 'Keep proposal', 'Keep content', 'planned', 4) returning *",
+    )
+    const {
+      rows: [response],
+    } = await database.query(
+      "insert into feedback_official_response (public_id, post_id, author_id, body, previous_status, status) values ('replyReview1', $1, 'review-upgrade', 'Keep official explanation', 'new', 'planned') returning *",
+      [post.id],
+    )
+    await database.query(
+      "insert into feedback_comment (public_id, post_id, author_id, body, type) values ('commentRev12', $1, 'review-upgrade', 'Keep question', 'question')",
+      [post.id],
+    )
+    await database.query(
+      "insert into feedback_follow (post_id,user_id) values ($1,'review-upgrade')",
+      [post.id],
+    )
+    await database.query(
+      "insert into feedback_notification (response_id,user_id) values ($1,'review-upgrade')",
+      [response.id],
+    )
+    await database.query(
+      "insert into event_log (event_type,actor_id,details) values ('official_response.published','review-upgrade',$1)",
+      [{ postId: post.id, responseId: response.id }],
+    )
+    const preservedTables = [
+      'feedback_comment',
+      'feedback_follow',
+      'feedback_notification',
+      'event_log',
+    ]
+    const before = await Promise.all(
+      preservedTables.map(async (table) => (await database.query(`select * from ${table}`)).rows),
+    )
+
+    await applyMigrations(database, 12, 13)
+
+    const { status: _status, workflow_version: _version, ...publicPost } = post
+    const {
+      status: _responseStatus,
+      previous_status: _previousStatus,
+      ...publicResponse
+    } = response
+    assert.deepEqual((await database.query('select * from feedback_post')).rows, [publicPost])
+    assert.deepEqual((await database.query('select * from feedback_official_response')).rows, [
+      publicResponse,
+    ])
+    for (const [index, table] of preservedTables.entries()) {
+      assert.deepEqual((await database.query(`select * from ${table}`)).rows, before[index])
+    }
+    assert.deepEqual((await database.query('select * from feedback_review')).rows, [])
+    assert.equal(
+      (await database.query("select to_regtype('feedback_status') as value")).rows[0].value,
+      null,
+    )
+    await assert.rejects(
+      database.query('insert into feedback_review (post_id,version) values ($1,0)', [post.id]),
+      { code: '23514' },
+    )
+  })
+})

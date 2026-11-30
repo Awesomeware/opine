@@ -46,7 +46,7 @@ test('submission persists the author follow and exposes only public author infor
   })
   assert.ok(result)
   const [stored] = await getDatabase().select().from(feedbackPost)
-  assert.equal(stored?.status, 'new')
+  assert.equal('status' in stored!, false)
   assert.equal(stored?.authorId, member.user.id)
   assert.deepEqual(
     await getDatabase()
@@ -69,7 +69,7 @@ test('submission persists the author follow and exposes only public author infor
       'tags',
       'description',
       'desiredImprovement',
-      'status',
+      'latestResponsePublicId',
       'createdAt',
       'updatedAt',
       'editedAt',
@@ -294,7 +294,7 @@ test('authors edit current post content only, unchanged saves do not mark edits,
   const current = await getPost(post.id, author.user.id)
   assert.ok(current?.editedAt)
   assert.equal(current.title, input.title)
-  assert.equal(current.status, 'new')
+  assert.equal('status' in current, false)
   assert.equal(current.canEdit, true)
   assert.equal((await getPost(post.id, commenter.user.id))?.canEdit, false)
   const outcomes = await Promise.allSettled(
@@ -318,7 +318,7 @@ test('posts need no classification and referenced authors cannot be deleted', as
   )
 })
 
-test('search combines literal text, any selected tags and status without duplicate posts', async () => {
+test('search combines literal text, any selected tags without duplicate posts', async () => {
   const member = await createMember()
   const database = getDatabase()
   const [combat, gameplay] = await database
@@ -326,14 +326,13 @@ test('search combines literal text, any selected tags and status without duplica
     .values([{ name: 'Test combat' }, { name: 'Test gameplay' }])
     .returning()
   const defaults = { authorId: member.user.id }
-  const match = await createFeedbackPost({ ...defaults, title: '100%_clear', status: 'planned' })
-  const wildcard = await createFeedbackPost({ ...defaults, title: '100XXclear', status: 'planned' })
+  const match = await createFeedbackPost({ ...defaults, title: '100%_clear' })
+  const wildcard = await createFeedbackPost({ ...defaults, title: '100XXclear' })
   const newPost = await createFeedbackPost({
     ...defaults,
-    title: '100%_clear again',
-    status: 'new',
+    title: 'Different text',
   })
-  await createFeedbackPost({ ...defaults, title: '100%_clear without tags', status: 'planned' })
+  await createFeedbackPost({ ...defaults, title: '100%_clear without tags' })
   await database
     .insert(feedbackPostTag)
     .values([
@@ -343,7 +342,6 @@ test('search combines literal text, any selected tags and status without duplica
   const result = await listPosts({
     q: '100%_clear',
     tags: [combat!.name.toLowerCase(), gameplay!.name.toLowerCase()],
-    status: 'planned',
   })
   assert.deepEqual(
     result.posts.map((post) => post.id),

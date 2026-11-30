@@ -53,11 +53,11 @@ The participation foundation and structured contributions are implemented.
 
 ## 5. Make the team response and outcome explicit
 
-- [x] Add the oldest-first review queue, tag/status filters, and member follow-up filtering.
+- [x] Add the oldest-first review queue, tag and private queue filters, and member follow-up tracking.
 - [x] Add explicit official responses, distinct from ordinary typed contributions even when authored by a CM.
-- [x] Present the proposal, a prominent status and latest official-response panel, then community contributions; show clearly when feedback is awaiting initial review or has no official response.
-- [x] Add Official responses to the discussion filters and include official responses in All; keep the featured response and current status visible regardless of filter.
-- [x] Record status changes alongside their official explanation, and keep the current status explanation accessible even after later responses.
+- [x] Present the proposal, an official-response indicator and latest official-response panel, then community contributions; show clearly when feedback has no official response without exposing private review progress.
+- [x] Add Official responses to the discussion filters and include official responses in All; keep the featured response visible regardless of filter.
+- [x] Keep review checkpoints private and require explicit manager actions to mark initial review or follow-up handled.
 - [x] Add follow/unfollow controls and notifications so players can see the outcome.
 - [x] Verify the full journey from a typed contribution to acknowledgement, official response, and follower notification, including the distinction between ordinary CM comments and official responses.
 
@@ -69,7 +69,7 @@ Discussion filters organize one flat discussion. See [deferred work](#deferred-a
 - [x] Apply shared typography, colors, controls, and the enclosed-tree wordmark.
 - [x] Add the O-and-tree browser favicon.
 - [x] Use compact feedback rows and a search/filter toolbar.
-- [x] Distinguish proposal, official response, and contributions; place status/follow controls alongside the proposal on desktop.
+- [x] Distinguish proposal, official response, and contributions; place response/follow controls alongside the proposal on desktop.
 - [x] Keep manager tools available on demand and preserve existing workflows.
 - [x] Verify isolated stories and full application journeys, with a basic narrow-screen check.
 
@@ -85,7 +85,7 @@ Discussion filters organize one flat discussion. See [deferred work](#deferred-a
 
 Initial moderation is limited to CM lock/unlock and archive actions on whole feedback posts. The schema adds two nullable timestamps on `feedback_post`: `locked_at` and `archived_at`, plus an internal [event log](events.md) shared by business operations.
 
-- [x] Add CM lock/unlock controls and a visible Locked indicator. Locked posts remain readable; block post/comment edits, new comments, reaction changes, official publication/status changes until unlocked. Following/unfollowing and reading notifications remain available for locked posts.
+- [x] Add CM lock/unlock controls and a visible Locked indicator. Locked posts remain readable; block post/comment edits, new comments, reaction changes, official publication until unlocked. Following/unfollowing and reading notifications remain available for locked posts.
 - [x] Add a CM archive action that sets `archived_at`, retaining the stored post and its related records. Archiving also makes all related content inaccessible through the application.
 - [x] Exclude archived posts from public lists/search, direct links, discussion/comment/response reads, outcome/reaction reads, CM review queues, notifications and unread counts. Direct links return the usual unavailable/not-found result, including for CMs. Do not add an archive browser or unarchive UI.
 - [x] Reject application writes to archived posts and their content, and prevent official-response notification fanout for archived posts. Lock/unlock/archive actions themselves do not notify followers.
@@ -140,7 +140,7 @@ Required before a public pilot. Completes the Render deployment setup, deployed 
 
 ## Planned follow-up: Updated indicator
 
-- [ ] Show **Updated** only for signed-in users who have opened that post before, when new comments, official responses or status changes arrive afterward.
+- [ ] Show **Updated** only for signed-in users who have opened that post before, when new comments or official responses arrive afterward.
 - [ ] Opening the post catches up. Never-opened posts have no badge. Post/comment edits and reactions do not trigger it.
 - [ ] Keep this separate from follower notification unread state. Read tracking is not implemented yet and is not a pilot release prerequisite.
 
