@@ -45,7 +45,9 @@ test('review queue pagination uses applied filters and browser history restores 
     await database.insert(feedbackPostTag).values({ postId: other.id, tagId: tagB.id })
     await page.context().addCookies([manager.cookie])
     await page.goto(`/feedback/review?tags=${encodeURIComponent(tagA.name)}&queue=unlabelled`)
-    const cards = page.locator('ol.feedback-list > li')
+    const cards = page
+      .getByRole('region', { name: 'Unlabelled feedback', exact: true })
+      .getByRole('listitem')
     await expect(cards).toHaveCount(20)
     await expect(cards.first()).toContainText('Combat queue item 1')
     await page.locator('summary[aria-label^="Tags:"]').click()
@@ -395,10 +397,8 @@ test('managers can label selected queue rows together and filter the result', as
     await page.goto(`/feedback/review?tags=${encodeURIComponent(tag.name)}`)
     for (const post of posts)
       await page.getByRole('checkbox', { name: `Select ${post.title}`, exact: true }).check()
-    await page
-      .getByRole('combobox', { name: 'Label for selected feedback', exact: true })
-      .selectOption('needs_action')
-    await page.getByRole('button', { name: 'Apply label to selected', exact: true }).click()
+    const selection = page.getByRole('group', { name: 'Selection actions', exact: true })
+    await selection.getByRole('button', { name: 'Needs action', exact: true }).click()
     for (const post of posts) {
       await expect
         .poll(
@@ -411,16 +411,20 @@ test('managers can label selected queue rows together and filter the result', as
         )
         .toBe('needs_action')
     }
+    await expect(selection).toHaveCount(0)
+    await expect(
+      page.getByRole('checkbox', { name: 'Select all shown (up to 100)', exact: true }),
+    ).toBeFocused()
     await page.getByRole('combobox', { name: 'Queue', exact: true }).selectOption('needs_action')
     await page.getByRole('combobox', { name: 'Sort', exact: true }).selectOption('most_comments')
     await page.getByRole('button', { name: 'Apply queue filters', exact: true }).click()
-    await expect(page.locator('ol.feedback-list > li')).toHaveCount(2)
+    const queue = page.getByRole('region', { name: 'Needs action', exact: true })
+    await expect(queue.getByRole('listitem')).toHaveCount(2)
     await expect(page).toHaveURL(/sort=most_comments/)
     await page.getByRole('checkbox', { name: 'Select all shown (up to 100)', exact: true }).check()
-    await page
-      .getByRole('combobox', { name: 'Label for selected feedback', exact: true })
-      .selectOption('')
-    await page.getByRole('button', { name: 'Apply label to selected', exact: true }).click()
+    await selection.getByRole('button', { name: 'Clear review state', exact: true }).click()
+    await expect(queue.getByRole('listitem')).toHaveCount(0)
+    await expect(queue).toBeFocused()
     for (const post of posts) {
       await expect
         .poll(
@@ -461,6 +465,139 @@ test('a manager can retry a failed access lookup without changing accounts', asy
     await page.getByRole('button', { name: /retry/i }).click()
     await expect(page.getByRole('combobox', { name: 'Queue', exact: true })).toBeVisible()
   } finally {
+    await manager.cleanup()
+  }
+})
+
+test('row menus support keyboard review actions and restore focus when a row leaves the queue', async ({
+  page,
+  request,
+}) => {
+  const manager = await createMember({ roles: ['community-manager'] })
+  const tag = await createTag({ name: 'Keyboard review' })
+  const post = await createFeedbackPost({
+    authorId: manager.user.id,
+    title: 'Keyboard review example',
+    tagIds: [tag.id],
+  })
+  const headers = { cookie: manager.cookieHeader, origin: process.env.BETTER_AUTH_URL! }
+  async function reviewLabel() {
+    const response = await request.get(`/api/feedback/posts/${post.publicId}/review`, { headers })
+    expect(response.status()).toBe(200)
+    return (await response.json()).label
+  }
+  try {
+    await page.context().addCookies([manager.cookie])
+    await page.goto(`/feedback/review?tags=${encodeURIComponent(tag.name)}&queue=unlabelled`)
+    const queue = page.getByRole('region', { name: 'Unlabelled feedback', exact: true })
+    const actions = page.getByRole('button', { name: `Actions for ${post.title}`, exact: true })
+    await actions.focus()
+    await actions.press('Enter')
+    const needsAction = page.getByRole('menuitem', { name: 'Mark needs action', exact: true })
+    await expect(needsAction).toBeFocused()
+    await needsAction.press('Enter')
+    await expect(queue.getByRole('listitem')).toHaveCount(0)
+    await expect(queue).toBeFocused()
+    await expect.poll(reviewLabel).toBe('needs_action')
+
+    await page.goto(`/feedback/review?tags=${encodeURIComponent(tag.name)}`)
+    await actions.focus()
+    await actions.press('Enter')
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('menuitem', { name: 'Mark resolved', exact: true })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect.poll(reviewLabel).toBe('resolved')
+    await expect(actions).toBeFocused()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+
+    await actions.press('Enter')
+    await page.keyboard.press('End')
+    await expect(
+      page.getByRole('menuitem', { name: 'Clear review state', exact: true }),
+    ).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect.poll(reviewLabel).toBeNull()
+    await expect(actions).toBeFocused()
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.id, post.id))
+    await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, tag.id))
+    await manager.cleanup()
+  }
+})
+
+test('bulk actions preserve selection after failure and allow clearing a mixed selection', async ({
+  page,
+  request,
+}) => {
+  const manager = await createMember({ roles: ['community-manager'] })
+  const tag = await createTag({ name: 'Recoverable bulk review' })
+  const posts = await Promise.all(
+    ['First recoverable review', 'Second recoverable review'].map((title) =>
+      createFeedbackPost({ authorId: manager.user.id, title, tagIds: [tag.id] }),
+    ),
+  )
+  const headers = { cookie: manager.cookieHeader, origin: process.env.BETTER_AUTH_URL! }
+  try {
+    await page.context().addCookies([manager.cookie])
+    await page.goto(`/feedback/review?tags=${encodeURIComponent(tag.name)}`)
+    const selection = page.getByRole('group', { name: 'Selection actions', exact: true })
+    const selectAll = page.getByRole('checkbox', {
+      name: 'Select all shown (up to 100)',
+      exact: true,
+    })
+    await expect(selection).toHaveCount(0)
+    const first = page.getByRole('checkbox', { name: `Select ${posts[0]!.title}`, exact: true })
+    await first.check()
+    await expect(selectAll).toBeChecked({ indeterminate: true })
+    await expect(selection).toContainText('1 selected')
+    await selection.getByRole('button', { name: 'Clear selection', exact: true }).click()
+    await expect(selection).toHaveCount(0)
+    await expect(first).not.toBeChecked()
+    await expect(selectAll).not.toBeChecked()
+    await expect(selectAll).toBeFocused()
+
+    await selectAll.check()
+    await expect(selection).toContainText('2 selected')
+    let writeAttempts = 0
+    await page.route('**/api/feedback/review', async (route) => {
+      if (route.request().method() !== 'PUT') return route.continue()
+      writeAttempts += 1
+      await route.fulfill({ status: 503, json: {} })
+    })
+    await selection.getByRole('button', { name: 'Resolve', exact: true }).click()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(selection).toContainText('2 selected')
+    await expect(selectAll).toBeChecked()
+    await expect(selection.getByRole('button', { name: 'Resolve', exact: true })).toBeEnabled()
+    for (const post of posts) {
+      const response = await request.get(`/api/feedback/posts/${post.publicId}/review`, {
+        headers,
+      })
+      expect((await response.json()).label).toBeNull()
+    }
+    expect(writeAttempts).toBe(1)
+
+    await page.unroute('**/api/feedback/review')
+    await selection.getByRole('button', { name: 'Resolve', exact: true }).click()
+    await expect(selection).toHaveCount(0)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(selectAll).toBeFocused()
+    for (const post of posts) {
+      const response = await request.get(`/api/feedback/posts/${post.publicId}/review`, {
+        headers,
+      })
+      expect((await response.json()).label).toBe('resolved')
+    }
+  } finally {
+    await getDatabase()
+      .delete(feedbackPost)
+      .where(
+        inArray(
+          feedbackPost.id,
+          posts.map((post) => post.id),
+        ),
+      )
+    await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, tag.id))
     await manager.cleanup()
   }
 })

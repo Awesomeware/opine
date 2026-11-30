@@ -389,13 +389,13 @@ test('filter toolbar submits native keyboard controls without navigating', async
   await expect(page.getByRole('button', { name: 'Apply filters' })).toBeDisabled()
 })
 
-test('review filters expose private labels and sorting, apply explicitly and reflow at 320px', async ({
-  page,
-}) => {
+test('review filters explain sorting, apply explicitly and reflow at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto(story('feedback-reviewfilters--all-feedback'))
   const queue = page.getByLabel('Queue', { exact: true })
-  await expect(queue).toHaveAccessibleDescription(/New comments do not change labels/)
+  await expect(page.getByLabel('Sort', { exact: true })).toHaveAccessibleDescription(
+    /member comments since the latest official response/,
+  )
   await queue.selectOption('needs_action')
   await page.getByLabel('Sort', { exact: true }).selectOption('most_comments')
   await expect(page.getByRole('status')).toHaveText('Filters have not been applied.')

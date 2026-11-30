@@ -30,7 +30,7 @@ const id = useId()
     />
     <div class="field">
       <label :for="`${id}-queue`">Queue</label>
-      <select :id="`${id}-queue`" v-model="queue" :aria-describedby="`${id}-help`">
+      <select :id="`${id}-queue`" v-model="queue">
         <option value="all">All feedback</option>
         <option value="unlabelled">Unlabelled</option>
         <option value="needs_action">Needs action</option>
@@ -39,7 +39,7 @@ const id = useId()
     </div>
     <div class="field">
       <label :for="`${id}-sort`">Sort</label>
-      <select :id="`${id}-sort`" v-model="sort">
+      <select :id="`${id}-sort`" v-model="sort" :aria-describedby="`${id}-help`">
         <option value="oldest">Oldest first</option>
         <option value="newest_activity">Newest activity</option>
         <option value="most_comments">Most comments</option>
@@ -50,7 +50,7 @@ const id = useId()
     </template>
     <template #help>
       <p :id="`${id}-help`" class="field-help">
-        Labels are private to community managers. New comments do not change labels.
+        Most comments counts member comments since the latest official response.
       </p>
     </template>
   </FilterToolbar>

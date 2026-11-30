@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { ref, useId } from 'vue'
 
 withDefaults(
   defineProps<{
@@ -13,10 +13,19 @@ withDefaults(
 )
 
 const titleId = useId()
+const panel = ref<HTMLElement | null>(null)
+
+defineExpose({ focus: () => panel.value?.focus() })
 </script>
 
 <template>
-  <section class="list-panel" :aria-labelledby="titleId" :aria-busy="loading || undefined">
+  <section
+    ref="panel"
+    tabindex="-1"
+    class="list-panel"
+    :aria-labelledby="titleId"
+    :aria-busy="loading || undefined"
+  >
     <header class="list-panel-header">
       <component :is="`h${headingLevel}`" :id="titleId" class="list-panel-title">
         {{ title }}

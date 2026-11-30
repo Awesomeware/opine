@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import type { ReviewLabel } from '../../../shared/review/private-contracts'
-import FeedbackPostRow from '../../posts/components/FeedbackPostRow.vue'
 import FeedbackReviewFilters from './FeedbackReviewFilters.vue'
+import FeedbackReviewRow from './FeedbackReviewRow.vue'
 import Button from '../../../../ui/app/components/Button.vue'
+import Checkbox from '../../../../ui/app/components/Checkbox.vue'
+import ListPanel from '../../../../ui/app/components/ListPanel.vue'
+import SelectionToolbar from '../../../../ui/app/components/SelectionToolbar.vue'
 import Notice from '../../../../ui/app/components/Notice.vue'
 import { useFeedbackReviewQueue } from '../composables/useFeedbackReviewQueue'
-import FeedbackReviewLabel from './FeedbackReviewLabel.vue'
 
 const {
   selected,
-  bulkLabel,
   saving,
   writeError,
   message,
@@ -32,32 +33,67 @@ const {
   apply,
 } = useFeedbackReviewQueue()
 
-const queueTitle = computed(() => {
-  return {
-    unlabelled: 'Unlabelled feedback',
-    needs_action: 'Needs action',
-    resolved: 'Resolved feedback',
-    all: 'All feedback',
-  }[applied.value.queue]
+const queueTitle = computed(
+  () =>
+    ({
+      unlabelled: 'Unlabelled feedback',
+      needs_action: 'Needs action',
+      resolved: 'Resolved feedback',
+      all: 'All feedback',
+    })[applied.value.queue],
+)
+const description = computed(() => {
+  const order = {
+    oldest: 'Oldest feedback first',
+    newest_activity: 'Newest activity first',
+    most_comments: 'Most comments since last official response first',
+  }[applied.value.sort]
+  return loaded.value ? `${order} · ${posts.value.length} shown` : order
 })
+const allSelected = computed(
+  () =>
+    !!posts.value.length &&
+    posts.value.slice(0, 100).every((post) => selected.value.includes(post.publicId)),
+)
+const panel = ref<InstanceType<typeof ListPanel> | null>(null)
+const selectAllControl = ref<InstanceType<typeof Checkbox> | null>(null)
+const queue = ref<HTMLElement | null>(null)
 
-const heading = ref<HTMLHeadingElement | null>(null)
+function selectPost(id: string, checked: boolean) {
+  if (saving.value || loading.value) return
+  if (checked && selected.value.length < 100 && !selected.value.includes(id)) {
+    selected.value.push(id)
+  } else if (!checked) {
+    selected.value = selected.value.filter((selectedId) => selectedId !== id)
+  }
+}
+
+async function clearSelection() {
+  selected.value = []
+  await nextTick()
+  selectAllControl.value?.focus()
+}
 
 async function setLabel(postPublicId: string, label: ReviewLabel | null) {
   const focused = document.activeElement
   await saveLabel(postPublicId, label)
   await nextTick()
-  if (focused && !focused.isConnected) heading.value?.focus()
+  if (document.activeElement !== document.body && document.activeElement !== focused) return
+  if (focused instanceof HTMLElement && focused.isConnected) focused.focus()
+  else panel.value?.focus()
 }
 
-async function applyLabels() {
+async function applyLabels(label: ReviewLabel | null) {
   const focused = document.activeElement
-  await saveLabels()
+  await saveLabels(label)
   await nextTick()
-  if (focused && !focused.isConnected) heading.value?.focus()
+  if (document.activeElement !== document.body && document.activeElement !== focused) return
+  if (focused instanceof HTMLElement && focused.isConnected) focused.focus()
+  else {
+    if (posts.value.length) selectAllControl.value?.focus()
+    else panel.value?.focus()
+  }
 }
-
-const items = ref<HTMLOListElement | null>(null)
 
 async function loadMore() {
   const previousCount = posts.value.length
@@ -68,17 +104,14 @@ async function loadMore() {
     !error.value &&
     (document.activeElement === focusedElement || document.activeElement === document.body)
   ) {
-    const firstNewItem = items.value?.children.item(previousCount)
-    if (firstNewItem instanceof HTMLElement) {
-      firstNewItem.focus()
-    }
+    queue.value?.querySelectorAll<HTMLElement>('.list-row')[previousCount]?.focus()
   }
 }
 </script>
+
 <template>
   <p class="queue-intro">
-    Private labels help community managers organize feedback. Comments and responses never change a
-    label.
+    Review states are visible only to community managers. Comments and responses never change them.
   </p>
   <FeedbackReviewFilters
     v-model:tags="filters.tags"
@@ -92,156 +125,96 @@ async function loadMore() {
     <p>{{ tagsError }}</p>
     <Button :busy="tagsLoading" @click="loadTags">Retry tags</Button>
   </Notice>
-  <div class="queue-heading">
-    <h2 ref="heading" tabindex="-1">{{ queueTitle }}</h2>
-    <p>
-      {{
-        {
-          oldest: 'Oldest feedback first',
-          newest_activity: 'Newest activity first',
-          most_comments: 'Most comments first',
-        }[applied.sort]
-      }}
-      <span v-if="loaded">· {{ posts.length }} shown</span>
-    </p>
-  </div>
   <Notice v-if="error" class="queue-notice" as="div" role="alert">
     <p>{{ error }}</p>
-    <Button type="button" @click="load()">Retry queue</Button>
+    <Button @click="load()">Retry queue</Button>
   </Notice>
-  <p v-if="loading" class="queue-progress" role="status">Loading queue…</p>
-  <div v-else-if="loaded && !posts.length && !error" class="empty-state" role="status">
-    <h3>No feedback matches these filters.</h3>
-    <p>Choose another queue or clear tags to broaden the results.</p>
-  </div>
-  <form v-if="posts.length" class="bulk-actions" @submit.prevent="applyLabels">
-    <label>
-      <input
-        type="checkbox"
-        :checked="
-          !!posts.length && posts.slice(0, 100).every((post) => selected.includes(post.publicId))
-        "
-        :disabled="saving || loading"
-        @change="selectAll(($event.target as HTMLInputElement).checked)"
-      />
-      Select all shown (up to 100)
-    </label>
-    <div class="field">
-      <label for="bulk-review-label">Label for selected feedback</label>
-      <select id="bulk-review-label" v-model="bulkLabel" :disabled="saving">
-        <option value="">Unlabelled (clear label)</option>
-        <option value="needs_action">Needs action</option>
-        <option value="resolved">Resolved</option>
-      </select>
-    </div>
-    <Button type="submit" :busy="saving" :disabled="loading || !selected.length">
-      Apply label to selected
-    </Button>
-    <span>{{ selected.length }} selected</span>
-  </form>
-  <Notice v-if="writeError" role="alert">{{ writeError }}</Notice>
+  <Notice v-if="writeError" class="queue-notice" role="alert">{{ writeError }}</Notice>
   <p v-if="message" role="status">{{ message }}</p>
-  <ol ref="items" class="feedback-list" :aria-label="queueTitle">
-    <li v-for="post in posts" :key="post.id" tabindex="-1">
-      <label class="select-post">
-        <input
-          v-model="selected"
-          type="checkbox"
-          :value="post.publicId"
-          :aria-label="`Select ${post.title}`"
-          :disabled="saving || (selected.length >= 100 && !selected.includes(post.publicId))"
-        />
-        Select
-      </label>
-      <FeedbackPostRow :post="post">
-        <template #review>
-          <FeedbackReviewLabel
-            :review="post"
-            :busy="saving || loading"
-            @change="setLabel(post.publicId, $event)"
+  <div ref="queue" class="queue-results">
+    <ListPanel
+      ref="panel"
+      :title="queueTitle"
+      :description="description"
+      :loading="loading"
+      :empty="loaded && !posts.length && !error"
+    >
+      <template #loading>Loading queue…</template>
+      <template #empty>
+        <p role="status">No feedback matches these filters. Choose another queue or clear tags.</p>
+      </template>
+      <template v-if="posts.length" #toolbar>
+        <div class="queue-selection">
+          <Checkbox
+            ref="selectAllControl"
+            label="Select all shown (up to 100)"
+            :model-value="allSelected"
+            :indeterminate="selected.length > 0 && !allSelected"
+            :disabled="saving || loading"
+            @update:model-value="selectAll"
           />
-        </template>
+          <SelectionToolbar
+            v-if="selected.length"
+            :count="selected.length"
+            :disabled="saving || loading"
+            @clear="clearSelection"
+          >
+            <template #actions>
+              <Button :disabled="saving || loading" @click="applyLabels('needs_action')">
+                Needs action
+              </Button>
+              <Button :disabled="saving || loading" @click="applyLabels('resolved')">
+                Resolve
+              </Button>
+              <Button :disabled="saving || loading" @click="applyLabels(null)">
+                Clear review state
+              </Button>
+            </template>
+          </SelectionToolbar>
+        </div>
+      </template>
+      <FeedbackReviewRow
+        v-for="post in posts"
+        :key="post.id"
+        :post="post"
+        tabindex="-1"
+        :selected="selected.includes(post.publicId)"
+        :disabled="saving || loading"
+        :selection-disabled="selected.length >= 100 && !selected.includes(post.publicId)"
+        @select="selectPost(post.publicId, $event)"
+        @change="setLabel(post.publicId, $event)"
+      >
         <template #title>
           <NuxtLink :to="`/feedback/${post.publicId}`">{{ post.title }}</NuxtLink>
         </template>
-      </FeedbackPostRow>
-    </li>
-  </ol>
-  <div v-if="cursor" class="load-more">
-    <Button type="button" :busy="loading" :disabled="saving" @click="loadMore">
-      Load more review items
-    </Button>
+        <template #response>
+          <NuxtLink :to="`/feedback/${post.publicId}?response=${post.latestResponsePublicId}`">
+            Official response
+          </NuxtLink>
+        </template>
+      </FeedbackReviewRow>
+      <template v-if="cursor" #footer>
+        <Button :busy="loading" :disabled="saving" @click="loadMore">Load more review items</Button>
+      </template>
+    </ListPanel>
   </div>
 </template>
 
 <style scoped>
-.bulk-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 1rem;
-  padding: 1rem 0;
-}
-.select-post {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding-top: 1rem;
-  font-size: 0.85rem;
-}
-
 .queue-intro {
   color: var(--color-text-muted);
   margin: 0 0 24px;
 }
-.queue-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin: 28px 0 12px;
-}
-.queue-heading h2 {
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: 1.05rem;
-}
-.queue-heading p {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-}
-.feedback-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.feedback-list:not(:empty) {
-  border-top: 1px solid var(--color-border);
-}
 .queue-notice {
   margin-top: 16px;
 }
-.queue-progress {
-  color: var(--color-text-muted);
+.queue-results {
+  margin-top: 24px;
 }
-.empty-state {
-  padding: 32px 20px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  text-align: center;
-}
-.empty-state h3 {
-  margin: 0 0 8px;
-  font-size: 1rem;
-}
-.empty-state p {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-.load-more {
-  text-align: center;
-  margin: 28px 0;
+.queue-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }
 </style>

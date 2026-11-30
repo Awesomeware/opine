@@ -42,7 +42,6 @@ export function useFeedbackReviewQueue() {
   const error = ref('')
   const scope = useRequestScope()
   const selected = ref<string[]>([])
-  const bulkLabel = ref<ReviewLabel | ''>('')
   const saving = ref(false)
   const writeError = ref('')
   const message = ref('')
@@ -143,7 +142,7 @@ export function useFeedbackReviewQueue() {
       const result = await updatePostReview(postPublicId, label)
       if (!scope.isActive()) return
       updateRows([postPublicId], result.label)
-      message.value = 'Private label saved.'
+      message.value = 'Review state saved.'
     } catch (failure) {
       if (scope.isActive()) handleWriteFailure(failure)
     } finally {
@@ -166,11 +165,10 @@ export function useFeedbackReviewQueue() {
     writeError.value = feedbackWriteError(failure)
   }
 
-  async function applyLabels() {
+  async function applyLabels(label: ReviewLabel | null) {
     if (saving.value || loading.value || !selected.value.length || selected.value.length > 100)
       return
     const ids = [...selected.value]
-    const label = bulkLabel.value || null
     saving.value = true
     writeError.value = ''
     message.value = ''
@@ -178,7 +176,7 @@ export function useFeedbackReviewQueue() {
       const result = await updateReviewLabels(ids, label)
       if (!scope.isActive()) return
       updateRows(ids, label)
-      message.value = `${result.updated} private labels updated.`
+      message.value = `${result.updated} review states updated.`
     } catch (failure) {
       if (scope.isActive()) handleWriteFailure(failure)
     } finally {
@@ -220,7 +218,6 @@ export function useFeedbackReviewQueue() {
 
   return {
     selected,
-    bulkLabel,
     saving,
     writeError,
     message,

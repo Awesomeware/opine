@@ -37,8 +37,12 @@ test('local demo login opens populated manager queues and allows moderation', as
     await expect(page.locator(`a[href="/feedback/${publicIds[0]}"]`)).toBeVisible()
 
     await expect(page.getByRole('heading', { name: 'All feedback', exact: true })).toBeVisible()
-    await expect(page.locator('ol.feedback-list')).toHaveCSS('list-style-type', 'none')
-    await expect(page.locator('ol.feedback-list time').first()).toBeVisible()
+    await expect(
+      page.getByRole('region', { name: 'All feedback', exact: true }).getByRole('list'),
+    ).toHaveCSS('list-style-type', 'none')
+    await expect(
+      page.getByRole('region', { name: 'All feedback', exact: true }).locator('time').first(),
+    ).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('review-queue-desktop.png'), fullPage: true })
     await page.setViewportSize({ width: 320, height: 800 })
     expect(

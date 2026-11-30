@@ -1,13 +1,13 @@
-import type { FeedbackPostSummary } from '../../../shared/posts/contracts'
 import type {
   FeedbackReview,
+  ReviewPost,
   ReviewLabel,
   ReviewQueue,
   ReviewSort,
 } from '../../../shared/review/private-contracts'
 
 export type ReviewFilters = { tags: string[]; queue: ReviewQueue; sort: ReviewSort }
-export type ReviewPost = FeedbackPostSummary & FeedbackReview
+export type { ReviewPost } from '../../../shared/review/private-contracts'
 
 export function getReviewQueue(filters: ReviewFilters, cursor?: string) {
   return $fetch<{ posts: ReviewPost[]; nextCursor: string | null }>('/api/feedback/review', {
