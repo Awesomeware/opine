@@ -36,9 +36,11 @@ The database blocks external connections (`ipAllowList: []`). The application co
 
 ## CI and deployment
 
-`autoDeployTrigger: checksPass` selects **After CI Checks Pass**. Render waits for checks on new commits; zero detected checks or a failed check prevents automatic deployment. GitHub checks marked skipped or neutral count as passing, so keep our `Verify` job unconditional. Manual deployment is a separate path: verify the selected commit's CI before deploying manually. Observe an actual successful hosted run and the deployed revision; local validation does not prove that integration. See [Render's CI integration](https://render.com/docs/deploys#integrating-with-ci).
+`autoDeployTrigger: checksPass` selects **After CI Checks Pass**. Render waits for checks on new commits; zero detected checks or a failed check prevents automatic deployment. GitHub checks marked skipped or neutral count as passing, so keep `Verify` unconditional whenever the workflow is triggered. Manual deployment is a separate path: verify the selected commit's CI before deploying manually. Observe an actual successful hosted run and the deployed revision; local validation does not prove that integration. See [Render's CI integration](https://render.com/docs/deploys#integrating-with-ci).
 
 The deployment sequence is image build, migrations, then application startup. Render's [pre-deploy command](https://render.com/docs/deploys#pre-deploy-command) runs separately with the service environment; failure stops deployment. The previous application may still serve requests while migrations run. Before pushing to the deployment branch, compare **all pending migrations with the revision actually running in production**, including its reads, writes and required defaults. Normal compatible changes use the existing automatic pipeline without maintenance.
+
+Documentation-only pushes and pull requests skip CI, and documentation-only pushes skip Render autodeployment. Keep `.github/workflows/ci.yml` and `render.yaml` exclusions aligned: root `*.md` files, `docs/**`, `**/README.md`, and `**/AGENTS.md`. Runtime content such as `config/rules.md` remains included. A commit containing any non-excluded file still runs the full pipeline. Render build filters must also be applied to the live service; changing the workflow alone does not configure Render. See [Render build filters](https://render.com/docs/monorepo-support#setting-build-filters).
 
 ### Breaking-change releases
 

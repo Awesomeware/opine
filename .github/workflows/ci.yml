@@ -3,13 +3,25 @@ name: CI
 on:
   push:
     branches: [main, render]
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - '**/README.md'
+      - '**/AGENTS.md'
   pull_request:
     branches: [main, render]
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - '**/README.md'
+      - '**/AGENTS.md'
 
 permissions:
   contents: read
 
-# Render waits for CI checks. Keep validation unconditional on deployment branches.
+# Keep these documentation exclusions aligned with render.yaml.
+# config/rules.md is runtime content and must still trigger CI.
+# Once triggered, Verify stays unconditional so Render cannot deploy untested code.
 jobs:
   verify:
     name: Verify
