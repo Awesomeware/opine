@@ -104,7 +104,9 @@ test('public browsing combines filters, loads more, and handles empty and missin
     }
     await createFeedbackPost({ authorId: member.user.id, title: 'Unrelated untagged feedback' })
     await page.goto(`/feedback?tagId=${tag.id}`)
-    await expect(page.getByLabel('Tag', { exact: true })).toHaveValue(tag.id)
+    await page.locator('summary[aria-label^="Tags:"]').click()
+    await expect(page.getByRole('checkbox', { name: tag.name, exact: true })).toBeChecked()
+    await page.locator('summary[aria-label^="Tags:"]').click()
     await expect(page.locator('article.post-row')).toHaveCount(20)
     const more = page.getByRole('button', { name: 'Load more feedback' })
     await more.focus()
@@ -279,6 +281,71 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
     await database.delete(feedbackComment).where(eq(feedbackComment.postId, post.id))
     await database.delete(feedbackPost).where(eq(feedbackPost.id, post.id))
     await database.delete(feedbackTag).where(eq(feedbackTag.id, tag!.id))
+    await member.cleanup()
+  }
+})
+
+test('public multi-tag filters match either tag and survive history, reload and clearing', async ({
+  page,
+}) => {
+  const member = await createMember()
+  const first = await createTag({ name: 'Filter combat' })
+  const second = await createTag({ name: 'Filter exploration' })
+  try {
+    await createFeedbackPost({
+      authorId: member.user.id,
+      title: 'First tag only',
+      tagIds: [first.id],
+    })
+    await createFeedbackPost({
+      authorId: member.user.id,
+      title: 'Second tag only',
+      tagIds: [second.id],
+    })
+    await createFeedbackPost({
+      authorId: member.user.id,
+      title: 'Both selected tags',
+      tagIds: [first.id, second.id],
+    })
+    await createFeedbackPost({ authorId: member.user.id, title: 'Neither selected tag' })
+    await page.goto(`/feedback?tagIds=${first.id}`)
+    const rows = page.locator('article.post-row')
+    await expect(rows).toHaveCount(2)
+    const disclosure = page.locator('summary[aria-label^="Tags:"]')
+    await disclosure.focus()
+    await disclosure.press('Enter')
+    const firstOption = page.getByLabel(first.name, { exact: true })
+    const secondOption = page.getByLabel(second.name, { exact: true })
+    await secondOption.focus()
+    await secondOption.press('Space')
+    await expect(rows).toHaveCount(2)
+    await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
+    await expect(rows).toHaveCount(3)
+    await expect(page.getByRole('link', { name: 'Both selected tags', exact: true })).toHaveCount(1)
+    expect(new URL(page.url()).searchParams.getAll('tagIds')).toEqual([first.id, second.id])
+    await page.goBack()
+    await expect(rows).toHaveCount(2)
+    await expect(firstOption).toBeChecked()
+    await expect(secondOption).not.toBeChecked()
+    await page.goForward()
+    await expect(rows).toHaveCount(3)
+    await expect(secondOption).toBeChecked()
+    await page.reload()
+    await expect(rows).toHaveCount(3)
+    await disclosure.click()
+    await expect(firstOption).toBeChecked()
+    await expect(secondOption).toBeChecked()
+    await page.getByRole('button', { name: 'Clear tags', exact: true }).click()
+    await expect(disclosure).toHaveText(/All tags/)
+    await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
+    await expect(
+      page.getByRole('link', { name: 'Neither selected tag', exact: true }),
+    ).toBeVisible()
+    expect(new URL(page.url()).searchParams.has('tagIds')).toBe(false)
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
+    await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, first.id))
+    await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, second.id))
     await member.cleanup()
   }
 })

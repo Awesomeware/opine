@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useId } from 'vue'
+import MultiSelectFilter from '../../../../ui/app/components/MultiSelectFilter.vue'
 import Button from '../../../../ui/app/components/Button.vue'
 import FilterToolbar from '../../../../ui/app/components/FilterToolbar.vue'
 import type { FeedbackTag } from '../../../shared/posts/contracts'
@@ -8,7 +9,7 @@ import { postStatuses, statusLabels, type PostStatus } from '../../../shared/sta
 withDefaults(defineProps<{ tags: FeedbackTag[]; tagsUnavailable?: boolean }>(), {
   tagsUnavailable: false,
 })
-const tagId = defineModel<string>('tagId', { required: true })
+const tagIds = defineModel<string[]>('tagIds', { required: true })
 const status = defineModel<PostStatus | 'all'>('status', { required: true })
 const followUp = defineModel<boolean>('followUp', { required: true })
 defineEmits<{ apply: [] }>()
@@ -17,13 +18,16 @@ const id = useId()
 
 <template>
   <FilterToolbar aria-label="Review queue filters" @submit="$emit('apply')">
-    <div class="field">
-      <label :for="`${id}-tag`">Tag</label>
-      <select :id="`${id}-tag`" v-model="tagId" :disabled="tagsUnavailable">
-        <option value="">All tags</option>
-        <option v-for="tag in tags" :key="tag.id" :value="tag.id">{{ tag.name }}</option>
-      </select>
-    </div>
+    <MultiSelectFilter
+      v-model="tagIds"
+      class="field"
+      label="Tags"
+      empty-label="All tags"
+      clear-label="Clear tags"
+      help="Matches any selected tag"
+      :options="tags.map((tag) => ({ value: tag.id, label: tag.name }))"
+      :disabled="tagsUnavailable"
+    />
     <div class="field">
       <label :for="`${id}-status`">Status</label>
       <select :id="`${id}-status`" v-model="status">

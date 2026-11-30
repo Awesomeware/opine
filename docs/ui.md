@@ -41,6 +41,8 @@ layers/ui/
     Icon.stories.ts
     FilterToolbar.vue
     FilterToolbar.stories.ts
+    MultiSelectFilter.vue
+    MultiSelectFilter.stories.ts
 layers/feedback/app/
   components/
     FeedbackText.vue
@@ -106,6 +108,8 @@ Buttons, status badges, and notices now use `Button`, `Badge`, and `Notice` in t
 The [approved visual direction](design/README.md) now drives the shared theme, application shell, feedback list, and discussion. `Brand` owns the SVG wordmark; `Icon` provides the small decorative symbols used by actions and contribution types. `Button` supports primary, quiet, and underline-style filter variants; filter buttons retain `aria-pressed` rather than claiming tab semantics. `FeedbackStatusBadge` owns the mapping from domain statuses to generic badge tones.
 
 `FilterToolbar` is a native form shared by the public feed and manager queue. Its default slot holds `.field` wrappers (`.field--wide` for search), with `actions` and optional `help` slots. It owns padding and responsive layout, prevents native navigation, and emits `submit`; callers own control labels, values and applying filters. `FeedbackReviewFilters` supplies the domain-specific queue controls and associated follow-up help without API or authentication dependencies. Both have interactive stories.
+
+`MultiSelectFilter` supplies the compact tag filter in both lists. A native disclosure contains labeled checkboxes, a selection count, matching help and a clear action. Escape and clearing close it and restore focus to its summary; moving focus or clicking outside dismisses it. Selection remains a draft until the enclosing toolbar is applied; an empty selection means all tags, and multiple selections match any selected tag. Disabled catalogs prevent new selections while preserving the clear action. Stories cover multiple, empty, unavailable and unknown selections.
 
 `FeedbackPostRow` is shared by the feed and manager queue, with a two-line excerpt, tags, author/date metadata and distinct status/Locked badges. `FeedbackPostRow` and `FeedbackOfficialResponse` render from props. Their link slots let the application provide `NuxtLink` while standalone stories use ordinary anchors. Preserve client-side navigation when using these components in Nuxt so local editor and pagination state survives. `FeedbackOutcome` composes its proposal slot, status/follow sidebar, latest response, and manager disclosures; `FeedbackReactions` owns the reaction controls and pending state near the proposal.
 

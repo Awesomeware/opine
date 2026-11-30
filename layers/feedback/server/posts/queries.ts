@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, ilike, isNull, or, sql } from 'drizzle-orm'
 import { getDatabase } from '../../../../server/db/index.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { cursorCondition, defaultPageSize, paginateRows } from '../../../../server/pagination.ts'
@@ -38,7 +38,7 @@ export async function getPost(id: string, viewerId?: string) {
 
 export async function listPosts({
   q,
-  tagId,
+  tagIds,
   status,
   cursor,
   limit = defaultPageSize,
@@ -55,8 +55,8 @@ export async function listPosts({
         pattern
           ? or(ilike(feedbackPost.title, pattern), ilike(feedbackPost.description, pattern))
           : undefined,
-        tagId
-          ? sql`exists (select 1 from ${feedbackPostTag} where ${feedbackPostTag.postId} = ${feedbackPost.id} and ${feedbackPostTag.tagId} = ${tagId})`
+        tagIds?.length
+          ? sql`exists (select 1 from ${feedbackPostTag} where ${feedbackPostTag.postId} = ${feedbackPost.id} and ${inArray(feedbackPostTag.tagId, tagIds)})`
           : undefined,
         status ? eq(feedbackPost.status, status) : undefined,
         cursorCondition(feedbackPost, cursor, 'desc'),

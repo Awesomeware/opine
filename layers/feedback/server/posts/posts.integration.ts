@@ -317,7 +317,7 @@ test('posts need no classification and referenced authors cannot be deleted', as
   )
 })
 
-test('search combines literal text, tag and status filters without duplicate posts', async () => {
+test('search combines literal text, any selected tags and status without duplicate posts', async () => {
   const member = await createMember()
   const database = getDatabase()
   const [combat, gameplay] = await database
@@ -339,14 +339,33 @@ test('search combines literal text, tag and status filters without duplicate pos
       ...[match, wildcard, newPost].map((post) => ({ postId: post.id, tagId: combat!.id })),
       { postId: match.id, tagId: gameplay!.id },
     ])
-  const result = await listPosts({ q: '100%_clear', tagId: combat!.id, status: 'planned' })
+  const result = await listPosts({
+    q: '100%_clear',
+    tagIds: [combat!.id, gameplay!.id],
+    status: 'planned',
+  })
   assert.deepEqual(
     result.posts.map((post) => post.id),
     [match.id],
   )
   assert.equal(result.posts[0]!.tags.length, 2)
   assert.equal(result.nextCursor, null)
-  assert.equal((await listPosts({ q: 'hit connects', tagId: combat!.id })).posts.length, 3)
+  assert.equal((await listPosts({ q: 'hit connects', tagIds: [combat!.id] })).posts.length, 3)
+  const gameplayOnly = await createFeedbackPost({ ...defaults, title: 'Gameplay only' })
+  await database.insert(feedbackPostTag).values({ postId: gameplayOnly.id, tagId: gameplay!.id })
+  const tags = [combat!.id, gameplay!.id]
+  const page = await listPosts({ tagIds: tags, limit: 2 })
+  assert.ok(page.nextCursor)
+  const next = await listPosts({
+    tagIds: tags,
+    limit: 2,
+    cursor: JSON.parse(Buffer.from(page.nextCursor, 'base64url').toString()),
+  })
+  assert.equal(next.nextCursor, null)
+  assert.deepEqual(
+    [...page.posts, ...next.posts].map((post) => post.id).sort(),
+    [match.id, wildcard.id, newPost.id, gameplayOnly.id].sort(),
+  )
   assert.equal((await listPosts({ q: "' OR true --" })).posts.length, 0)
-  assert.equal((await listPosts({ tagId: randomUUID() })).posts.length, 0)
+  assert.equal((await listPosts({ tagIds: [randomUUID()] })).posts.length, 0)
 })

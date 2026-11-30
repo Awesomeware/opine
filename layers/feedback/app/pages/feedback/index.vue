@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { nextTick } from 'vue'
+import MultiSelectFilter from '../../../../ui/app/components/MultiSelectFilter.vue'
+import { filterTagIds } from '../../utils/filter-tag-ids'
 import FilterToolbar from '../../../../ui/app/components/FilterToolbar.vue'
 import FeedbackPostRow from '../../posts/components/FeedbackPostRow.vue'
 import { useRequestScope } from '../../composables/useRequestScope'
@@ -15,7 +17,7 @@ useHead({ title: 'Community feedback · Opine' })
 const route = useRoute()
 const query = computed(() => ({
   q: typeof route.query.q === 'string' ? route.query.q : '',
-  tagId: typeof route.query.tagId === 'string' ? route.query.tagId : '',
+  tagIds: filterTagIds(route.query),
   status: typeof route.query.status === 'string' ? route.query.status : '',
   limit: 20,
 }))
@@ -23,11 +25,11 @@ const query = computed(() => ({
 // Draft filter controls become active only when applied to the URL.
 const filters = reactive({
   q: query.value.q,
-  tagId: query.value.tagId,
+  tagIds: [...query.value.tagIds],
   status: query.value.status,
 })
 
-watch(query, (value) => Object.assign(filters, value))
+watch(query, (value) => Object.assign(filters, value, { tagIds: [...value.tagIds] }))
 
 const { data: tags, error: tagsError } = useFetch<{ tags: FeedbackTag[] }>('/api/feedback/tags')
 const { data, pending, error, refresh } = useFetch<FeedbackPage>('/api/feedback/posts', { query })
@@ -64,7 +66,7 @@ async function applyFilters() {
     path: '/feedback',
     query: {
       ...(filters.q.trim() ? { q: filters.q.trim() } : {}),
-      ...(filters.tagId ? { tagId: filters.tagId } : {}),
+      ...(filters.tagIds.length ? { tagIds: filters.tagIds } : {}),
       ...(filters.status ? { status: filters.status } : {}),
     },
   })
@@ -123,15 +125,16 @@ async function loadMore() {
         <label for="search">Search feedback</label>
         <input id="search" v-model="filters.q" type="search" placeholder="Find feedback…" />
       </div>
-      <div class="field">
-        <label for="tag-filter">Tag</label>
-        <select id="tag-filter" v-model="filters.tagId">
-          <option value="">All tags</option>
-          <option v-for="tag in tags?.tags" :key="tag.id" :value="tag.id">
-            {{ tag.name }}
-          </option>
-        </select>
-      </div>
+      <MultiSelectFilter
+        v-model="filters.tagIds"
+        class="field"
+        label="Tags"
+        empty-label="All tags"
+        clear-label="Clear tags"
+        help="Matches any selected tag"
+        :options="(tags?.tags ?? []).map((tag) => ({ value: tag.id, label: tag.name }))"
+        :disabled="!!tagsError"
+      />
       <div class="field">
         <label for="status-filter">Status</label>
         <select id="status-filter" v-model="filters.status">

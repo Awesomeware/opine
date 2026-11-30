@@ -405,7 +405,8 @@ test('review filters expose follow-up help, apply explicitly and reflow at 320px
     true,
   )
   await page.goto(story('feedback-reviewfilters--tags-unavailable'))
-  await expect(page.getByLabel('Tag', { exact: true })).toBeDisabled()
+  await page.locator('summary[aria-label^="Tags:"]').click()
+  await expect(page.getByRole('checkbox', { name: 'Gameplay', exact: true })).toBeDisabled()
   await expect(page.getByLabel('Status', { exact: true })).toBeEnabled()
 })
 
@@ -420,4 +421,52 @@ test('feedback rows distinguish locked state and give title links visible keyboa
   await link.focus()
   await expect(link).toHaveCSS('text-decoration-line', 'underline')
   await expect(link).toHaveCSS('outline-style', 'solid')
+})
+
+test('tag filters support multiple keyboard choices, clearing, and narrow reflow', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto(story('feedback-reviewfilters--awaiting-review'))
+  const disclosure = page.locator('summary[aria-label^="Tags:"]')
+  await disclosure.focus()
+  await disclosure.press('Enter')
+  const gameplay = page.getByLabel('Gameplay', { exact: true })
+  const ui = page.getByLabel('UI', { exact: true })
+  await gameplay.focus()
+  await gameplay.press('Space')
+  await ui.focus()
+  await ui.press('Space')
+  await expect(gameplay).toBeChecked()
+  await expect(ui).toBeChecked()
+  await expect(disclosure).toHaveText(/2 selected/)
+  await expect(page.getByText('Matches any selected tag', { exact: true })).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('Filters have not been applied.')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  )
+  await page.getByRole('button', { name: 'Clear tags', exact: true }).click()
+  await expect(gameplay).not.toBeChecked()
+  await expect(ui).not.toBeChecked()
+  await expect(disclosure).toHaveText(/All tags/)
+  await expect(disclosure).toBeFocused()
+  await disclosure.press('Enter')
+  await page.getByLabel('Gameplay', { exact: true }).focus()
+  await page.keyboard.press('Escape')
+  await expect(disclosure).toBeFocused()
+  await expect(page.getByLabel('Gameplay', { exact: true })).not.toBeVisible()
+})
+
+test('removing an unavailable filter selection returns keyboard focus to its summary', async ({
+  page,
+}) => {
+  await page.goto(story('ui-multiselectfilter--unknown-selection'))
+  const disclosure = page.locator('summary[aria-label^="Tags:"]')
+  await disclosure.press('Enter')
+  const unavailable = page.getByLabel('Unavailable option (remove)', { exact: true })
+  await unavailable.focus()
+  await unavailable.press('Space')
+  await expect(unavailable).toHaveCount(0)
+  await expect(disclosure).toHaveText(/All tags/)
+  await expect(disclosure).toBeFocused()
 })

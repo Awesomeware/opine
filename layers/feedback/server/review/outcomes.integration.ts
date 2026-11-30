@@ -365,9 +365,34 @@ test('the review queue defaults to oldest New posts and follow-up excludes manag
     [second.id],
   )
   assert.deepEqual(
-    (await listReviewQueue({ tagId: tag!.id })).posts.map((row) => row.id),
+    (await listReviewQueue({ tagIds: [tag!.id] })).posts.map((row) => row.id),
     [second.id],
   )
+  const [anotherTag] = await database
+    .insert(feedbackTag)
+    .values({ name: 'Another queue tag' })
+    .returning()
+  await database.insert(feedbackPostTag).values([
+    { postId: oldest.id, tagId: anotherTag!.id },
+    { postId: second.id, tagId: anotherTag!.id },
+  ])
+  const tagIds = [tag!.id, anotherTag!.id]
+  const taggedPage = await listReviewQueue({ tagIds, limit: 1 })
+  assert.deepEqual(
+    taggedPage.posts.map((row) => row.id),
+    [oldest.id],
+  )
+  assert.ok(taggedPage.nextCursor)
+  const taggedNext = await listReviewQueue({
+    tagIds,
+    limit: 1,
+    cursor: cursor(taggedPage.nextCursor),
+  })
+  assert.deepEqual(
+    taggedNext.posts.map((row) => row.id),
+    [second.id],
+  )
+  assert.equal(taggedNext.nextCursor, null)
   await publishResponse(manager.user.id, oldest.id, {
     body: 'Under review',
     status: 'reviewing',

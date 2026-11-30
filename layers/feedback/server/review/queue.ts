@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDatabase } from '../../../../server/db/index.ts'
 import { user, userRole } from '../../../auth/server/schema.ts'
 import type { PostStatus } from '../../shared/status.ts'
@@ -18,11 +18,11 @@ import {
 
 export async function listReviewQueue({
   status = 'new',
-  tagId,
+  tagIds,
   followUp,
   cursor,
   limit = defaultPageSize,
-}: Pagination & { status?: PostStatus | 'all'; tagId?: string; followUp?: boolean } = {}) {
+}: Pagination & { status?: PostStatus | 'all'; tagIds?: string[]; followUp?: boolean } = {}) {
   const t = feedbackPost
   const rows = await getDatabase()
     .select({
@@ -35,8 +35,8 @@ export async function listReviewQueue({
       and(
         isNull(t.archivedAt),
         status !== 'all' ? eq(t.status, status) : undefined,
-        tagId
-          ? sql`exists (select 1 from ${feedbackPostTag} where ${feedbackPostTag.postId} = ${feedbackPost.id} and ${feedbackPostTag.tagId} = ${tagId})`
+        tagIds?.length
+          ? sql`exists (select 1 from ${feedbackPostTag} where ${feedbackPostTag.postId} = ${feedbackPost.id} and ${inArray(feedbackPostTag.tagId, tagIds)})`
           : undefined,
         cursorCondition(t, cursor, 'asc'),
         followUp

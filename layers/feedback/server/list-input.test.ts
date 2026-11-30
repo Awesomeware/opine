@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseListInput, parseCommentListInput } from './list-input.ts'
+import { parseListInput, parseCommentListInput, parseReviewInput } from './list-input.ts'
 
 test('list requests bound filters and page sizes and reject malformed cursors', () => {
   const cursor = {
@@ -20,7 +20,7 @@ test('list requests bound filters and page sizes and reject malformed cursors', 
       success: true,
       data: {
         q: 'map',
-        tagId: '00000000-0000-4000-8000-000000000001',
+        tagIds: ['00000000-0000-4000-8000-000000000001'],
         status: 'new',
         limit: 2,
         cursor,
@@ -65,4 +65,35 @@ test('discussion filters accept only one declared contribution type and bounded 
     { cursor: 'bad' },
   ])
     assert.equal(parseCommentListInput(query).success, false)
+})
+
+test('public and review filters accept bounded tag sets with any-match semantics', () => {
+  const first = '00000000-0000-4000-8000-00000000000a'
+  const second = '00000000-0000-4000-8000-00000000000b'
+  for (const parse of [parseListInput, parseReviewInput]) {
+    for (const [query, expected] of [
+      [{ tagIds: first }, [first]],
+      [{ tagId: first }, [first]],
+      [{ tagIds: [first, second, first.toUpperCase()] }, [first, second]],
+      [{ tagIds: [] }, undefined],
+      [{}, undefined],
+    ] as const) {
+      const parsed = parse(query)
+      assert.equal(parsed.success, true)
+      if (parsed.success) assert.deepEqual(parsed.data.tagIds, expected)
+    }
+    for (const query of [
+      { tagIds: [first, 'bad'] },
+      { tagIds: [first, 1] },
+      { tagIds: Array(101).fill(first) },
+      { tagIds: '' },
+      { tagIds: null },
+      { tagIds: undefined },
+      { tagIds: { id: first } },
+      { tagIds: [first], tagId: second },
+      { tagId: [first] },
+    ])
+      assert.equal(parse(query).success, false)
+    assert.equal(parse({ tagIds: Array(100).fill(first) }).success, true)
+  }
 })
