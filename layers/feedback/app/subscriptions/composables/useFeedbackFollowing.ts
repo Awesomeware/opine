@@ -5,7 +5,7 @@ import { useRequestScope } from '../../composables/useRequestScope'
 
 /** Following refreshes server state after each attempt and never blocks publication controls. */
 export function useFeedbackFollowing(
-  props: { owner: string | null; postId: string },
+  props: { owner: string | null; postPublicId: string },
   refresh: () => Promise<void>,
 ) {
   const busy = ref(false)
@@ -21,7 +21,7 @@ export function useFeedbackFollowing(
     message.value = ''
 
     try {
-      await changeFollowing(props.postId, payload)
+      await changeFollowing(props.postPublicId, payload)
       if (!scope.isActive()) {
         return
       }

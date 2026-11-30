@@ -25,7 +25,7 @@ async function participation() {
   const author = await createMember({ name: 'Post author' })
   const member = await createMember({ name: 'Another member' })
   const post = await createFeedbackPost({ authorId: author.user.id })
-  const base = `/api/feedback/posts/${post.id}`
+  const base = `/api/feedback/posts/${post.publicId}`
   const headers = (cookie = member.cookieHeader) => ({
     origin: process.env.BETTER_AUTH_URL!,
     cookie,
@@ -185,7 +185,7 @@ test('comment writes create independent contributions and enforce ownership and 
     expect(results.map((result) => result.status())).toEqual([201, 201])
     const comment = await results[0]!.json()
     expect((await results[1]!.json()).id).not.toBe(comment.id)
-    const commentPath = `${base}/comments/${comment.id}`
+    const commentPath = `${base}/comments/${comment.publicId}`
     expect(
       (
         await request.patch(commentPath, {
@@ -336,7 +336,7 @@ test('an uncertain comment submission is inspected after reload without automati
   let writes = 0
   try {
     await page.context().addCookies([member.cookie])
-    await page.goto(`/feedback/${post.id}`)
+    await page.goto(`/feedback/${post.publicId}`)
     await page.getByRole('radio', { name: 'Question', exact: true }).check()
     await page.getByLabel('Add a comment', { exact: true }).fill('Can the indicator be configured?')
     await page.route(`**${base}/comments`, async (route) => {
@@ -376,7 +376,7 @@ test('members page through discussion and change or remove their reaction', asyn
         })),
       )
     await page.context().addCookies([member.cookie])
-    await page.goto(`/feedback/${post.id}`)
+    await page.goto(`/feedback/${post.publicId}`)
     await expect(page.locator('article.comment')).toHaveCount(20)
     const moreComments = page.getByRole('button', { name: 'Load more comments' })
     await moreComments.focus()
@@ -417,13 +417,13 @@ test('members submit and edit comments, then review conflicting post edits', asy
 }, testInfo) => {
   const member = await createMember({ name: 'Mira' })
   const post = await createFeedbackPost({ authorId: member.user.id })
-  const base = `/api/feedback/posts/${post.id}`
+  const base = `/api/feedback/posts/${post.publicId}`
   const pendingResponses: (() => void)[] = []
   const originalComment =
     'I support this idea. See https://example.com/feedback for details. javascript:alert(1) is plain text.'
   try {
     await page.context().addCookies([member.cookie])
-    await page.goto(`/feedback/${post.id}`)
+    await page.goto(`/feedback/${post.publicId}`)
     // The invitation to expand on a reaction appears after choosing one.
     await page.getByRole('button', { name: /^Agree 0$/ }).click()
     await page.getByRole('button', { name: 'Add a comment', exact: true }).click()
@@ -461,10 +461,7 @@ test('members submit and edit comments, then review conflicting post edits', asy
     await comment.getByRole('button', { name: 'Edit comment', exact: true }).click()
     const revisedComment = 'I support this idea, especially a configurable indicator.'
     await comment.getByLabel('Edit comment', { exact: true }).fill(revisedComment)
-    const { comment: savedComment } = await (
-      await request.get(`${base}/comments/${commentId}`)
-    ).json()
-    const releaseEdit = await holdResponse(page, `${base}/comments/${savedComment.id}`, 'PATCH')
+    const releaseEdit = await holdResponse(page, `${base}/comments/${commentId}`, 'PATCH')
     pendingResponses.push(releaseEdit)
     await comment.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(comment.getByLabel('Edit comment', { exact: true })).not.toBeEditable()
@@ -526,7 +523,7 @@ test('a lost reaction response refreshes the saved choice without replay after r
 }) => {
   const member = await createMember()
   const post = await createFeedbackPost({ authorId: member.user.id })
-  const path = `/api/feedback/posts/${post.id}/reactions`
+  const path = `/api/feedback/posts/${post.publicId}/reactions`
   let writes = 0
   page.on('request', (request) => {
     if (request.method() === 'PUT' && new URL(request.url()).pathname === path) {
@@ -535,7 +532,7 @@ test('a lost reaction response refreshes the saved choice without replay after r
   })
   try {
     await page.context().addCookies([member.cookie])
-    await page.goto(`/feedback/${post.id}`)
+    await page.goto(`/feedback/${post.publicId}`)
     await page.route(`**${path}`, async (route) => {
       if (route.request().method() !== 'PUT') return route.continue()
       await route.fetch()
@@ -574,10 +571,10 @@ test('a rejected comment type is rendered once with one accessible error identif
       type: 'context',
     })
     .returning()
-  const endpoint = `/api/feedback/posts/${post.id}/comments/${comment!.id}`
+  const endpoint = `/api/feedback/posts/${post.publicId}/comments/${comment!.publicId}`
   try {
     await page.context().addCookies([member.cookie])
-    await page.goto(`/feedback/${post.id}`)
+    await page.goto(`/feedback/${post.publicId}`)
     await page.getByRole('button', { name: 'Edit comment', exact: true }).click()
     await page.route(`**${endpoint}`, (route) =>
       route.request().method() === 'PATCH'

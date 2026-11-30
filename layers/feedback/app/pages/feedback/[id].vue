@@ -92,7 +92,6 @@ async function copyLink() {
       :locked-at="post.lockedAt"
       :focus-moderation="focusModeration"
       @moderation-focused="focusModeration = false"
-      :post-id="post.id"
       :post-public-id="post.publicId"
       :owner="owner"
       @published="refreshPublished"
@@ -131,7 +130,7 @@ async function copyLink() {
           </div>
           <FeedbackReactions
             :locked="!!post.lockedAt"
-            :post-id="post.id"
+            :post-public-id="post.publicId"
             :owner="owner"
             @contribute="discussion?.focusComposer()"
           >
@@ -157,7 +156,6 @@ async function copyLink() {
       v-if="post"
       :key="`${post.id}.${owner}.${post.lockedAt}`"
       :locked="!!post.lockedAt"
-      :post-id="post.id"
       :post-public-id="post.publicId"
       :owner="owner"
     />

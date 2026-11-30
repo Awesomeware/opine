@@ -9,7 +9,7 @@ import { getTags } from '../api/tags'
 
 /** Owns one mounted account/resource edit. Remount on identity changes; closing the form discards unsaved input. */
 export function usePostEditor(owner: string, post: FeedbackPost) {
-  const endpoint = `/api/feedback/posts/${post.id}`
+  const endpoint = `/api/feedback/posts/${post.publicId}`
   const scope = useRequestScope()
   const latestScope = useRequestScope()
   const route = useRoute()
@@ -28,7 +28,7 @@ export function usePostEditor(owner: string, post: FeedbackPost) {
     pending: tagsPending,
     error: tagsError,
     refresh: refreshTags,
-  } = useAsyncData(`editor-tags.${owner}.${post.id}`, getTags)
+  } = useAsyncData(`editor-tags.${owner}.${post.publicId}`, getTags)
   const availableTags = computed(() => {
     const tags = [...(tagData.value?.tags ?? [])]
     for (const tag of baselineTags.value) {
@@ -78,7 +78,7 @@ export function usePostEditor(owner: string, post: FeedbackPost) {
     saving.value = true
 
     try {
-      await editPost(post.id, parsed.data)
+      await editPost(post.publicId, parsed.data)
       if (!scope.isActive()) {
         return false
       }
@@ -128,7 +128,7 @@ export function usePostEditor(owner: string, post: FeedbackPost) {
     latestError.value = ''
 
     try {
-      const current = (await getPost(post.id)).post
+      const current = (await getPost(post.publicId)).post
       if (isCurrent()) {
         latest.value = current
       }

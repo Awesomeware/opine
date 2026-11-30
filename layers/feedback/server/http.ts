@@ -36,10 +36,7 @@ export function feedbackParam(event: H3Event, name: string) {
 /** Validate route syntax before authorization; resolve resource references afterward. */
 export function feedbackResourceParam(event: H3Event, name: string) {
   const reference = getRouterParam(event, name)
-  if (
-    typeof reference !== 'string' ||
-    (!isUuid(reference) && !/^[A-Za-z0-9_-]{12}$/.test(reference))
-  ) {
+  if (typeof reference !== 'string' || !/^[A-Za-z0-9_-]{12}$/.test(reference)) {
     throw createError({ statusCode: 404, statusMessage: 'Feedback or comment not found.' })
   }
   return reference

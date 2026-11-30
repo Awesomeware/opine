@@ -147,7 +147,7 @@ test('feedback rows preserve the public link, status, and long text on narrow sc
 test('official responses preserve status explanations and stable links without inventing a status change', async ({
   page,
 }) => {
-  const responseId = '00000000-0000-4000-8000-000000000002'
+  const responseId = 'response1234'
   const permalink = `/feedback/grouping1234?response=response1234#response-response1234`
   await page.goto(story('feedback-officialresponse--default'))
   const response = page.getByRole('article')

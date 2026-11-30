@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { localDemoPostIds, seedExampleData } from '../../layers/feedback/server/example-data.ts'
 import { startLocalDemoLogin } from '../../scripts/local-demo.ts'
-import { closeDatabase } from '../../server/db/index.ts'
+import { eq } from 'drizzle-orm'
+import { feedbackPost } from '../../layers/feedback/server/schema.ts'
+import { closeDatabase, getDatabase } from '../../server/db/index.ts'
 import { resetDatabase } from '../../server/db/maintenance.ts'
 
 const databaseUrl = process.env.OPINE_TEST_DATABASE_URL
@@ -15,13 +17,12 @@ test.afterEach(() => resetDatabase(databaseName))
 
 test('local demo login opens populated manager queues and allows moderation', async ({
   page,
-  request,
 }, testInfo) => {
   await seedExampleData({ localDemo: true })
   const publicIds = await Promise.all(
     localDemoPostIds.map(async (id) => {
-      const { post } = await (await request.get(`/api/feedback/posts/${id}`)).json()
-      return post.publicId as string
+      const [post] = await getDatabase().select().from(feedbackPost).where(eq(feedbackPost.id, id))
+      return post!.publicId
     }),
   )
   const login = await startLocalDemoLogin()
@@ -55,7 +56,7 @@ test('local demo login opens populated manager queues and allows moderation', as
     await expect(page.locator(`a[href="/feedback/${publicIds[1]}"]`)).toBeVisible()
     await expect(page.locator(`a[href="/feedback/${publicIds[0]}"]`)).toHaveCount(0)
 
-    await page.goto(`/feedback/${localDemoPostIds[2]}`)
+    await page.goto(`/feedback/${publicIds[2]}`)
     await page.getByRole('button', { name: 'Unlock feedback', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Lock feedback', exact: true })).toBeVisible()
     await expect(page.getByText('Publish an official response', { exact: true })).toBeVisible()
@@ -70,7 +71,7 @@ test('local demo login opens populated manager queues and allows moderation', as
     await page.goto(login.memberUrl)
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(page).toHaveURL('/feedback')
-    await page.goto(`/feedback/${localDemoPostIds[2]}`)
+    await page.goto(`/feedback/${publicIds[2]}`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Moderation', exact: true })).toHaveCount(0)
     await page.goto('/feedback/review')

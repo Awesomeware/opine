@@ -719,7 +719,9 @@ test('public references resolve scoped resources and archived posts remain unava
   })
 
   assert.equal(await resolvePostId(post.publicId), post.id)
-  assert.equal(await resolvePostId(post.id), post.id)
+  assert.equal(await resolvePostId(post.id), undefined)
+  assert.equal(await resolveCommentId(post.id, comment.id), undefined)
+  assert.equal(await resolveResponseId(post.id, response.id), undefined)
   assert.equal(await resolveCommentId(post.id, comment.publicId), comment.id)
   assert.equal(await resolveResponseId(post.id, response.publicId), response.id)
   assert.equal(await resolveCommentId(otherPost.id, comment.publicId), undefined)

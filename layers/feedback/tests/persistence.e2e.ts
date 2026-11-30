@@ -17,18 +17,20 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
 }) => {
   const saved = await readPersistenceFixture()
 
-  const base = `/api/feedback/posts/${saved.postId}`
+  const base = `/api/feedback/posts/${saved.postPublicId}`
 
   const headers = (cookie: typeof saved.authorCookie) => ({
     cookie: `${cookie.name}=${cookie.value}`,
   })
   try {
     await page.goto(
-      `/feedback/${saved.postId}?comment=${saved.commentId}#comment-${saved.commentId}`,
+      `/feedback/${saved.postPublicId}?comment=${saved.commentPublicId}#comment-${saved.commentPublicId}`,
     )
     await expect(page.getByRole('heading', { name: content.title })).toBeVisible()
-    await expect(page.locator(`#comment-${saved.commentId}`)).toContainText(content.editedComment)
-    await expect(page.locator(`#comment-${saved.commentId}`)).toContainText('Edited')
+    await expect(page.locator(`#comment-${saved.commentPublicId}`)).toContainText(
+      content.editedComment,
+    )
+    await expect(page.locator(`#comment-${saved.commentPublicId}`)).toContainText('Edited')
     await expect(page.getByText(content.tagName, { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Agree 1$/ })).toBeDisabled()
     await expect(
@@ -78,9 +80,9 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
       statusResponse: { id: saved.statusResponseId },
     })
     await page.goto(
-      `/feedback/${saved.postId}?contribution=question&response=${saved.statusResponseId}#response-${saved.statusResponseId}`,
+      `/feedback/${saved.postPublicId}?contribution=question&response=${saved.statusResponsePublicId}#response-${saved.statusResponsePublicId}`,
     )
-    await expect(page.locator(`#response-${saved.statusResponseId}`)).toContainText(
+    await expect(page.locator(`#response-${saved.statusResponsePublicId}`)).toContainText(
       content.statusResponse,
     )
     const panel = page.getByRole('region', { name: 'Feedback overview' })
@@ -104,7 +106,7 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
     expect(followerInbox.notifications[0].id).toBe(saved.notificationId)
     expect(followerInbox.notifications[0].readAt).toBeTruthy()
 
-    const lockedBase = `/api/feedback/posts/${saved.lockedPostId}`
+    const lockedBase = `/api/feedback/posts/${saved.lockedPostPublicId}`
     const lockedResponse = await request.get(lockedBase)
     expect(lockedResponse.status()).toBe(200)
     expect((await lockedResponse.json()).post.lockedAt).toBe(saved.lockedAt)
@@ -113,14 +115,16 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
       data: { body: 'Must remain blocked after restart.', type: 'context' },
     })
     expect(lockedWrite.status()).toBe(423)
-    await page.goto(`/feedback/${saved.lockedPostId}`)
+    await page.goto(`/feedback/${saved.lockedPostPublicId}`)
     await expect(
       page.getByText('Locked · Contributions and changes are paused.', { exact: true }),
     ).toBeVisible()
     await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toHaveCount(0)
 
-    expect((await request.get(`/api/feedback/posts/${saved.archivedPostId}`)).status()).toBe(404)
-    await page.goto(`/feedback/${saved.archivedPostId}`)
+    expect((await request.get(`/api/feedback/posts/${saved.archivedPostPublicId}`)).status()).toBe(
+      404,
+    )
+    await page.goto(`/feedback/${saved.archivedPostPublicId}`)
     await expect(page.getByRole('heading', { name: 'Feedback not found' })).toBeVisible()
     const [archived] = await getDatabase()
       .select()

@@ -9,7 +9,7 @@ import { feedbackFailure, feedbackWriteError } from '../../api/errors'
  * Refresh counts after each attempt so an uncertain response does not leave a stale toggle. Mount per account/post.
  * Create within setup so disposal prevents late requests from updating local state.
  */
-export function useFeedbackReactions(props: { postId: string; owner: string | null }) {
+export function useFeedbackReactions(props: { postPublicId: string; owner: string | null }) {
   const route = useRoute()
   const reactions = ref<FeedbackReactions | null>(null)
   const readError = ref('')
@@ -24,7 +24,7 @@ export function useFeedbackReactions(props: { postId: string; owner: string | nu
     const isCurrent = scope.startRequest()
 
     try {
-      const result = await getReactions(props.postId)
+      const result = await getReactions(props.postPublicId)
       if (isCurrent()) {
         reactions.value = result
         readError.value = ''
@@ -51,7 +51,7 @@ export function useFeedbackReactions(props: { postId: string; owner: string | nu
     writeError.value = ''
 
     try {
-      await setReaction(props.postId, payload)
+      await setReaction(props.postPublicId, payload)
       if (!scope.isActive()) {
         return
       }

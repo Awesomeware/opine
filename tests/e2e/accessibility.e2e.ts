@@ -89,21 +89,21 @@ test('inline editors move focus in and return it when cancelled or saved', async
 }) => {
   const fixture = await feedback()
   try {
-    const response = await request.post(`/api/feedback/posts/${fixture.post.id}/comments`, {
+    const response = await request.post(`/api/feedback/posts/${fixture.post.publicId}/comments`, {
       headers: { cookie: fixture.member.cookieHeader, origin: process.env.BETTER_AUTH_URL! },
       data: { body: 'An example to clarify the proposal.', type: 'context' },
     })
     expect(response.status()).toBe(201)
     const comment = await response.json()
     await page.context().addCookies([fixture.member.cookie])
-    await page.goto(`/feedback/${fixture.post.id}`)
+    await page.goto(`/feedback/${fixture.post.publicId}`)
     const editPost = page.getByRole('button', { name: 'Edit feedback', exact: true })
     await activate(editPost)
     await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toBeFocused()
     await activate(page.getByRole('button', { name: 'Cancel edit', exact: true }))
     await expect(editPost).toBeFocused()
 
-    const article = page.locator(`#comment-${comment.id}`)
+    const article = page.locator(`#comment-${comment.publicId}`)
     const editComment = article.getByRole('button', { name: 'Edit comment', exact: true })
     await activate(editComment)
     const body = article.getByRole('textbox', { name: 'Edit comment', exact: true })
@@ -139,7 +139,7 @@ test('keyboard contributions, reactions and filters expose their selected state 
   const fixture = await feedback()
   try {
     await page.context().addCookies([fixture.member.cookie])
-    await page.goto(`/feedback/${fixture.post.id}`)
+    await page.goto(`/feedback/${fixture.post.publicId}`)
     const context = page.getByRole('radio', { name: 'Context or example', exact: true })
     await expect(context).toHaveAttribute('required', '')
     await context.focus()
@@ -186,7 +186,7 @@ test('manager tools support keyboard disclosure, lock focus and archive confirma
   try {
     await page.context().addCookies([fixture.member.cookie])
     await page.setViewportSize({ width: 320, height: 720 })
-    await page.goto(`/feedback/${fixture.post.id}`)
+    await page.goto(`/feedback/${fixture.post.publicId}`)
     const disclosure = page.locator('summary').filter({ hasText: 'Publish an official response' })
     await activate(disclosure)
     await expect(page.getByRole('form', { name: 'Publish official response' })).toBeVisible()

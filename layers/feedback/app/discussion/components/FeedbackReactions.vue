@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useFeedbackReactions } from '../composables/useFeedbackReactions'
 
-const props = defineProps<{ postId: string; owner: string | null; locked: boolean }>()
+const props = defineProps<{ postPublicId: string; owner: string | null; locked: boolean }>()
 const emit = defineEmits<{ contribute: [] }>()
 
 const {

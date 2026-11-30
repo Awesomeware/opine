@@ -34,10 +34,12 @@ test('a typed contribution receives an official outcome and followers can read i
       },
     })
     expect(created.status()).toBe(201)
-    postId = (await created.json()).id
-    const base = `/api/feedback/posts/${postId}`
+    const createdPost = await created.json()
+    postId = createdPost.id
+    const postPublicId = createdPost.publicId
+    const base = `/api/feedback/posts/${postPublicId}`
     await page.context().addCookies([follower.cookie])
-    await page.goto(`/feedback/${postId}`)
+    await page.goto(`/feedback/${postPublicId}`)
     const outcome = page.getByRole('region', { name: 'Feedback overview' })
     await expect(outcome).toContainText('Awaiting initial review')
     await page.getByRole('button', { name: 'Follow updates', exact: true }).click()
@@ -87,7 +89,7 @@ test('a typed contribution receives an official outcome and followers can read i
     await page.evaluate(() => Reflect.set(window, 'opineResponseNavigationMarker', 'same-document'))
     await outcome.getByRole('link', { name: 'Response link', exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`response=${first.publicId}`))
-    await expect(page.locator(`#response-${first.id}`)).toBeVisible()
+    await expect(page.locator(`#response-${first.publicId}`)).toBeVisible()
     expect(await page.evaluate(() => Reflect.get(window, 'opineResponseNavigationMarker'))).toBe(
       'same-document',
     )
@@ -95,7 +97,7 @@ test('a typed contribution receives an official outcome and followers can read i
     await officialFilter.click()
     await expect(officialFilter).toHaveAttribute('aria-pressed', 'true')
     await expect(outcome).toContainText(first.body)
-    await expect(page.locator(`#response-${first.id}`)).toBeVisible()
+    await expect(page.locator(`#response-${first.publicId}`)).toBeVisible()
     await expect(page.locator('article.comment')).toHaveCount(0)
     const contrasts = await page
       .locator('article.official-response')
@@ -158,7 +160,7 @@ test('a typed contribution receives an official outcome and followers can read i
     await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible()
     await page.getByRole('link', { name: /Make group invitations clearer/ }).click()
     await expect(page).toHaveURL(new RegExp(`response=${first.publicId}`))
-    await expect(page.locator(`#response-${first.id}`)).toContainText(first.body)
+    await expect(page.locator(`#response-${first.publicId}`)).toContainText(first.body)
     await page.goto('/feedback/notifications')
     await page.getByRole('button', { name: 'Mark as read', exact: true }).click()
     await expect(page.getByText('No unread notifications.', { exact: true })).toBeVisible()
@@ -171,7 +173,7 @@ test('a typed contribution receives an official outcome and followers can read i
         ).json()
       ).unreadCount,
     ).toBe(0)
-    await page.goto(`/feedback/${postId}`)
+    await page.goto(`/feedback/${postPublicId}`)
     await page.getByRole('button', { name: 'Unfollow updates', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Follow updates', exact: true })).toBeVisible()
 
@@ -215,7 +217,7 @@ test('official writes and private queues enforce roles, origin, ownership, and v
   const cm = await createMember({ roles: ['community-manager'] })
   const admin = await createMember({ roles: ['administrator'] })
   const post = await createFeedbackPost({ authorId: member.user.id })
-  const base = `/api/feedback/posts/${post.id}`
+  const base = `/api/feedback/posts/${post.publicId}`
   try {
     for (const cookie of [member.cookieHeader, admin.cookieHeader]) {
       expect((await request.get('/api/feedback/review', { headers: { cookie } })).status()).toBe(
@@ -278,7 +280,7 @@ test('official writes and private queues enforce roles, origin, ownership, and v
       data: { body: 'An official answer', status: 'answered', version: 1 },
     })
     expect(result.status()).toBe(201)
-    const responseId = (await result.json()).id
+    const responseId = (await result.json()).publicId
     const inbox = await (
       await request.get('/api/feedback/notifications', { headers: { cookie: member.cookieHeader } })
     ).json()
@@ -343,10 +345,10 @@ test('official response uncertainty is resolved by reloading before a later conf
   const cm = await createMember({ roles: ['community-manager'] })
   const otherCm = await createMember({ roles: ['community-manager'] })
   const post = await createFeedbackPost({ authorId: cm.user.id })
-  const base = `/api/feedback/posts/${post.id}`
+  const base = `/api/feedback/posts/${post.publicId}`
   try {
     await page.context().addCookies([cm.cookie])
-    await page.goto(`/feedback/${post.id}`)
+    await page.goto(`/feedback/${post.publicId}`)
     await expect(page.getByLabel('Official response', { exact: true })).toBeHidden()
     await page.getByText('Publish an official response', { exact: true }).click()
     const composer = page.getByRole('form', { name: 'Publish official response' })
@@ -439,7 +441,7 @@ test('an authorized publication can finish after revocation but its retry must a
       headers: headers(manager.cookieHeader),
       data: { body: 'Authorized before access was revoked.', status: 'planned', version: 1 },
     }
-    const endpoint = `/api/feedback/posts/${post.id}/responses`
+    const endpoint = `/api/feedback/posts/${post.publicId}/responses`
     pending = request.post(endpoint, options)
     // The writer has passed the HTTP boundary and is waiting to serialize its mutation.
     await expect
@@ -478,11 +480,11 @@ test('community managers pause contributions, reopen them, and archive feedback 
   const author = await createMember()
   const manager = await createMember({ roles: ['community-manager'] })
   const post = await createFeedbackPost({ authorId: author.user.id })
-  const base = `/api/feedback/posts/${post.id}`
+  const base = `/api/feedback/posts/${post.publicId}`
 
   try {
     await page.context().addCookies([author.cookie])
-    await page.goto(`/feedback/${post.id}`)
+    await page.goto(`/feedback/${post.publicId}`)
     await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Moderation', exact: true })).toHaveCount(0)
     expect(
@@ -527,7 +529,7 @@ test('community managers pause contributions, reopen them, and archive feedback 
     await page.getByRole('button', { name: 'Confirm archive', exact: true }).click()
     await expect(page).toHaveURL('/feedback')
     await expect(page.getByRole('link', { name: post.title, exact: true })).toHaveCount(0)
-    await page.goto(`/feedback/${post.id}`)
+    await page.goto(`/feedback/${post.publicId}`)
     await expect(page.getByRole('heading', { name: 'Feedback not found' })).toBeVisible()
     await page.context().clearCookies()
     await page.reload()
@@ -545,14 +547,14 @@ test('unlocking restores author editing without requiring another post read', as
 
   try {
     await page.context().addCookies([manager.cookie])
-    await page.goto(`/feedback/${post.id}`)
+    await page.goto(`/feedback/${post.publicId}`)
     await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Lock feedback', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Unlock feedback', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toHaveCount(0)
 
     // Confirmed mutation data must remain usable without a successful follow-up read.
-    await page.route(`**/api/feedback/posts/${post.id}`, (route) =>
+    await page.route(`**/api/feedback/posts/${post.publicId}`, (route) =>
       route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
     )
     await page.getByRole('button', { name: 'Unlock feedback', exact: true }).click()

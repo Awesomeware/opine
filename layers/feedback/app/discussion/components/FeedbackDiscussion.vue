@@ -10,7 +10,6 @@ import FeedbackContributionItem from './FeedbackContributionItem.vue'
 import FeedbackCommentComposer from './FeedbackCommentComposer.vue'
 
 const props = defineProps<{
-  postId: string
   postPublicId: string
   owner: string | null
   locked: boolean
@@ -31,7 +30,7 @@ const {
   loadComments,
   retryComments,
   selectFilter,
-} = useFeedbackDiscussion(props.postId)
+} = useFeedbackDiscussion(props.postPublicId)
 const composer = ref<InstanceType<typeof FeedbackCommentComposer> | null>(null)
 const heading = ref<HTMLHeadingElement | null>(null)
 const items = ref<HTMLDivElement | null>(null)
@@ -60,7 +59,7 @@ async function loadMore() {
     // A linked entry can sit outside the page, so resolve the appended entry's visible position.
     const nextEntry = entries.value[previousCount]
     const index = nextEntry ? visibleEntries.value.indexOf(nextEntry) : -1
-    const firstNewItem = items.value?.children.item(index)?.querySelector('article')
+    const firstNewItem = items.value?.children.item(index)
     if (firstNewItem instanceof HTMLElement) {
       firstNewItem.focus()
     }
@@ -128,10 +127,7 @@ defineExpose({ refresh: retryComments, focusComposer })
           tabindex="-1"
           v-if="entry.kind === 'response'"
           :response="entry.response"
-          :linked="
-            route.query.response === entry.response.id ||
-            route.query.response === entry.response.publicId
-          "
+          :linked="route.query.response === entry.response.publicId"
           :outside="
             !entries.some(
               (item) => item.kind === 'response' && item.response.id === entry.response.id,
@@ -145,10 +141,7 @@ defineExpose({ refresh: retryComments, focusComposer })
           v-else
           :comment="entry.comment"
           :owner="owner"
-          :linked="
-            route.query.comment === entry.comment.id ||
-            route.query.comment === entry.comment.publicId
-          "
+          :linked="route.query.comment === entry.comment.publicId"
           :outside="
             target?.id === entry.comment.id &&
             !comments.some((comment) => comment.id === entry.comment.id)
@@ -164,7 +157,6 @@ defineExpose({ refresh: retryComments, focusComposer })
     <FeedbackCommentComposer
       v-if="!locked"
       ref="composer"
-      :post-id="postId"
       :post-public-id="postPublicId"
       :owner="owner"
       :refresh="loadComments"

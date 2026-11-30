@@ -47,7 +47,7 @@ test('prepare explicit persistence state before database and application restart
     201,
   )
 
-  const base = `/api/feedback/posts/${post.id}`
+  const base = `/api/feedback/posts/${post.publicId}`
   await result(
     await request.patch(base, {
       headers: headers(),
@@ -69,7 +69,7 @@ test('prepare explicit persistence state before database and application restart
     201,
   )
   await result(
-    await request.patch(`${base}/comments/${comment.id}`, {
+    await request.patch(`${base}/comments/${comment.publicId}`, {
       headers: headers(),
       data: { body: content.editedComment, type: 'context', version: 1 },
     }),
@@ -129,7 +129,7 @@ test('prepare explicit persistence state before database and application restart
     201,
   )
   const locked = await result(
-    await request.put(`/api/feedback/posts/${lockedPost.id}/lock`, {
+    await request.put(`/api/feedback/posts/${lockedPost.publicId}/lock`, {
       headers: headers(manager.cookieHeader),
       data: { locked: true },
     }),
@@ -145,7 +145,7 @@ test('prepare explicit persistence state before database and application restart
     201,
   )
   await result(
-    await request.post(`/api/feedback/posts/${archivedPost.id}/archive`, {
+    await request.post(`/api/feedback/posts/${archivedPost.publicId}/archive`, {
       headers: headers(manager.cookieHeader),
       data: {},
     }),
@@ -165,6 +165,11 @@ test('prepare explicit persistence state before database and application restart
   expect(savedEvents).toHaveLength(2)
 
   await savePersistenceFixture({
+    postPublicId: post.publicId,
+    lockedPostPublicId: lockedPost.publicId,
+    archivedPostPublicId: archivedPost.publicId,
+    commentPublicId: comment.publicId,
+    statusResponsePublicId: first.publicId,
     postId: post.id,
     lockedPostId: lockedPost.id,
     lockedAt: locked.lockedAt,
@@ -175,7 +180,6 @@ test('prepare explicit persistence state before database and application restart
     userIds: [author.user.id, follower.user.id, manager.user.id],
     authorCookie: author.cookie,
     followerCookie: follower.cookie,
-    commentId: comment.id,
     statusResponseId: first.id,
     latestResponseId: second.id,
     notificationId,

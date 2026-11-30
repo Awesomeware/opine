@@ -10,7 +10,7 @@ import {
 } from '../../../shared/discussion/contribution-types'
 
 /** Separate request streams prevent filter changes from invalidating permalink resolution. */
-export function useFeedbackDiscussion(postId: string) {
+export function useFeedbackDiscussion(postPublicId: string) {
   const route = useRoute()
   const commentsScope = useRequestScope()
   const targetScope = useRequestScope()
@@ -43,7 +43,7 @@ export function useFeedbackDiscussion(postId: string) {
 
     try {
       const page = await getDiscussion(
-        postId,
+        postPublicId,
         selected,
         more ? (nextCursor.value ?? undefined) : undefined,
       )
@@ -72,7 +72,7 @@ export function useFeedbackDiscussion(postId: string) {
     const responseId = route.query.response
     if (typeof responseId === 'string') {
       try {
-        const result = await getLinkedResponse(postId, responseId)
+        const result = await getLinkedResponse(postPublicId, responseId)
         if (!current()) {
           return
         }
@@ -90,7 +90,7 @@ export function useFeedbackDiscussion(postId: string) {
     }
 
     try {
-      const response = await getComment(postId, id)
+      const response = await getComment(postPublicId, id)
       if (!current()) {
         return
       }

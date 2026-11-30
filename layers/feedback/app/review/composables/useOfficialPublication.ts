@@ -8,7 +8,7 @@ import { validateOfficialResponseInput } from '../../../shared/review/input'
 
 /** Keeps publication fields and conflict review scoped to one mounted account/post. */
 export function useOfficialPublication(
-  props: { postId: string; postPublicId: string; owner: string | null },
+  props: { postPublicId: string; owner: string | null },
   published: () => void,
 ) {
   const outcome = ref<FeedbackOutcome | null>(null)
@@ -37,7 +37,7 @@ export function useOfficialPublication(
     const current = outcomeScope.startRequest()
 
     try {
-      const result = await getOutcome(props.postId)
+      const result = await getOutcome(props.postPublicId)
       if (!current()) {
         return
       }
@@ -76,7 +76,7 @@ export function useOfficialPublication(
     message.value = ''
 
     try {
-      const result = await publishResponse(props.postId, parsed.data)
+      const result = await publishResponse(props.postPublicId, parsed.data)
       if (!scope.isActive()) {
         return
       }
@@ -118,7 +118,7 @@ export function useOfficialPublication(
     reviewError.value = ''
 
     try {
-      const result = await getOutcome(props.postId)
+      const result = await getOutcome(props.postPublicId)
       if (current()) {
         latest.value = result
       }

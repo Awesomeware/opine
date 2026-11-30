@@ -4,7 +4,6 @@ import Notice from '../../../../ui/app/components/Notice.vue'
 import { useCommentComposer } from '../composables/useCommentComposer'
 
 const props = defineProps<{
-  postId: string
   postPublicId: string
   owner: string | null
   refresh: () => Promise<void>

@@ -128,8 +128,8 @@ test('list APIs validate query fields before authorization and accept only comma
     '/api/feedback/posts',
     '/api/feedback/review',
     '/api/feedback/notifications',
-    `/api/feedback/posts/${first}/comments`,
-    `/api/feedback/posts/${first}/discussion`,
+    '/api/feedback/posts/examplePost1/comments',
+    '/api/feedback/posts/examplePost1/discussion',
   ]
   for (const endpoint of endpoints) {
     for (const query of ['limit=0', 'limit=1&limit=2', 'unexpected=true', 'cursor=invalid']) {

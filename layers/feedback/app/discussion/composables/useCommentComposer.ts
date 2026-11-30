@@ -8,7 +8,7 @@ import { useRequestScope } from '../../composables/useRequestScope'
 
 /** Owns one mounted account/post form; remount on either change. */
 export function useCommentComposer(
-  props: { postId: string; postPublicId: string; owner: string | null },
+  props: { postPublicId: string; owner: string | null },
   submitted: () => Promise<void>,
 ) {
   const route = useRoute()
@@ -45,7 +45,7 @@ export function useCommentComposer(
     message.value = ''
 
     try {
-      const result = await createComment(props.postId, payload)
+      const result = await createComment(props.postPublicId, payload)
       if (!scope.isActive()) {
         return
       }

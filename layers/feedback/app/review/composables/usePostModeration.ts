@@ -6,7 +6,7 @@ import { archivePost, setPostLock } from '../api/moderation'
 
 /** Own moderation requests for one mounted post/account; emit only confirmed changes. */
 export function usePostModeration(
-  postId: string,
+  postPublicId: string,
   locked: (result: PostLockResult) => void,
   archived: () => void,
 ) {
@@ -22,7 +22,7 @@ export function usePostModeration(
     error.value = ''
 
     try {
-      const result = await setPostLock(postId, value)
+      const result = await setPostLock(postPublicId, value)
       if (scope.isActive()) {
         locked(result)
       }
@@ -45,7 +45,7 @@ export function usePostModeration(
     error.value = ''
 
     try {
-      await archivePost(postId)
+      await archivePost(postPublicId)
       if (scope.isActive()) {
         archived()
       }

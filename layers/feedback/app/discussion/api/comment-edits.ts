@@ -1,14 +1,14 @@
 import type { FeedbackComment } from '../../../shared/discussion/contracts'
 import type { CommentEditInput } from '../../../shared/discussion/input'
 
-export function getComment(postId: string, id: string) {
+export function getComment(postPublicId: string, publicId: string) {
   return $fetch<{ comment: FeedbackComment }>(
-    `/api/feedback/posts/${postId}/comments/${encodeURIComponent(id)}`,
+    `/api/feedback/posts/${postPublicId}/comments/${encodeURIComponent(publicId)}`,
   )
 }
 
-export function editComment(postId: string, id: string, body: CommentEditInput) {
-  return $fetch(`/api/feedback/posts/${postId}/comments/${encodeURIComponent(id)}`, {
+export function editComment(postPublicId: string, publicId: string, body: CommentEditInput) {
+  return $fetch(`/api/feedback/posts/${postPublicId}/comments/${encodeURIComponent(publicId)}`, {
     method: 'PATCH',
     body,
     retry: 0,

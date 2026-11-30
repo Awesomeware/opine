@@ -3,20 +3,24 @@ import type { FeedbackDiscussionPage } from '../../../shared/discussion/contract
 import type { OfficialResponse } from '../../../shared/review/contracts'
 import type { ContributionType } from '../../../shared/discussion/contribution-types'
 
-export function getDiscussion(postId: string, type?: ContributionType | 'team', cursor?: string) {
-  return $fetch<FeedbackDiscussionPage>(`/api/feedback/posts/${postId}/discussion`, {
+export function getDiscussion(
+  postPublicId: string,
+  type?: ContributionType | 'team',
+  cursor?: string,
+) {
+  return $fetch<FeedbackDiscussionPage>(`/api/feedback/posts/${postPublicId}/discussion`, {
     query: { ...(type ? { type } : {}), ...(cursor ? { cursor } : {}) },
   })
 }
 
-export function getLinkedResponse(postId: string, id: string) {
+export function getLinkedResponse(postPublicId: string, publicId: string) {
   return $fetch<{ response: OfficialResponse }>(
-    `/api/feedback/posts/${postId}/responses/${encodeURIComponent(id)}`,
+    `/api/feedback/posts/${postPublicId}/responses/${encodeURIComponent(publicId)}`,
   )
 }
 
-export function createComment(postId: string, body: CommentInput) {
-  return $fetch<{ id: string; publicId: string }>(`/api/feedback/posts/${postId}/comments`, {
+export function createComment(postPublicId: string, body: CommentInput) {
+  return $fetch<{ id: string; publicId: string }>(`/api/feedback/posts/${postPublicId}/comments`, {
     method: 'POST',
     body,
     retry: 0,

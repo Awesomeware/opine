@@ -12,7 +12,7 @@ The author proposal, current status, and latest official response remain visible
 
 ## Public links
 
-Posts, comments, and official responses have stable, case-sensitive 12-character public IDs using URL-safe letters, digits, `_`, and `-`. New links use these IDs, for example `/feedback/R7m_kP2vQ9aB?comment=n4D8s_L2bX0q#comment-n4D8s_L2bX0q`. Existing UUID links remain supported. Resource lookups keep comments and responses scoped to their parent post and enforce the same visibility and authorization rules.
+Posts, comments, and official responses have stable, case-sensitive 12-character public IDs using URL-safe letters, digits, `_`, and `-`. Browser links and API resource paths use these IDs, for example `/feedback/R7m_kP2vQ9aB?comment=n4D8s_L2bX0q#comment-n4D8s_L2bX0q`. UUID resource paths are rejected. Resource lookups keep comments and responses scoped to their parent post and enforce the same visibility and authorization rules.
 
 UUIDs remain the internal primary keys, foreign keys, event references, and pagination tie-breakers. API projections expose `publicId` alongside `id`; discussion and notification projections include the parent's public ID for link construction. Public IDs are generated from nine cryptographically random bytes, enforced by unique indexes and format constraints, and retried on creation collisions. They are identifiers, not access credentials.
 

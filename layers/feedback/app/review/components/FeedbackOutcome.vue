@@ -7,7 +7,6 @@ import { useOfficialPublication } from '../composables/useOfficialPublication'
 import { useFeedbackFollowing } from '../../subscriptions/composables/useFeedbackFollowing'
 
 const props = defineProps<{
-  postId: string
   postPublicId: string
   owner: string | null
   lockedAt: string | null
@@ -115,7 +114,7 @@ async function publishResponse() {
       </div>
       <FeedbackModeration
         v-if="owner && outcome.canModerate"
-        :post-id="postId"
+        :post-public-id="postPublicId"
         :locked-at="lockedAt"
         :autofocus="focusModeration"
         @focused="emit('moderationFocused')"

@@ -3,7 +3,13 @@ import { expect, test } from '@playwright/test'
 import { eq } from 'drizzle-orm'
 import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
-import { feedbackComment, feedbackFollow, feedbackPost, feedbackTag } from '../../server/schema.ts'
+import {
+  feedbackComment,
+  feedbackFollow,
+  feedbackOfficialResponse,
+  feedbackPost,
+  feedbackTag,
+} from '../../server/schema.ts'
 import { createTag, createFeedbackPost } from '../fixtures.ts'
 
 test.afterAll(closeDatabase)
@@ -259,7 +265,7 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
       await expect(selectedTag).not.toBeChecked()
     }
 
-    await page.goto(`/feedback/${post.id}`)
+    await page.goto(`/feedback/${post.publicId}`)
     const contribution = page.getByLabel('Add a comment', { exact: true })
     await page.getByRole('radio', { name: 'Question', exact: true }).check()
     await contribution.fill('An unsent question')
@@ -268,7 +274,7 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
     await page.getByLabel('Status change', { exact: true }).selectOption('planned')
     await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
     await page.getByLabel('Title', { exact: true }).fill('An unsaved title edit')
-    const card = page.locator(`#comment-${comment!.id}`)
+    const card = page.locator(`#comment-${comment!.publicId}`)
     await card.getByRole('button', { name: 'Edit comment', exact: true }).click()
     await card.getByLabel('Edit comment', { exact: true }).fill('An unsaved comment edit')
     await assertNoStoredForms()
@@ -354,6 +360,66 @@ test('public multi-tag filters match either tag and survive history, reload and 
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
     await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, first.id))
     await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, second.id))
+    await member.cleanup()
+  }
+})
+
+test('public resource links reject internal UUIDs', async ({ page, request }) => {
+  const member = await createMember()
+  const database = getDatabase()
+  const post = await createFeedbackPost({ authorId: member.user.id })
+  try {
+    const [comment] = await database
+      .insert(feedbackComment)
+      .values({
+        postId: post.id,
+        authorId: member.user.id,
+        body: 'A linked contribution.',
+        type: 'context',
+      })
+      .returning()
+    const [response] = await database
+      .insert(feedbackOfficialResponse)
+      .values({
+        postId: post.id,
+        authorId: member.user.id,
+        body: 'A linked official response.',
+      })
+      .returning()
+    const base = `/api/feedback/posts/${post.publicId}`
+    for (const path of [
+      base,
+      `${base}/comments/${comment!.publicId}`,
+      `${base}/responses/${response!.publicId}`,
+    ]) {
+      expect((await request.get(path)).status()).toBe(200)
+    }
+    for (const path of [
+      `/api/feedback/posts/${post.id}`,
+      `/api/feedback/posts/${post.id}/comments/${comment!.publicId}`,
+      `${base}/comments/${comment!.id}`,
+      `${base}/responses/${response!.id}`,
+    ]) {
+      expect((await request.get(path)).status()).toBe(404)
+    }
+    await page.goto(
+      `/feedback/${post.publicId}?comment=${comment!.publicId}#comment-${comment!.publicId}`,
+    )
+    await expect(page.locator(`#comment-${comment!.publicId}`)).toContainText(comment!.body)
+    await expect(page.locator(`#comment-${comment!.id}`)).toHaveCount(0)
+    await page.goto(
+      `/feedback/${post.publicId}?response=${response!.publicId}#response-${response!.publicId}`,
+    )
+    await expect(page.locator(`#response-${response!.publicId}`)).toContainText(response!.body)
+    await expect(page.locator(`#response-${response!.id}`)).toHaveCount(0)
+    await page.goto(`/feedback/${post.id}`)
+    await expect(page.getByRole('heading', { name: 'Feedback not found' })).toBeVisible()
+  } finally {
+    await database.delete(feedbackComment).where(eq(feedbackComment.postId, post.id))
+    await database
+      .delete(feedbackOfficialResponse)
+      .where(eq(feedbackOfficialResponse.postId, post.id))
+    await database.delete(feedbackPost).where(eq(feedbackPost.id, post.id))
     await member.cleanup()
   }
 })

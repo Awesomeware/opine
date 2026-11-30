@@ -13,7 +13,7 @@ test('contributions require a type and filter the full discussion while preservi
 }, testInfo) => {
   const member = await createMember()
   const post = await createFeedbackPost({ authorId: member.user.id })
-  const base = `/api/feedback/posts/${post.id}/comments`
+  const base = `/api/feedback/posts/${post.publicId}/comments`
   let releasePage = () => {}
   try {
     await getDatabase()
@@ -57,7 +57,7 @@ test('contributions require a type and filter the full discussion while preservi
       })
       .returning()
     await page.context().addCookies([member.cookie])
-    await page.goto(`/feedback/${post.id}`)
+    await page.goto(`/feedback/${post.publicId}`)
     await expect(page.locator('article.comment')).toHaveCount(20)
     await expect(page.locator('article.comment').first()).toContainText('Unspecified')
     await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
@@ -108,7 +108,7 @@ test('contributions require a type and filter the full discussion while preservi
     const pageFinished = new Promise<void>((resolve) => {
       finished = resolve
     })
-    await page.route(`**/api/feedback/posts/${post.id}/discussion?*`, async (route) => {
+    await page.route(`**/api/feedback/posts/${post.publicId}/discussion?*`, async (route) => {
       const query = new URL(route.request().url()).searchParams
       if (query.get('type') !== 'context' || !query.has('cursor')) return route.continue()
       const response = await route.fetch()
@@ -121,10 +121,10 @@ test('contributions require a type and filter the full discussion while preservi
     await pageStarted
     await page.getByRole('button', { name: 'Questions', exact: true }).click()
     await expect(page.locator('article.comment')).toHaveCount(1)
-    await expect(page.locator(`#comment-${question!.id}`)).toBeVisible()
+    await expect(page.locator(`#comment-${question!.publicId}`)).toBeVisible()
     releasePage()
     await pageFinished
-    await page.unroute(`**/api/feedback/posts/${post.id}/discussion?*`)
+    await page.unroute(`**/api/feedback/posts/${post.publicId}/discussion?*`)
     await expect(page.locator('article.comment')).toHaveCount(1)
     await page.getByRole('button', { name: 'Context', exact: true }).click()
     await expect(page.locator('article.comment')).toHaveCount(20)
@@ -132,15 +132,15 @@ test('contributions require a type and filter the full discussion while preservi
     await expect(page.locator('article.comment')).toHaveCount(22)
     const linked = contexts.at(-1)!
     await page.goto(
-      `/feedback/${post.id}?contribution=question&comment=${linked.id}#comment-${linked.id}`,
+      `/feedback/${post.publicId}?contribution=question&comment=${linked.publicId}#comment-${linked.publicId}`,
     )
-    await expect(page.locator(`#comment-${linked.id}`)).toContainText(linked.body)
-    await expect(page.locator(`#comment-${question!.id}`)).toBeVisible()
+    await expect(page.locator(`#comment-${linked.publicId}`)).toContainText(linked.body)
+    await expect(page.locator(`#comment-${question!.publicId}`)).toBeVisible()
     await page.getByRole('button', { name: 'Suggestions', exact: true }).click()
     await expect(page).toHaveURL(/contribution=suggestion/)
-    await expect(page.locator(`#comment-${linked.id}`)).toBeVisible()
-    await expect(page.locator(`#comment-${suggestion!.id}`)).toBeVisible()
-    await expect(page.locator(`#comment-${question!.id}`)).toHaveCount(0)
+    await expect(page.locator(`#comment-${linked.publicId}`)).toBeVisible()
+    await expect(page.locator(`#comment-${suggestion!.publicId}`)).toBeVisible()
+    await expect(page.locator(`#comment-${question!.publicId}`)).toHaveCount(0)
     await page.setViewportSize({ width: 375, height: 812 })
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -179,20 +179,23 @@ test('reviewing a type conflict saves the choice shown in the editor', async ({
       })
       .returning()
     await page.context().addCookies([member.cookie])
-    await page.goto(`/feedback/${post.id}`)
-    const card = page.locator(`#comment-${comment!.id}`)
+    await page.goto(`/feedback/${post.publicId}`)
+    const card = page.locator(`#comment-${comment!.publicId}`)
     await card.getByRole('button', { name: 'Edit comment', exact: true }).click()
     const editor = card.locator('form')
     await expect(
       editor.getByRole('radio', { name: 'Context or example', exact: true }),
     ).toBeChecked()
-    const changed = await request.patch(`/api/feedback/posts/${post.id}/comments/${comment!.id}`, {
-      headers: {
-        origin: process.env.BETTER_AUTH_URL!,
-        cookie: member.cookieHeader,
+    const changed = await request.patch(
+      `/api/feedback/posts/${post.publicId}/comments/${comment!.publicId}`,
+      {
+        headers: {
+          origin: process.env.BETTER_AUTH_URL!,
+          cookie: member.cookieHeader,
+        },
+        data: { body: comment!.body, type: 'question', version: 1 },
       },
-      data: { body: comment!.body, type: 'question', version: 1 },
-    })
+    )
     expect(changed.status()).toBe(200)
     await editor.getByRole('button', { name: 'Save changes', exact: true }).click()
     await editor.getByRole('button', { name: 'Load latest version', exact: true }).click()
@@ -230,14 +233,14 @@ test('posting resolves its permalink once and filters leave the linked target al
   page.on('request', (request) => {
     if (
       request.method() === 'GET' &&
-      new URL(request.url()).pathname.startsWith(`/api/feedback/posts/${post.id}/comments/`)
+      new URL(request.url()).pathname.startsWith(`/api/feedback/posts/${post.publicId}/comments/`)
     ) {
       targetReads++
     }
   })
   try {
     await page.context().addCookies([member.cookie])
-    await page.goto(`/feedback/${post.id}`)
+    await page.goto(`/feedback/${post.publicId}`)
     await page.getByRole('radio', { name: 'Context or example', exact: true }).check()
     await page.getByLabel('Add a comment', { exact: true }).fill('Permalink request regression')
     const submit = page.getByRole('button', { name: 'Submit comment', exact: true })

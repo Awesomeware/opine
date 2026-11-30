@@ -4,7 +4,7 @@ import { nextTick, onMounted, ref, useId } from 'vue'
 import Button from '../../../../ui/app/components/Button.vue'
 import { usePostModeration } from '../composables/usePostModeration'
 
-const props = defineProps<{ postId: string; lockedAt: string | null; autofocus?: boolean }>()
+const props = defineProps<{ postPublicId: string; lockedAt: string | null; autofocus?: boolean }>()
 const emit = defineEmits<{ locked: [result: PostLockResult]; archived: []; focused: [] }>()
 const confirmingArchive = ref(false)
 const confirmationId = useId()
@@ -13,7 +13,7 @@ const archiveButton = ref<InstanceType<typeof Button> | null>(null)
 const confirmButton = ref<InstanceType<typeof Button> | null>(null)
 
 const { busy, error, setLocked, archive } = usePostModeration(
-  props.postId,
+  props.postPublicId,
   (result) => emit('locked', result),
   () => emit('archived'),
 )

@@ -87,7 +87,7 @@ test('only administrators manage the optional tag catalog, while post ownership 
       },
     })
     expect(created.status()).toBe(201)
-    const postId = (await created.json()).id
+    const postId = (await created.json()).publicId
     expect(
       (
         await request.patch(`/api/feedback/posts/${postId}`, {
@@ -204,8 +204,8 @@ test('optional tags persist after an uncertain submission and author tag-only ed
     })
     expect(untagged.status()).toBe(201)
     expect(
-      (await (await request.get(`/api/feedback/posts/${(await untagged.json()).id}`)).json()).post
-        .tags,
+      (await (await request.get(`/api/feedback/posts/${(await untagged.json()).publicId}`)).json())
+        .post.tags,
     ).toEqual([])
     await page.context().addCookies([author.cookie])
     await page.goto('/feedback/new')

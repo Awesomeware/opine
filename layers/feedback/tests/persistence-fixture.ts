@@ -22,6 +22,11 @@ export const persistenceContent = {
 }
 
 export interface PersistenceFixture {
+  postPublicId: string
+  lockedPostPublicId: string
+  archivedPostPublicId: string
+  commentPublicId: string
+  statusResponsePublicId: string
   postId: string
   lockedPostId: string
   lockedAt: string
@@ -32,7 +37,6 @@ export interface PersistenceFixture {
   userIds: string[]
   authorCookie: { name: string; value: string; url: string }
   followerCookie: { name: string; value: string; url: string }
-  commentId: string
   statusResponseId: string
   latestResponseId: string
   notificationId: string

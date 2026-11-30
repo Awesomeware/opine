@@ -9,7 +9,7 @@ import { getComment, editComment } from '../api/comment-edits'
 
 /** Owns one mounted account/resource edit. Remount on identity changes; closing the form discards unsaved input. */
 export function useCommentEditor(comment: FeedbackComment) {
-  const endpoint = `/api/feedback/posts/${comment.postId}/comments/${comment.id}`
+  const endpoint = `/api/feedback/posts/${comment.postPublicId}/comments/${comment.publicId}`
   const scope = useRequestScope()
   const latestScope = useRequestScope()
   const route = useRoute()
@@ -57,7 +57,7 @@ export function useCommentEditor(comment: FeedbackComment) {
     saving.value = true
 
     try {
-      await editComment(comment.postId, comment.id, parsed.data)
+      await editComment(comment.postPublicId, comment.publicId, parsed.data)
       if (!scope.isActive()) {
         return false
       }
@@ -96,7 +96,7 @@ export function useCommentEditor(comment: FeedbackComment) {
     latestError.value = ''
 
     try {
-      const current = (await getComment(comment.postId, comment.id)).comment
+      const current = (await getComment(comment.postPublicId, comment.publicId)).comment
       if (isCurrent()) {
         latest.value = current
       }
