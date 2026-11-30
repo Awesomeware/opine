@@ -26,13 +26,12 @@ Use [docs/development.md](docs/development.md) for Zed run/debug profiles and [d
 - `pnpm storybook` / `pnpm storybook:build` — develop UI in isolation / build its static catalog.
 - `pnpm storybook:typecheck` — check components and stories independently of Nuxt's generated types.
 - `pnpm test:ui` — build Storybook and run component browser checks without a database.
-- `pnpm feedback:category upsert|enable|disable ...` — operator category configuration; see [feedback setup](docs/feedback.md).
 - `pnpm auth:role grant|revoke <user-id> <role>` — operator role management; see [authentication setup](docs/authentication.md).
 - `pnpm layer:new <name>` — scaffold a feature layer using the installed Nuxt CLI.
 - `pnpm build` / `pnpm preview` — build for production / preview the build.
 - `pnpm db:generate` / `pnpm db:check` — generate migrations / check migration history.
 - `pnpm db:seed` — apply migrations and add repeatable example feedback without replacing existing content.
-- `pnpm db:reset --confirm <database-name>` — erase all application data and restore the default category; see [reset details](README.md#example-data-and-starting-over). Test resets only against disposable databases.
+- `pnpm db:reset --confirm <database-name>` — erase all application data and restore the default tags; see [reset details](README.md#example-data-and-starting-over). Test resets only against disposable databases.
 - `pnpm db:migrate` — apply migrations to the database configured by `DATABASE_URL`.
 - `pnpm backup` / `pnpm restore` — back up installation files and PostgreSQL / restore into an empty database; see [deployment and recovery](docs/deployment.md). These commands use native PostgreSQL connection settings, not `DATABASE_URL`.
 

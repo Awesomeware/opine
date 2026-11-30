@@ -125,7 +125,7 @@ These are possible later additions, not a committed roadmap:
 
 - Community curators, separate volunteer moderator permissions, maintained summaries, source-linked summary points, and highlights.
 - Nested replies, separate conversation threads, and manually featured responses. Typed contributions and discussion filters are included in v1.
-- Tag-based filtering, automatic similar-post suggestions, related or duplicate links, merged counts, and moving discussions.
+- Automatic similar-post suggestions, related or duplicate links, merged counts, and moving discussions.
 - Reports and private report queues, individual comment/official-response hiding and restoration, account suspensions, moderation reasons/action-history UI, and appeals/review-contact workflows.
 - An archive browser and unarchive UI. Archiving retains data but removes it from application views.
 - Assignments, internal notes, saved queues, analytics, popularity feeds, and per-manager read tracking.
