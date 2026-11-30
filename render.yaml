@@ -11,14 +11,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     autoDeployTrigger: checksPass
-    # Match the documentation exclusions in .github/workflows/ci.yml.
-    # config/rules.md is runtime content and must still trigger deployment.
-    buildFilter:
-      ignoredPaths:
-        - '*.md'
-        - 'docs/**'
-        - '**/README.md'
-        - '**/AGENTS.md'
+    # CI skips Markdown-only changes outside config/; zero checks means no deploy.
     preDeployCommand: pnpm db:migrate
     healthCheckPath: /api/ready
     envVars:

@@ -3,24 +3,22 @@ name: CI
 on:
   push:
     branches: [main, render]
-    paths-ignore:
-      - '*.md'
-      - 'docs/**'
-      - '**/README.md'
-      - '**/AGENTS.md'
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'config/**'
   pull_request:
     branches: [main, render]
-    paths-ignore:
-      - '*.md'
-      - 'docs/**'
-      - '**/README.md'
-      - '**/AGENTS.md'
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'config/**'
 
 permissions:
   contents: read
 
-# Keep these documentation exclusions aligned with render.yaml.
-# config/rules.md is runtime content and must still trigger CI.
+# Markdown outside config/ does not affect the application.
+# Render uses checksPass: no workflow run means no automatic deployment.
 # Once triggered, Verify stays unconditional so Render cannot deploy untested code.
 jobs:
   verify:
