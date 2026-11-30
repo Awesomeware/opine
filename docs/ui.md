@@ -119,6 +119,35 @@ Root `app/assets/css/main.css` owns application page/form layout. Shared native 
 
 `FeedbackTagPicker` uses native checkboxes with no default selection. It can retain disabled tags already assigned to a post and expose unavailable saved selections for removal. `FeedbackTags` renders a list of non-interactive `Badge` pills beneath list-row excerpts and on the proposal, distinct from response indicators and discussion filters. Both accept data through props and have isolated stories.
 
+## Compact lists and action menus
+
+Shared component names have no `Ui` prefix. Reuse `Button`, `Badge`, and `Icon`; `IconButton` wraps `Button` with a required accessible `label` and a decorative icon slot. It forwards native button attributes, supports disabled/busy states, and exposes `focus()`.
+
+`Checkbox` is a native checkbox with boolean `v-model`, a required `label`, `hideLabel`, `indeterminate`, and `disabled` props. Native input attributes such as `name`, `value`, and `aria-describedby` reach the input. `hideLabel` visually hides the label without removing its accessible name. The parent calculates select-all state and clears `indeterminate` after user input. The component exposes `focus()`.
+
+`Menu` composes action items through its default slot. Use `MenuItem` with `@select` and optional `disabled`, and `MenuSeparator` between groups. The default trigger is an ellipsis `IconButton`; supply a resource-specific `label` when several menus appear on a page. For a custom trigger, bind the scoped slot's `props` to one native button or a component that forwards native button attributes and events:
+
+```vue
+<Menu>
+  <template #trigger="{ props }">
+    <IconButton v-bind="props" label="Actions for this item">
+      <Icon name="ellipsis" />
+    </IconButton>
+  </template>
+
+  <MenuItem @select="rename">Rename</MenuItem>
+  <MenuItem disabled>Duplicate</MenuItem>
+  <MenuSeparator />
+  <MenuItem @select="archive">Archive</MenuItem>
+</Menu>
+```
+
+The menu follows the [menu-button keyboard pattern](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/): Enter/Space opens it, arrows navigate, Home/End jump, a printable character finds the next matching item, Escape returns to the trigger, and Tab leaves in normal document order. Disabled items remain focusable but cannot activate. Outside clicks/focus dismiss the menu without stealing focus from another control. Selection closes the menu and restores trigger focus **before** emitting, so the caller can deliberately move focus elsewhere. Menus are teleported to the document body and positioned within the viewport, including inside clipped list containers. This is a flat action menu with nested Vue children, not hierarchical submenus or a right-click context-menu system.
+
+`ListPanel` renders a titled section and semantic `ul`, with optional description and `toolbar`, `footer`, `empty`, and `loading` slots. Its default slot contains `ListRow` children. Set `empty` explicitly; `loading` can display progress while retaining existing rows. `headingLevel` defaults to 2. `ListRow` renders an `li` with `selection`, `title`, `badges`, `metadata`, and `actions` slots; `selected` changes its visual treatment. Supply a real link in the title slot and a labeled checkbox in selection. Neither the row nor the panel handles navigation, fetching, or selection itself.
+
+`SelectionToolbar` displays `count`, an `actions` slot, and a clear-selection button emitting `clear`. Its `disabled` prop affects that clear button; callers also disable their slotted actions when needed. The caller decides when the toolbar appears and restores focus to a stable control if clearing selection removes it. The composed `ListPanel` story demonstrates selection, mixed select-all state, per-row menus, and bulk actions entirely with local state. Product review states and comment-count meanings belong in feature components, not these primitives.
+
 ## Accessibility
 
 Use native HTML first. Follow the [W3C page structure](https://www.w3.org/WAI/tutorials/page-structure/regions/) and [forms guidance](https://www.w3.org/WAI/tutorials/forms/labels/):

@@ -5,3 +5,5 @@ const meta = { title: 'UI/Icon', component: Icon, args: { name: 'context' } } sa
 >
 export default meta
 export const Default: StoryObj<typeof meta> = {}
+
+export const Ellipsis: StoryObj<typeof meta> = { args: { name: 'ellipsis' } }

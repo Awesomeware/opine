@@ -9,6 +9,7 @@ defineProps<{
     | 'suggestion'
     | 'question'
     | 'search'
+    | 'ellipsis'
 }>()
 
 const paths = {
@@ -19,6 +20,7 @@ const paths = {
   'different-view': 'M12 3v18M6 21h12M4 7h16M5 7l-4 8h8L5 7Zm14 0-4 8h8l-4-8Z',
   suggestion: 'M9 18h6m-6 3h6M8 15c0-3-3-3-3-7a7 7 0 0 1 14 0c0 4-3 4-3 7v1H8v-1Z',
   question: 'M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3m0 3h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z',
+  ellipsis: 'M5 12h.01M12 12h.01M19 12h.01',
   search: 'm21 21-6-6M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
 }
 </script>
@@ -33,7 +35,7 @@ const paths = {
     stroke-linejoin="round"
     aria-hidden="true"
   >
-    <path :d="paths[name]" />
+    <path :d="paths[name]" :stroke-width="name === 'ellipsis' ? 3 : undefined" />
   </svg>
 </template>
 <style scoped>
