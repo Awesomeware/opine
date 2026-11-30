@@ -8,7 +8,30 @@ The feature-layer structure is broadly sound. Nitro handlers generally validate 
 
 The main problems are deployment safety, request resource limits, and client state coordination. Some passing tests exercise individual operations without covering the ordering of multiple reads, mutations, pagination, and failed refreshes. Fix those behavior gaps before undertaking further structural cleanup.
 
-Priorities below mean: **P1** — address before the next public deployment; **P2** — correctness or operational reliability fixes; **P3** — documentation/maintenance. Findings are based on inspected code; runtime reproductions are identified explicitly. This is a review report, not a record of implemented fixes.
+Priorities below mean: **P1** — address before the next public deployment; **P2** — correctness or operational reliability fixes; **P3** — documentation/maintenance. Findings are based on inspected code; runtime reproductions are identified explicitly. The findings below retain the original review evidence; implementation status is recorded here.
+
+## Implementation status
+
+R1 and R3–R10 are implemented with the approved product amendments described below. R2 remains deliberately deferred; deployment configuration is unchanged. The original findings and suggested fixes below are historical evidence, not the current product contract; [feedback rules](docs/feedback.md) describe the resulting behavior.
+
+- R1: feedback mutation bodies are capped at 128 KiB before parsing, including chunked input.
+- R3: official responses are independent append-only publications. Per the agreed simplification, post/comment edits use the latest authorized save; their numeric versions and conflict UI are removed. Tag administration retains version checks.
+- R4: the approved replacement removes review acknowledgements entirely. Managers optionally set Needs action / Resolved labels, individually or in bulk. Labels never change automatically, and an independent manager-only count shows member comments since the latest official response. No review mode, checkpoint, or mandatory discussion loading remains.
+- R5: authentication initializes at startup; readiness checks this release's required migration and schema columns, allowing later compatible migrations.
+- R6: access loading, denial, and errors are distinct; failed access checks can be retried.
+- R7–R8: confirmed mutations update local saved state immediately. Uncertain toggle results disable actions until reconciliation succeeds.
+- R9: failed backup/restore operations retain private diagnostic files and identify the failed phase.
+- R10: journeys and canonical requirements describe official responses and private review, with the amended editing behavior.
+
+### Verification
+
+The final implementation passed 50 unit tests, 73 disposable-database integration tests, 57 production-browser journeys (including restart persistence), and 26 Storybook component tests. Application and Storybook typechecks, lint, formatting, migration-history checks, and the production build passed. The deployment image built and passed its isolated migration, seed, readiness, authentication, and public-route smoke checks. The local development database was backed up and migrated; these changes have not been pushed or deployed.
+
+### Proposed R2 approach (not implemented)
+
+Use a controlled maintenance release for the incompatible migrations already in this branch, including `0012`, `0013`, and `0014`. Before pushing a deployable revision, disable automatic deployment. Stop traffic and the old application, take and verify a restorable backup, apply migrations once, then start the tested new revision. Resume traffic only after readiness and representative authenticated/public route checks pass. If migration or startup fails, keep traffic stopped; restore the backup into an empty database and start the matching previous revision. Rolling back application code alone is insufficient.
+
+For subsequent releases, classify migrations before deployment: additive changes that preserve old-revision operation may use the normal rolling workflow; destructive changes require either this maintenance procedure or a separately staged expand/migrate/contract release. Encode that gate in the deployment workflow and document the operator steps before re-enabling automatic deploys. This task does not change Render settings or push the branch.
 
 ## Findings
 

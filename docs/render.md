@@ -42,7 +42,7 @@ The deployment sequence is image build, migrations, then application startup. Re
 
 Redeploying an earlier commit does not undo database changes; follow the [migration guide](migrations.md).
 
-`/api/ready` checks database connectivity. Render's [health checks](https://render.com/docs/health-checks) gate new deployments and continue checking running instances, restarting unhealthy ones. Configure failure notifications and external uptime monitoring as well. Verify `/api/health`, `/api/ready`, `/rules` and public feedback through the actual HTTPS origin.
+`/api/ready` checks authentication initialization, the required migration record, and the mapped database tables and columns. Later compatible migrations are allowed. Missing authentication configuration fails startup; an unavailable or incomplete database returns 503. Render's [health checks](https://render.com/docs/health-checks) gate new deployments and continue checking running instances, restarting unhealthy ones. Configure failure notifications and external uptime monitoring as well. Verify `/api/health`, `/api/ready`, `/rules` and public feedback through the actual HTTPS origin.
 
 After accepting the deployment, merge into `main` and change the Blueprint's service branch to `main`. Also change the Blueprint's own tracked branch in Render and verify the first deployment from `main`. Do not leave the service tracking the experimental branch after the switch.
 
@@ -69,7 +69,7 @@ After deployment, open the **opine web service → Shell** in Render and run:
 pnpm db:seed
 ```
 
-This explicitly adds three fictional discussions: gear-upgrade previews, class labels for multiclass abilities, and preparation for small raids. They include eight typed comments and three fictional official responses across two posts, with private reviewed and awaiting-review examples. Their game themes draw on the [official game overview](https://www.everquestlegends.com/home); they are not reports of actual bugs or promises from the game team.
+This explicitly adds three fictional discussions: gear-upgrade previews, class labels for multiclass abilities, and preparation for small raids. They include eight typed comments and three fictional official responses across two posts, with optional private labels for manager exploration. Their game themes draw on the [official game overview](https://www.everquestlegends.com/home); they are not reports of actual bugs or promises from the game team.
 
 Refresh `/feedback` to see them. The command uses the service's existing private database connection, applies pending migrations and preserves real accounts and contributions. Repeated runs do not duplicate examples or overwrite edits. If an older seed was already applied, its examples remain unchanged. Example accounts cannot sign in and their notifications do not go to real users. Archive unwanted example posts with your own community-manager account; do not reset the deployed database to remove examples.
 
@@ -88,3 +88,9 @@ Before the public pilot, record hosted CI/deployment success, a recovery rehears
 ## Private review migration
 
 Migration `0012` removes public status columns and introduces separate private review tracking. It preserves proposal/comment/response contents, public IDs, follows, notifications and event records. Existing posts start awaiting review; earlier status labels are not treated as review decisions. The new code and schema must be deployed together: the old application cannot run against the migrated schema. Take a backup before deployment; restoring removed status metadata requires that backup. Local installations run `pnpm db:migrate` before restarting the app.
+
+The subsequent review simplification removes edit/review versions and replaces acknowledgement tracking with optional private labels. Existing review acknowledgements are not inferred to mean Needs action or Resolved; migrated posts start unlabelled. This is another incompatible schema change. R2 in [the codebase review](../REVIEW.md) remains open: the current automatic deployment configuration has not been changed to enforce a safe maintenance rollout. Do not treat successful local checks or readiness probes as that deployment gate.
+
+## Historical hosted verification
+
+Revision `4b11191` on `render` passed [GitHub Actions run 46507077345](https://github.com/Awesomeware/opine/actions/runs/46507077345) and reached a successful [Render deployment](https://dashboard.render.com/web/srv-dc0ulkvf3r2c73b0joi0/deploys/dep-dc6trvqvcj2c73f9pfo0). At that revision the HTTPS readiness endpoint and public feedback reads passed, public-ID links worked, and UUID resource links returned 404. This records the hosted CI-to-deployment integration for that revision only. It does not claim that later review-model changes have been deployed, that incompatible migrations are safe during overlapping deployment, or that the remaining pilot checks in [TODO #10](TODO.md#10-complete-final-deployment-and-retention-checks) are complete.

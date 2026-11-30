@@ -85,7 +85,7 @@ server {
 
 Replace the hostname and certificate paths, validate with `sudo nginx -t`, then reload nginx. Arrange certificate renewal and alert on renewal failures. Configure per-client request limits at the trusted proxy, particularly for `/api/auth/`. Opine deliberately uses the socket address for authentication rate limits, so all proxied clients share its application bucket; forwarding headers do not change that. Tune the shared allowance for expected traffic and retain proxy limits. See [sign-in limits](authentication.md#sign-in-rate-limits).
 
-Check `/api/health` for process liveness and `/api/ready` for database readiness through HTTPS. Readiness should return HTTP 200 with `{"status":"ok"}`. A passing readiness check does not prove Discord OAuth: the real deployed sign-in, reload and sign-out check remains in [TODO #10](TODO.md#10-complete-final-deployment-and-retention-checks).
+Check `/api/health` for process liveness and `/api/ready` for authentication and database readiness through HTTPS. Startup validates mandatory auth configuration. Readiness checks that this release's required migration is present and its mapped tables and columns are usable; later compatible migrations are allowed. Readiness should return HTTP 200 with `{"status":"ok"}`. A passing readiness check does not prove Discord OAuth: the real deployed sign-in, reload and sign-out check remains in [TODO #10](TODO.md#10-complete-final-deployment-and-retention-checks).
 
 This deployment follows Nuxt's [Node server deployment](https://nuxt.com/docs/4.x/getting-started/deployment) and nginx's [proxy directives](https://nginx.org/en/docs/http/ngx_http_proxy_module.html).
 
@@ -145,3 +145,7 @@ Successful local recovery drill on **2026-11-21**, using PostgreSQL server and c
 - A separate production-build smoke rehearsal started `.output/server/index.mjs` from the restored installation directory with its copied `.env` and updated database URL. HTTP checks passed: readiness 200, restored community settings/rules, authenticated identity and roles, readable locked feedback, locked comment creation rejected with 423, and archived feedback returning 404. The process and temporary databases/files were then removed.
 
 The automated record checks remain part of the database suite. Repeat the production smoke steps above when rehearsing a particular deployment. This local drill does not validate a real HTTPS proxy or Discord consent round trip; those deployed checks remain in #10.
+
+### Backup and restore diagnostics
+
+Failed PostgreSQL operations report their phase and the path to a private diagnostic file (mode `0600`) in the temporary directory. Inspect that file for the underlying error; it may contain private database details. Remove it after diagnosis. Successful commands remove their temporary diagnostics.

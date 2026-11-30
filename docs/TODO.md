@@ -37,7 +37,7 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 - [x] Implement adding, changing, and removing Agree / Disagree reactions.
 - [x] Enforce one reaction per user per post with database constraints.
 - [x] Add author editing with an Edited indicator and no retained text history.
-- [x] Detect conflicting edits and handle uncertain responses without automatic mutation retries; enforce post cooldowns using existing timestamps.
+- [x] Apply confirmed edits immediately and handle uncertain responses without automatic mutation retries; enforce post cooldowns using existing timestamps.
 
 ## 4a. Structure participation
 
@@ -53,13 +53,13 @@ The participation foundation and structured contributions are implemented.
 
 ## 5. Make the team response and outcome explicit
 
-- [x] Add the oldest-first review queue, tag and private queue filters, and member follow-up tracking.
+- [x] Add a shared manager queue with tag/label filters, selectable sorting, and informational member-comment counts since the latest official response.
 - [x] Add explicit official responses, distinct from ordinary typed contributions even when authored by a CM.
 - [x] Present the proposal, an official-response indicator and latest official-response panel, then community contributions; show clearly when feedback has no official response without exposing private review progress.
 - [x] Add Official responses to the discussion filters and include official responses in All; keep the featured response visible regardless of filter.
-- [x] Keep review checkpoints private and require explicit manager actions to mark initial review or follow-up handled.
+- [x] Keep optional Needs action / Resolved labels and comments-since-response counts private. Support individual and bulk label changes, label filters and queue sorts; comments and publication never change labels.
 - [x] Add follow/unfollow controls and notifications so players can see the outcome.
-- [x] Verify the full journey from a typed contribution to acknowledgement, official response, and follower notification, including the distinction between ordinary CM comments and official responses.
+- [x] Verify the journey from typed contributions to independent private labels, official responses, and follower notifications, including the distinction between ordinary CM comments and official responses.
 
 Discussion filters organize one flat discussion. See [deferred work](#deferred-and-outside-the-current-release) for excluded features.
 
@@ -77,7 +77,7 @@ Discussion filters organize one flat discussion. See [deferred work](#deferred-a
 
 - [x] Add admin-defined tags and optional post assignments, with the thirteen EQ: Legends tags and optional decorative icons.
 - [x] Let administrators create, rename, set or clear icons, disable, and re-enable tags.
-- [x] Let authors select tags on creation and edit, with conflict protection and clear handling of uncertain responses; form state is not persisted.
+- [x] Let authors select tags on creation and edit, with latest-save semantics and clear handling of uncertain responses; form state is not persisted.
 - [x] Display tags in feedback rows and detail views using the existing visual direction.
 - [x] Verify authorization, migrations, reset/seed behavior, isolated controls, and full journeys.
 
@@ -122,7 +122,7 @@ Covers deployment and recovery work in V1-T01, T03 and T09–T11. Final deployed
 Required before a public pilot. Completes the Render deployment setup, deployed checks and operator retention work, including V1-T13. See [Render deployment](render.md) for setup and deployment boundaries.
 
 - [x] Add a reproducible application image, Render Blueprint, deployment guide and GitHub CI workflow on the `render` branch.
-- [ ] Apply the Render Blueprint with the connected GitHub repository and source branch `render`, enable After CI Checks Pass, and observe successful hosted CI and deployment. Local checks do not prove these integrations.
+- [x] Apply the Render Blueprint with the connected GitHub repository and source branch `render`, enable After CI Checks Pass, and observe successful hosted CI and deployment. Verified historically at `4b11191`; see [hosted evidence](render.md#historical-hosted-verification). This does not deploy or validate subsequent changes; the incompatible-migration rollout remains deferred under R2 in [REVIEW.md](../REVIEW.md).
 - [ ] Configure PostgreSQL recovery, retain installation secrets/configuration, rehearse restoration and verify monitoring and spending alerts before public use.
 - [ ] Verify Discord sign-in, session reload and sign-out on the deployed HTTPS origin; automated provider fixtures do not replace this check.
 - [ ] Verify operational error reporting does not expose credentials or archived content.
@@ -155,4 +155,4 @@ The canonical product exclusions are in [Explicitly deferred](../requirements.md
 - Attachments, rich text, profile/branding editors, application-level exports and multi-community hosting.
 - Bug-report diagnostics, persisted drafts/offline replay, a separate mobile redesign and self-service account deletion.
 
-CI and the documented deployment workflow are included in the Render deployment. A successful hosted run and the deployed checks above remain outstanding; local checks, accessibility verification, backups and a demonstrated restoration still apply.
+CI and the documented deployment workflow are included in the Render deployment. A historical hosted run is recorded above; the remaining deployed checks and safe rollout of subsequent schema changes remain outstanding; local checks, accessibility verification, backups and a demonstrated restoration still apply.

@@ -7,34 +7,34 @@ These describe release acceptance, not a claim that every journey is already imp
 ## Discover feedback
 
 - V1-J01: As a visitor, I can browse recent feedback and read posts, comments, and official responses without signing in.
-- V1-J02: As a visitor, I can search feedback and filter it by tag or status before deciding whether to post.
+- V1-J02: As a visitor, I can search feedback and filter it by tags before deciding whether to post.
 - V1-J03: As a visitor, I can open a shared link to a post, comment, or official response and understand its context.
 
 ## Contribute to feedback
 
 - V1-J04: As a community member, I can sign in with Discord and submit a title, my feedback, optional tags, and an optional suggested improvement without supplying bug-report metadata.
-- V1-J05: As a community member, I can edit my own post text and tags or ordinary comment, with an Edited indicator and protection against conflicting edits, without retaining previous text.
+- V1-J05: As a community member, I can edit my own post text and tags or ordinary comment, with an Edited indicator and latest-save behavior, without retaining previous text.
 - V1-J06: As a community member, I can choose, change, or remove one Agree / Disagree reaction on a post, with separate counts and no effect on visibility or ranking.
 - V1-J07: As a community member, I can explicitly choose Context or example, Different view, Suggestion, or Question, see guidance for that choice, and add a flat contribution displaying its type.
 - V1-J08: As a visitor, I can read All contributions chronologically or filter by Context, Different views, Suggestions, Questions, or Official responses, including results beyond the first page.
 
 ## Follow the outcome
 
-- V1-J09: As a visitor, I can distinguish the author's proposal, current status, and latest visible official response without reading the entire discussion, see when acknowledgement is still pending, and distinguish planned, delivered, declined, and explanation-only outcomes.
+- V1-J09: As a visitor, I can distinguish the author's proposal and latest official response, and follow an Official response indicator without receiving internal review data.
 - V1-J10: As a community member, I automatically follow my new posts and can follow or unfollow any post.
-- V1-J11: As a follower, I can receive an in-platform notification for an official response and any accompanying status change, open the response directly, and mark the notification as read.
+- V1-J11: As a follower, I can receive an in-platform notification for an official response, open the response directly, and mark the notification as read.
 
 ## Manage and respond to feedback
 
-- V1-J12: As a community manager, I can work through New posts oldest first and filter the queue by tag or status.
-- V1-J13: As a community manager, I can find posts where players have added comments since the latest official response, without personal read tracking or assignments.
+- V1-J12: As a community manager, I can browse All feedback by default, filter by tags and optional private label, and sort oldest first, by newest activity, or by most comments.
+- V1-J13: As a community manager, I can see how many member comments arrived after the latest official response, independently of a post's optional label. A post without an official response has no count baseline.
 - V1-J15: As a community manager, I can explicitly publish an official response that appears above the discussion, including a focused question when I need more examples. I can also participate through ordinary comments without an official badge.
-- V1-J16: As a community manager, I can change a post's status with an accompanying official explanation, revisit any outcome, and leave discussion open. Earlier responses and status changes remain accessible; a correction uses a new official response.
+- V1-J16: As a community manager, I can set or remove Needs action and Resolved labels individually or in bulk without a required review mode. Comments and publication never change those labels. Earlier official responses remain accessible; a correction uses a new response.
 
 ## Moderate and administer
 
 - V1-J17: As a reader, I can read community rules and recognize a locked post; its existing content remains available while new contributions and edits are disabled.
-- V1-J18: As a community manager, I can lock and unlock a feedback post to stop or resume edits, comments, reactions and official workflow changes.
+- V1-J18: As a community manager, I can lock and unlock a feedback post to stop or resume edits, comments, reactions and official publications.
 - V1-J19: As a community manager, I can archive a feedback post so it and its discussion disappear from application views, direct links, review queues and notifications. The data remains stored, but there is no unarchive UI.
 - V1-J20: As an administrator, I can grant and revoke privileged roles without automatically making my own contributions official.
 - V1-J21: As an administrator, I can configure the installation's name, rules and community link through the [documented configuration mechanism](docs/community.md), with public rules available without signing in.
@@ -50,10 +50,10 @@ These describe release acceptance, not a claim that every journey is already imp
 
 1. A player follows a link from Discord, searches existing feedback, and signs in with Discord to submit feedback if it is not already represented.
 2. Other players explicitly choose types to add context, a different view, a suggestion, and a question. Readers filter these contributions; optional Agree / Disagree reactions remain secondary.
-3. A CM finds the post in the New queue and explicitly publishes an official response, changing its status if appropriate. The proposal, status, and featured official response remain distinct while readers filter the discussion, including Official responses.
-4. The author and other followers receive one notification for the official update.
-5. New player comments after that response bring the post into the CM follow-up filter.
-6. The CM records the outcome with an explanation, distinguishing a planned or delivered change from a declined change or an explanation-only answer.
+3. A CM finds the post in the default All queue, filters to Unlabelled, and sets Needs action. Repeat with selected posts in bulk. Try the three sorts. Labels are optional and require no discussion-loading or acknowledgement step; changing them does not publish or notify.
+4. A CM publishes an official response. The author and other followers receive one notification. The proposal and featured response remain distinct while readers filter the public discussion. Multiple managers may publish independent responses.
+5. After the official response, add a player comment and verify the manager-only comments-since-response count increases while the label stays unchanged. Set Resolved, add another comment, and verify it stays Resolved. Publish another official response: the label still stays unchanged and the count uses the new response baseline. On a post without an official response, verify the count is unavailable rather than zero.
+6. As an anonymous reader, member, administrator without the manager role, and revoked manager, inspect API responses: none contain private labels, comments-since-response counts, or manager queue data. Private individual and bulk label endpoints reject those callers. Also verify a manager receives no private data through public endpoints.
 7. A CM locks the post. Readers can still view the discussion and manage following, but attempts to edit, comment, react or publish official updates are rejected. The CM unlocks it and those actions become available again.
 8. A CM archives the post. Verify it and its related content disappear from public and CM queries, shared links and notifications, including unread counts. No follower alert is generated, no new interaction is accepted, and the underlying records remain stored.
 
