@@ -130,7 +130,7 @@ async function loadMore() {
     <Button @click="load()">Retry queue</Button>
   </Notice>
   <Notice v-if="writeError" class="queue-notice" role="alert">{{ writeError }}</Notice>
-  <p v-if="message" role="status">{{ message }}</p>
+  <p class="queue-announcement" role="status">{{ message }}</p>
   <div ref="queue" class="queue-results">
     <ListPanel
       ref="panel"
@@ -201,6 +201,18 @@ async function loadMore() {
 </template>
 
 <style scoped>
+.queue-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .queue-intro {
   color: var(--color-text-muted);
   margin: 0 0 24px;
