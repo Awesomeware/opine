@@ -75,7 +75,7 @@ For managed hosting, see [Render deployment](docs/render.md) on branch `render`.
 | `pnpm preview`                                        | Preview the production build locally.                              |
 | `pnpm db:generate`                                    | Generate SQL migrations after adding or changing the schema.       |
 | `pnpm db:seed`                                        | Add repeatable example feedback without login access.              |
-| `pnpm db:seed:local`                                  | Seed local manager scenarios and print temporary demo login links. |
+| `pnpm db:seed --local`                                | Seed local manager scenarios and print temporary demo login links. |
 | `pnpm db:migrate`                                     | Apply committed migrations using `DATABASE_URL`.                   |
 | `pnpm backup <installation-dir> <new-backup-dir>`     | Back up PostgreSQL and installation configuration.                 |
 | `pnpm restore <backup-dir> --confirm <database-name>` | Restore into an empty PostgreSQL database.                         |
@@ -110,14 +110,14 @@ Open <http://localhost:3000/feedback>. The command applies pending migrations an
 
 ### Local manager demo
 
-Use `pnpm db:seed:local` to explore management without a Discord account. It adds the regular examples plus three local scenarios: a new post awaiting review, a reviewed post with a later member question in the follow-up queue, and a locked post ready to unlock. Existing content, role changes and moderation decisions are preserved on repeat runs.
+Use `pnpm db:seed --local` to explore management without a Discord account. It adds the regular examples plus three local scenarios: a new post awaiting review, a reviewed post with a later member question in the follow-up queue, and a locked post ready to unlock. Existing content, role changes and moderation decisions are preserved on repeat runs.
 
 Set up `.env` from `.env.example` with a loopback `DATABASE_URL` and `BETTER_AUTH_URL=http://localhost:3000`. Set `BETTER_AUTH_SECRET` to the output of `openssl rand -base64 32`. For this local demo, `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` may both be `local-demo`; real Discord sign-in needs real credentials. The app and seed command must use the same environment.
 
 ```sh
 pnpm dev:local
 # In a second terminal:
-pnpm db:seed:local
+pnpm db:seed --local
 ```
 
 Open the printed **manager** link and confirm sign-in as Morgan. You land in `/feedback/review`: the default New queue has posts awaiting review; choose all statuses and the follow-up filter to find the later member question. Open a post to publish an official response, change its status, lock/unlock it or archive it. Select Planned to find the pre-locked example. Morgan has the community-manager role, which permits official actions but does not grant administrator access.

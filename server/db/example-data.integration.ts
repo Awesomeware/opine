@@ -266,6 +266,8 @@ test('CLI seed migrates a fresh database while invalid or unconfirmed commands l
       [],
       ['unknown'],
       ['seed', 'unexpected'],
+      ['seed', '--local', 'unexpected'],
+      ['seed', '--unknown'],
       ['reset'],
       ['reset', '--confirm', 'wrong'],
     ]) {

@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import { after, afterEach, test } from 'node:test'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import { createAuth } from '../layers/auth/server/auth.ts'
 import { getAccess } from '../layers/auth/server/access.ts'
 import { setUserRole } from '../layers/auth/server/roles.ts'
 import { session } from '../layers/auth/server/schema.ts'
+import { feedbackPost } from '../layers/feedback/server/schema.ts'
 import { seedExampleData } from '../layers/feedback/server/example-data.ts'
 import { closeDatabase, getDatabase } from '../server/db/index.ts'
 import { resetDatabase } from '../server/db/maintenance.ts'
@@ -117,4 +121,54 @@ test('demo login preserves revoked roles and expires unused links', async (t) =>
   assert.equal(expired.status, 404)
   await expired.text()
   assert.equal((await getDatabase().select().from(session)).length, 0)
+})
+
+test('local seed CLI adds scenarios, issues a working login and shuts down cleanly', async () => {
+  const child = spawn(process.execPath, ['scripts/database.ts', 'seed', '--local'], {
+    cwd: fileURLToPath(new URL('../', import.meta.url)),
+    env: { ...process.env, NODE_ENV: 'development' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  const closed = once(child, 'close')
+  try {
+    const loginUrl = await new Promise<string>((resolve, reject) => {
+      let output = ''
+      const timeout = setTimeout(
+        () => reject(new Error('Local seed CLI did not become ready.')),
+        15_000,
+      )
+      child.stdout.on('data', (chunk: Buffer) => {
+        output += chunk.toString()
+        const match = output.match(/Manager login: (http:\/\/[^\s]+)/)
+        if (match) {
+          clearTimeout(timeout)
+          resolve(match[1]!)
+        }
+      })
+      child.once('error', (error) => {
+        clearTimeout(timeout)
+        reject(error)
+      })
+      child.once('close', () => {
+        clearTimeout(timeout)
+        reject(new Error('Local seed CLI exited before login.'))
+      })
+    })
+    assert.equal((await getDatabase().select().from(feedbackPost)).length, 6)
+    const response = await fetch(loginUrl, {
+      method: 'POST',
+      headers: { origin: new URL(loginUrl).origin },
+      redirect: 'manual',
+    })
+    assert.equal(response.status, 303)
+    const cookie = response.headers
+      .getSetCookie()
+      .map((value) => value.split(';')[0])
+      .join('; ')
+    assert.equal((await getAccess(new Headers({ cookie })))?.user.id, 'opine-example-morgan')
+  } finally {
+    child.kill('SIGINT')
+    const [code] = await closed
+    assert.equal(code, 0)
+  }
 })
