@@ -10,6 +10,7 @@ export const suites: Record<'integration' | 'e2e', TestSuite[]> = {
         'server/db/db.integration.ts',
         'server/db/example-data.integration.ts',
         'server/db/backup.integration.ts',
+        'scripts/local-demo.integration.ts',
       ],
     },
     { name: 'authentication', files: ['layers/auth/server/auth.integration.ts'] },
@@ -26,6 +27,7 @@ export const suites: Record<'integration' | 'e2e', TestSuite[]> = {
     },
   ],
   e2e: [
+    { name: 'local-demo', files: ['tests/e2e/local-demo.e2e.ts'] },
     {
       name: 'application-smoke',
       files: [

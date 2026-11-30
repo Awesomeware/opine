@@ -30,6 +30,7 @@ Use [docs/development.md](docs/development.md) for Zed run/debug profiles and [d
 - `pnpm layer:new <name>` — scaffold a feature layer using the installed Nuxt CLI.
 - `pnpm build` / `pnpm preview` — build for production / preview the build.
 - `pnpm db:generate` / `pnpm db:check` — generate migrations / check migration history.
+- `pnpm db:seed:local` — seed local manager scenarios and print temporary demo login links; see [local manager demo](README.md#local-manager-demo).
 - `pnpm db:seed` — apply migrations and add repeatable example feedback without replacing existing content.
 - `pnpm db:reset --confirm <database-name>` — erase all application data and restore the default tags; see [reset details](README.md#example-data-and-starting-over). Test resets only against disposable databases.
 - `pnpm db:migrate` — apply migrations to the database configured by `DATABASE_URL`.

@@ -1,0 +1,58 @@
+import { expect, test } from '@playwright/test'
+import { localDemoPostIds, seedExampleData } from '../../layers/feedback/server/example-data.ts'
+import { startLocalDemoLogin } from '../../scripts/local-demo.ts'
+import { closeDatabase } from '../../server/db/index.ts'
+import { resetDatabase } from '../../server/db/maintenance.ts'
+
+const databaseUrl = process.env.OPINE_TEST_DATABASE_URL
+if (!databaseUrl || process.env.DATABASE_URL !== databaseUrl) {
+  throw new Error('Run with pnpm test:e2e to use an isolated database.')
+}
+const databaseName = decodeURIComponent(new URL(databaseUrl).pathname.slice(1))
+
+test.afterAll(closeDatabase)
+test.afterEach(() => resetDatabase(databaseName))
+
+test('local demo login opens populated manager queues and allows moderation', async ({ page }) => {
+  await seedExampleData({ localDemo: true })
+  const login = await startLocalDemoLogin()
+  try {
+    expect(login.managerUrl).not.toBeNull()
+    await page.goto(login.managerUrl!)
+    await expect(page.getByRole('heading', { name: 'Local demo login' })).toBeVisible()
+    await expect(page.getByText('Sign in as Morgan', { exact: false })).toBeVisible()
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(page).toHaveURL('/feedback/review')
+    await expect(page.getByLabel('Status', { exact: true })).toHaveValue('new')
+    await expect(page.locator(`a[href="/feedback/${localDemoPostIds[0]}"]`)).toBeVisible()
+
+    await page.getByLabel('Status', { exact: true }).selectOption('all')
+    await page.getByLabel('Needs follow-up', { exact: true }).check()
+    await page.getByRole('button', { name: 'Apply queue filters', exact: true }).click()
+    await expect(page.locator(`a[href="/feedback/${localDemoPostIds[1]}"]`)).toBeVisible()
+    await expect(page.locator(`a[href="/feedback/${localDemoPostIds[0]}"]`)).toHaveCount(0)
+
+    await page.goto(`/feedback/${localDemoPostIds[2]}`)
+    await page.getByRole('button', { name: 'Unlock feedback', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Lock feedback', exact: true })).toBeVisible()
+    await expect(page.getByText('Publish an official response', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Lock feedback', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Unlock feedback', exact: true })).toBeVisible()
+    await page.reload()
+    await expect(
+      page.getByText('Locked · Contributions and changes are paused.', { exact: true }),
+    ).toBeVisible()
+
+    // The member link replaces the manager session using the same browser cookie flow.
+    await page.goto(login.memberUrl)
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(page).toHaveURL('/feedback')
+    await page.goto(`/feedback/${localDemoPostIds[2]}`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Moderation', exact: true })).toHaveCount(0)
+    await page.goto('/feedback/review')
+    await expect(page.getByRole('alert')).toContainText('Only community managers')
+  } finally {
+    await new Promise<void>((resolve) => login.server.close(() => resolve()))
+  }
+})

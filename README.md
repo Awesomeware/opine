@@ -51,33 +51,35 @@ For managed hosting, see [Render deployment](docs/render.md) on branch `render`.
 
 ## Commands
 
-| Command                                               | Purpose                                                          |
-| ----------------------------------------------------- | ---------------------------------------------------------------- |
-| `pnpm dev`                                            | Start the development server.                                    |
-| `pnpm dev:local`                                      | Start PostgreSQL and the development server.                     |
-| `pnpm dev:debug`                                      | Start PostgreSQL and Nuxt with its server inspector.             |
-| `pnpm db:up` / `pnpm db:stop`                         | Start/wait for PostgreSQL / stop it while keeping data.          |
-| `pnpm lint`                                           | Check JavaScript, TypeScript, and Vue script blocks with oxlint. |
-| `pnpm lint:fix`                                       | Apply automatic lint fixes.                                      |
-| `pnpm format`                                         | Format source files and documentation with oxfmt.                |
-| `pnpm format:check`                                   | Check formatting without modifying files.                        |
-| `pnpm typecheck`                                      | Check application, server, tests, and scripts.                   |
-| `pnpm test`                                           | Run lightweight Node tests without Docker.                       |
-| `pnpm test:integration`                               | Run isolated PostgreSQL integration suites.                      |
-| `pnpm test:e2e`                                       | Build and run isolated Playwright browser suites.                |
-| `pnpm storybook`                                      | Develop shared and feature UI at localhost:6006.                 |
-| `pnpm storybook:build`                                | Build the static component catalog.                              |
-| `pnpm storybook:typecheck`                            | Check stories independently of Nuxt auto-imports.                |
-| `pnpm test:ui`                                        | Build Storybook and run isolated component browser checks.       |
-| `pnpm auth:role ...`                                  | Grant or revoke privileged roles as a database operator.         |
-| `pnpm layer:new <name>`                               | Scaffold a local feature layer with Nuxt's built-in generator.   |
-| `pnpm build`                                          | Build the SPA and Nitro server for production.                   |
-| `pnpm preview`                                        | Preview the production build locally.                            |
-| `pnpm db:generate`                                    | Generate SQL migrations after adding or changing the schema.     |
-| `pnpm db:migrate`                                     | Apply committed migrations using `DATABASE_URL`.                 |
-| `pnpm backup <installation-dir> <new-backup-dir>`     | Back up PostgreSQL and installation configuration.               |
-| `pnpm restore <backup-dir> --confirm <database-name>` | Restore into an empty PostgreSQL database.                       |
-| `pnpm db:check`                                       | Check migration history consistency.                             |
+| Command                                               | Purpose                                                            |
+| ----------------------------------------------------- | ------------------------------------------------------------------ |
+| `pnpm dev`                                            | Start the development server.                                      |
+| `pnpm dev:local`                                      | Start PostgreSQL and the development server.                       |
+| `pnpm dev:debug`                                      | Start PostgreSQL and Nuxt with its server inspector.               |
+| `pnpm db:up` / `pnpm db:stop`                         | Start/wait for PostgreSQL / stop it while keeping data.            |
+| `pnpm lint`                                           | Check JavaScript, TypeScript, and Vue script blocks with oxlint.   |
+| `pnpm lint:fix`                                       | Apply automatic lint fixes.                                        |
+| `pnpm format`                                         | Format source files and documentation with oxfmt.                  |
+| `pnpm format:check`                                   | Check formatting without modifying files.                          |
+| `pnpm typecheck`                                      | Check application, server, tests, and scripts.                     |
+| `pnpm test`                                           | Run lightweight Node tests without Docker.                         |
+| `pnpm test:integration`                               | Run isolated PostgreSQL integration suites.                        |
+| `pnpm test:e2e`                                       | Build and run isolated Playwright browser suites.                  |
+| `pnpm storybook`                                      | Develop shared and feature UI at localhost:6006.                   |
+| `pnpm storybook:build`                                | Build the static component catalog.                                |
+| `pnpm storybook:typecheck`                            | Check stories independently of Nuxt auto-imports.                  |
+| `pnpm test:ui`                                        | Build Storybook and run isolated component browser checks.         |
+| `pnpm auth:role ...`                                  | Grant or revoke privileged roles as a database operator.           |
+| `pnpm layer:new <name>`                               | Scaffold a local feature layer with Nuxt's built-in generator.     |
+| `pnpm build`                                          | Build the SPA and Nitro server for production.                     |
+| `pnpm preview`                                        | Preview the production build locally.                              |
+| `pnpm db:generate`                                    | Generate SQL migrations after adding or changing the schema.       |
+| `pnpm db:seed`                                        | Add repeatable example feedback without login access.              |
+| `pnpm db:seed:local`                                  | Seed local manager scenarios and print temporary demo login links. |
+| `pnpm db:migrate`                                     | Apply committed migrations using `DATABASE_URL`.                   |
+| `pnpm backup <installation-dir> <new-backup-dir>`     | Back up PostgreSQL and installation configuration.                 |
+| `pnpm restore <backup-dir> --confirm <database-name>` | Restore into an empty PostgreSQL database.                         |
+| `pnpm db:check`                                       | Check migration history consistency.                               |
 
 Oxlint checks Vue script blocks; `pnpm typecheck` also checks Vue templates.
 
@@ -105,6 +107,26 @@ pnpm dev
 ```
 
 Open <http://localhost:3000/feedback>. The command applies pending migrations and adds three fictional EQ: Legends example posts about gear upgrades, multiclass abilities and raid preparation, with optional tags, comments covering all four contribution types, and official responses with status changes. Posts and responses are labelled as examples, not actual player reports or developer commitments. Repeating it preserves existing posts and any edits to the examples, including older seed content. Example people are labelled `(example)` and have no login credentials; sign in with your own Discord account to participate. For the deployed installation, run the same command from the [Render application shell](docs/render.md#example-feedback).
+
+### Local manager demo
+
+Use `pnpm db:seed:local` to explore management without a Discord account. It adds the regular examples plus three local scenarios: a new post awaiting review, a reviewed post with a later member question in the follow-up queue, and a locked post ready to unlock. Existing content, role changes and moderation decisions are preserved on repeat runs.
+
+Set up `.env` from `.env.example` with a loopback `DATABASE_URL` and `BETTER_AUTH_URL=http://localhost:3000`. Set `BETTER_AUTH_SECRET` to the output of `openssl rand -base64 32`. For this local demo, `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` may both be `local-demo`; real Discord sign-in needs real credentials. The app and seed command must use the same environment.
+
+```sh
+pnpm dev:local
+# In a second terminal:
+pnpm db:seed:local
+```
+
+Open the printed **manager** link and confirm sign-in as Morgan. You land in `/feedback/review`: the default New queue has posts awaiting review; choose all statuses and the follow-up filter to find the later member question. Open a post to publish an official response, change its status, lock/unlock it or archive it. Select Planned to find the pre-locked example. Morgan has the community-manager role, which permits official actions but does not grant administrator access.
+
+Use the printed **member** link to sign in as Alex and try ordinary participation or confirm locked-post restrictions. Signing in replaces the current browser session; use separate browser profiles to compare roles side by side. Links are single-use and expire after ten minutes; demo sessions last two hours and support normal sign-out. Rerun the command for fresh links. Leave its terminal running until you have used the links; Ctrl+C stops the temporary login helper.
+
+The command refuses production mode, remote database hosts and non-loopback HTTP application origins. The login helper binds only to loopback and is separate from application routes. Use it only with a local development database, never a tunnel to a production database. It applies pending migrations and adds data; it does not reset anything. The ordinary `pnpm db:seed` continues to add examples without login access.
+
+### Starting over
 
 To start over, stop the application and confirm the database name from `DATABASE_URL` (the default local name is `opine`):
 

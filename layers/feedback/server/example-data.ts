@@ -24,14 +24,17 @@ const players = ['opine-example-alex', 'opine-example-sam', 'opine-example-riley
 const manager = 'opine-example-morgan'
 type ExampleComment = { type: ContributionType; body: string }
 type ExampleResponse = { body: string; status?: PostStatus }
-const examples: {
+type ExamplePost = {
   title: string
   description: string
   desiredImprovement: string
   tagNames: string[]
   comments: ExampleComment[]
   responses: ExampleResponse[]
-}[] = [
+  locked?: boolean
+  followUp?: ExampleComment
+}
+const examples: ExamplePost[] = [
   {
     tagNames: ['UI', 'Items'],
     title: '[Example] Preview all gear effects before committing an upgrade',
@@ -112,8 +115,52 @@ const examples: {
   },
 ]
 
+// Separate IDs let local demos be added to an already seeded database without changing it.
+export const localDemoPostIds = [exampleId(4), exampleId(5), exampleId(6)] as const
+const localExamples: ExamplePost[] = [
+  {
+    title: '[Example] Make group invitations easier to notice',
+    description: 'Fictional local demo: group invitations are easy to miss while reading chat.',
+    desiredImprovement: 'Keep a pending invitation visible until it is accepted or dismissed.',
+    tagNames: ['UI', 'Gameplay'],
+    comments: [{ type: 'context', body: 'I missed an invitation while checking my inventory.' }],
+    responses: [],
+  },
+  {
+    title: '[Example] Follow up on readable combat messages',
+    description: 'Fictional local demo: important combat messages get lost among routine updates.',
+    desiredImprovement: 'Allow players to separate important messages from routine combat text.',
+    tagNames: ['UI', 'Combat'],
+    comments: [{ type: 'suggestion', body: 'An optional separate message panel could help.' }],
+    responses: [
+      { status: 'reviewing', body: 'Fictional team response: we are reviewing message filters.' },
+    ],
+    followUp: {
+      type: 'question',
+      body: 'Could those filters also distinguish messages about my group? This question arrived after the team response and needs follow-up.',
+    },
+  },
+  {
+    title: '[Example] Locked discussion about raid readiness',
+    description:
+      'Fictional local demo: this discussion is locked so a manager can try unlocking it.',
+    desiredImprovement: 'Show group readiness before entering a raid.',
+    tagNames: ['Gameplay', 'Events'],
+    comments: [
+      { type: 'context', body: 'A quick readiness check would help our group coordinate.' },
+    ],
+    responses: [
+      {
+        status: 'planned',
+        body: 'Fictional team response: a readiness check is planned in this demonstration.',
+      },
+    ],
+    locked: true,
+  },
+]
+
 /** Add examples without overwriting existing posts, people or roles. */
-export async function seedExampleData() {
+export async function seedExampleData({ localDemo = false }: { localDemo?: boolean } = {}) {
   return getDatabase().transaction(async (transaction) => {
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext('opine-example-data'))`)
     const now = Date.now()
@@ -144,20 +191,24 @@ export async function seedExampleData() {
     }
 
     let createdPosts = 0
-    for (const [index, example] of examples.entries()) {
-      const postId = examplePostIds[index]!
+    const selectedExamples = localDemo ? [...examples, ...localExamples] : examples
+    for (const [index, example] of selectedExamples.entries()) {
+      const postId = exampleId(index + 1)
       const hoursAgo = 72 - index * 12
       const status = example.responses.findLast((response) => response.status)?.status ?? 'new'
       const [post] = await transaction
         .insert(feedbackPost)
         .values({
           id: postId,
-          authorId: players[index]!,
+          authorId: players[index % players.length]!,
           title: example.title,
           description: example.description,
           desiredImprovement: example.desiredImprovement,
           status,
-          workflowVersion: 1 + example.responses.length,
+          workflowVersion: 1 + example.responses.length + (example.locked ? 1 : 0),
+          lockedAt: example.locked
+            ? at(hoursAgo - example.comments.length - example.responses.length - 1)
+            : null,
           createdAt: at(hoursAgo),
           updatedAt: at(hoursAgo - example.comments.length - example.responses.length),
         })
@@ -223,6 +274,15 @@ export async function seedExampleData() {
             createdAt,
           })),
         )
+      }
+      if (example.followUp) {
+        await transaction.insert(feedbackComment).values({
+          id: exampleId(100 + index * 10 + example.comments.length),
+          postId,
+          authorId: players[(index + 1) % players.length]!,
+          ...example.followUp,
+          createdAt: at(hoursAgo - example.comments.length - example.responses.length - 1),
+        })
       }
     }
     return { createdPosts }

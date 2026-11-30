@@ -9,7 +9,12 @@ import { Client } from 'pg'
 import { createMember } from '../../layers/auth/tests/fixtures.ts'
 import { createFeedbackPost } from '../../layers/feedback/tests/fixtures.ts'
 import { defaultFeedbackTags } from '../../layers/feedback/server/posts/tags.ts'
-import { examplePostIds, seedExampleData } from '../../layers/feedback/server/example-data.ts'
+import {
+  examplePostIds,
+  localDemoPostIds,
+  seedExampleData,
+} from '../../layers/feedback/server/example-data.ts'
+import { listReviewQueue } from '../../layers/feedback/server/review/queue.ts'
 import { getOutcome } from '../../layers/feedback/server/review/outcome.ts'
 import { listDiscussion } from '../../layers/feedback/server/discussion/feed.ts'
 import { contributionTypes } from '../../layers/feedback/shared/discussion/contribution-types.ts'
@@ -290,4 +295,36 @@ test('CLI seed migrates a fresh database while invalid or unconfirmed commands l
     if (created) await control.query(`drop database "${name}"`)
     await control.end()
   }
+})
+
+test('local demo adds populated manager queues and preserves later moderation and role changes', async () => {
+  await seedExampleData()
+  assert.deepEqual(await seedExampleData({ localDemo: true }), { createdPosts: 3 })
+  const initial = await listReviewQueue()
+  assert.ok(initial.posts.some((post) => post.id === localDemoPostIds[0]))
+  const followUp = await listReviewQueue({ status: 'all', followUp: true })
+  assert.ok(followUp.posts.some((post) => post.id === localDemoPostIds[1]))
+  assert.ok(!followUp.posts.some((post) => post.id === localDemoPostIds[0]))
+  const [locked] = await getDatabase()
+    .select()
+    .from(schema.feedbackPost)
+    .where(eq(schema.feedbackPost.id, localDemoPostIds[2]))
+  assert.ok(locked?.lockedAt)
+  const before = await contents()
+  assert.deepEqual(await seedExampleData({ localDemo: true }), { createdPosts: 0 })
+  assert.deepEqual(await contents(), before)
+  await getDatabase()
+    .update(schema.feedbackPost)
+    .set({ archivedAt: new Date() })
+    .where(eq(schema.feedbackPost.id, localDemoPostIds[0]))
+  await getDatabase()
+    .update(schema.feedbackPost)
+    .set({ lockedAt: null })
+    .where(eq(schema.feedbackPost.id, localDemoPostIds[2]))
+  await getDatabase()
+    .delete(schema.userRole)
+    .where(eq(schema.userRole.userId, 'opine-example-morgan'))
+  const changed = await contents()
+  await seedExampleData({ localDemo: true })
+  assert.deepEqual(await contents(), changed)
 })

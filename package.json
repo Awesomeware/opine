@@ -27,6 +27,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
     "db:seed": "node scripts/database.ts seed",
+    "db:seed:local": "node scripts/seed-local.ts",
     "db:reset": "node scripts/database.ts reset",
     "backup": "bash scripts/backup.sh",
     "restore": "bash scripts/restore.sh",
