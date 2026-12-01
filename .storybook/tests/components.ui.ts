@@ -494,11 +494,11 @@ test('tag names toggle their checkboxes without dismissing the dropdown', async 
   await expect(gameplay).not.toBeVisible()
 })
 
-test('private labels can be selected and cleared without implying a public status', async ({
+test('internal labels can be selected and cleared without implying a public status', async ({
   page,
 }) => {
   await page.goto(story('feedback-reviewlabel--unlabelled'))
-  const label = page.getByLabel('Private label', { exact: true })
+  const label = page.getByLabel('Internal label', { exact: true })
   await expect(label).toHaveValue('')
   await expect(page.getByText('No response', { exact: true })).toBeVisible()
   await label.focus()
@@ -510,20 +510,20 @@ test('private labels can be selected and cleared without implying a public statu
   await expect(label).toHaveValue('')
   await expect(label).toBeFocused()
   await page.goto(story('feedback-reviewlabel--needs-action'))
-  await expect(page.getByText('12 comments since last official response')).toBeVisible()
+  await expect(page.getByText('12 member comments since last official response')).toBeVisible()
   await page.goto(story('feedback-reviewlabel--save-failed'))
-  await page.getByLabel('Private label', { exact: true }).selectOption('resolved')
-  await expect(page.getByLabel('Private label', { exact: true })).toHaveValue('needs_action')
+  await page.getByLabel('Internal label', { exact: true }).selectOption('resolved')
+  await expect(page.getByLabel('Internal label', { exact: true })).toHaveValue('needs_action')
   await page.goto(story('feedback-reviewlabel--saving'))
-  await expect(page.getByLabel('Private label', { exact: true })).toBeDisabled()
+  await expect(page.getByLabel('Internal label', { exact: true })).toBeDisabled()
 })
 
-test('manager rows keep badges compact above private controls and reflow on narrow screens', async ({
+test('manager rows keep badges compact above internal controls and reflow on narrow screens', async ({
   page,
 }) => {
   await page.goto(story('feedback-postrow--manager-review'))
   const badge = page.getByText('Locked', { exact: true })
-  const label = page.getByLabel('Private label', { exact: true })
+  const label = page.getByLabel('Internal label', { exact: true })
   const badgeBox = await badge.boundingBox()
   const labelBox = await label.boundingBox()
   expect(badgeBox).not.toBeNull()
@@ -531,7 +531,7 @@ test('manager rows keep badges compact above private controls and reflow on narr
   expect(badgeBox!.height).toBeLessThan(40)
   expect(badgeBox!.y + badgeBox!.height).toBeLessThan(labelBox!.y)
   await expect(
-    page.getByText('1 comment since last official response', { exact: true }),
+    page.getByText('1 member comment since last official response', { exact: true }),
   ).toBeVisible()
   await page.setViewportSize({ width: 320, height: 800 })
   await expect(label).toBeVisible()

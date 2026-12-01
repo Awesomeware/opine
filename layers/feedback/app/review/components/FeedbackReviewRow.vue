@@ -66,9 +66,9 @@ const emit = defineEmits<{ select: [selected: boolean]; change: [label: ReviewLa
         :class="{ 'review-new-comments': post.commentsSinceResponse > 0 }"
         :title="`${post.commentsSinceResponse} member comments since the latest official response`"
       >
-        {{ post.commentsSinceResponse }} new
+        {{ post.commentsSinceResponse }} new member
         {{ post.commentsSinceResponse === 1 ? 'comment' : 'comments' }}
-        <span class="counter-explanation">from members since the latest official response</span>
+        <span class="counter-explanation">since the latest official response</span>
       </span>
     </template>
     <template #actions>

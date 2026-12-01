@@ -46,7 +46,7 @@ const description = computed(() => {
   const order = {
     oldest: 'Oldest feedback first',
     newest_activity: 'Newest activity first',
-    most_comments: 'Most comments since last official response first',
+    most_comments: 'Most member comments since last official response first',
   }[applied.value.sort]
   return loaded.value ? `${order} · ${posts.value.length} shown` : order
 })

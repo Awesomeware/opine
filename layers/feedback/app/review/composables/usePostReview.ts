@@ -47,7 +47,7 @@ export function usePostReview(postPublicId: string) {
       const result = await updatePostReview(postPublicId, label)
       if (!scope.isActive()) return
       review.value = result
-      message.value = 'Private label saved. No public update was sent.'
+      message.value = 'Internal label saved. No public update was sent.'
     } catch (failure) {
       if (scope.isActive()) fail(failure)
     } finally {

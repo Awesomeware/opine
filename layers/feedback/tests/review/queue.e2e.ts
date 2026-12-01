@@ -170,7 +170,7 @@ test('list APIs validate query fields before authorization and accept only comma
   }
 })
 
-test('private review never leaks through public reads or to non-manager sessions', async ({
+test('internal review never leaks through public reads or to non-manager sessions', async ({
   request,
 }) => {
   const member = await createMember()
@@ -313,7 +313,7 @@ test('private review never leaks through public reads or to non-manager sessions
   }
 })
 
-test('private labels are optional, independent of responses and comments, and clearable', async ({
+test('internal labels are optional, independent of responses and comments, and clearable', async ({
   page,
   request,
 }) => {
@@ -332,7 +332,7 @@ test('private labels are optional, independent of responses and comments, and cl
     await page.context().addCookies([manager.cookie])
     await page.goto(`/feedback/${post.publicId}`)
     const controls = page.getByRole('region', { name: 'Internal review', exact: true })
-    const label = controls.getByRole('combobox', { name: 'Private label', exact: true })
+    const label = controls.getByRole('combobox', { name: 'Internal label', exact: true })
     await expect(label).toHaveValue('')
     await expect(controls).toContainText('No response')
     await label.selectOption('needs_action')
@@ -359,7 +359,7 @@ test('private labels are optional, independent of responses and comments, and cl
     expect(await review()).toEqual({ label: 'resolved', commentsSinceResponse: 1 })
     await page.reload()
     await expect(label).toHaveValue('resolved')
-    await expect(controls).toContainText('1 comment')
+    await expect(controls).toContainText('1 member comment')
     await label.selectOption('')
     await expect.poll(async () => (await review()).label).toBeNull()
     expect((await review()).commentsSinceResponse).toBe(1)

@@ -13,7 +13,7 @@ defineExpose({ refresh: load })
 <template>
   <section aria-label="Internal review" class="internal-review">
     <h2>Internal review</h2>
-    <p>Labels are private and change only when a manager chooses one.</p>
+    <p>Labels are internal and change only when a manager chooses one.</p>
     <FeedbackReviewLabel
       v-if="review"
       :review="review"

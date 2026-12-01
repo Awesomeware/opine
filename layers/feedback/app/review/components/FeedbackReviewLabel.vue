@@ -18,7 +18,7 @@ function change(event: Event) {
 <template>
   <div class="review-label">
     <div class="field">
-      <label :for="`${id}-label`">Private label</label>
+      <label :for="`${id}-label`">Internal label</label>
       <select :id="`${id}-label`" :value="review.label ?? ''" :disabled="busy" @change="change">
         <option value="">Unlabelled</option>
         <option value="needs_action">Needs action</option>
@@ -29,7 +29,7 @@ function change(event: Event) {
       {{
         review.commentsSinceResponse === null
           ? 'No response'
-          : `${review.commentsSinceResponse} ${review.commentsSinceResponse === 1 ? 'comment' : 'comments'} since last official response`
+          : `${review.commentsSinceResponse} member ${review.commentsSinceResponse === 1 ? 'comment' : 'comments'} since last official response`
       }}
     </p>
   </div>
