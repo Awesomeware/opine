@@ -18,6 +18,7 @@ import { listReviewQueue } from '../../layers/feedback/server/review/queue.ts'
 import { getOutcome } from '../../layers/feedback/server/review/outcome.ts'
 import { listDiscussion } from '../../layers/feedback/server/discussion/feed.ts'
 import { contributionTypes } from '../../layers/feedback/shared/discussion/contribution-types.ts'
+import { validateClassification } from '../../layers/feedback/shared/posts/classification.ts'
 import { closeDatabase, getDatabase } from './index.ts'
 import { resetDatabase } from './maintenance.ts'
 import * as schema from './schema.ts'
@@ -79,10 +80,10 @@ test('concurrent example seeding is additive, repeatable, and presents real disc
   const results = await Promise.all(Array.from({ length: 3 }, () => seedExampleData()))
   assert.equal(
     results.reduce((total, result) => total + result.createdPosts, 0),
-    3,
+    7,
   )
-  assert.equal((await database.select().from(schema.feedbackPost)).length, 4)
-  assert.equal((await database.select().from(schema.feedbackPostTag)).length, 9)
+  assert.equal((await database.select().from(schema.feedbackPost)).length, 8)
+  assert.equal((await database.select().from(schema.feedbackPostTag)).length, 8)
   const comments = await database.select().from(schema.feedbackComment)
   assert.deepEqual(new Set(comments.map((comment) => comment.type)), new Set(contributionTypes))
   const responses = await database.select().from(schema.feedbackOfficialResponse)
@@ -142,31 +143,91 @@ test('concurrent example seeding is additive, repeatable, and presents real disc
   )
 })
 
+test('examples classify the player scenarios with contextual details and past activity', async () => {
+  await seedExampleData({ localDemo: true })
+  const database = getDatabase()
+  const posts = await database.select().from(schema.feedbackPost)
+  const expectedScenarios = [
+    { title: /druid.*(HoT|heal)/i, intent: 'broken' },
+    { title: /Thrash/i, intent: 'broken' },
+    { title: /melee.*cap/i, intent: 'adjust' },
+    { title: /PoH/i, intent: 'adjust' },
+    { title: /Checkmate/i, intent: 'adjust' },
+    { title: /Harm Touch/i, intent: 'adjust' },
+    { title: /Rampage/i, intent: 'broken' },
+  ]
+  assert.equal(examplePostIds.length, expectedScenarios.length)
+  for (const [index, scenario] of expectedScenarios.entries()) {
+    const post = posts.find((row) => row.id === examplePostIds[index])
+    assert.ok(post)
+    assert.match(post.title, scenario.title)
+    assert.equal(post.classification.intent, scenario.intent)
+  }
+  for (const post of posts) {
+    const classification = post.classification
+    assert.equal(validateClassification(classification).success, true, post.title)
+    const topic = defaultFeedbackTags.find((tag) => tag.id === classification.primaryTopicId)
+    assert.ok(topic)
+    assert.equal(classification.templateKey, topic.templateKey)
+    assert.equal(classification.templateVersion, topic.templateVersion)
+    if (examplePostIds.some((id) => id === post.id)) {
+      assert.ok(Object.keys(classification.details).length > 0, post.title)
+    }
+    assert.deepEqual(classification.relatedTopicIds, [])
+    assert.equal(post.desiredImprovement, null)
+    if (classification.intent === 'broken') {
+      assert.ok(classification.details.reproduction, post.title)
+    }
+  }
+  const comments = await database.select().from(schema.feedbackComment)
+  const responses = await database.select().from(schema.feedbackOfficialResponse)
+  const now = Date.now()
+  for (const row of [...posts, ...comments, ...responses]) {
+    assert.ok(row.createdAt.getTime() <= now, `${row.id} must not appear in the future`)
+  }
+  for (const post of posts) {
+    assert.ok(post.updatedAt.getTime() <= now, `${post.id} must not have future activity`)
+    assert.ok(post.updatedAt >= post.createdAt)
+  }
+})
+
 test('example tags respect disabled choices and preserve authors’ removed assignments', async () => {
   const database = getDatabase()
-  const ui = defaultFeedbackTags.find((tag) => tag.name === 'Interface and controls')!
+  const abilities = defaultFeedbackTags.find((tag) => tag.name === 'Spells and abilities')!
   await database
     .update(schema.feedbackTag)
     .set({ isActive: false })
-    .where(eq(schema.feedbackTag.id, ui.id))
+    .where(eq(schema.feedbackTag.id, abilities.id))
   await seedExampleData()
   assert.equal(
     (
       await database
         .select()
         .from(schema.feedbackPostTag)
-        .where(eq(schema.feedbackPostTag.tagId, ui.id))
+        .where(eq(schema.feedbackPostTag.tagId, abilities.id))
     ).length,
     0,
   )
-  assert.equal((await database.select().from(schema.feedbackPostTag)).length, 6)
+  assert.equal((await database.select().from(schema.feedbackPostTag)).length, 3)
+  assert.equal((await database.select().from(schema.feedbackPost)).length, 3)
   await database
     .delete(schema.feedbackPostTag)
     .where(eq(schema.feedbackPostTag.postId, examplePostIds[2]))
   await database
     .update(schema.feedbackTag)
-    .set({ isActive: true, name: 'Interface' })
-    .where(eq(schema.feedbackTag.id, ui.id))
+    .set({ isActive: true, name: 'Abilities' })
+    .where(eq(schema.feedbackTag.id, abilities.id))
+  assert.deepEqual(await seedExampleData(), { createdPosts: 4 })
+  assert.equal((await database.select().from(schema.feedbackPostTag)).length, 6)
+  assert.equal(
+    (
+      await database
+        .select()
+        .from(schema.feedbackPostTag)
+        .where(eq(schema.feedbackPostTag.postId, examplePostIds[2]))
+    ).length,
+    0,
+  )
   const before = await contents()
   assert.deepEqual(await seedExampleData(), { createdPosts: 0 })
   assert.deepEqual(await contents(), before)
@@ -235,7 +296,7 @@ test('reset requires the exact database name, clears all app data, and preserves
     ])
     const seeded = await cli(['seed'])
     assert.equal(seeded.code, 0, seeded.output)
-    assert.equal((await database.select().from(schema.feedbackPost)).length, 3)
+    assert.equal((await database.select().from(schema.feedbackPost)).length, 7)
     assert.deepEqual(await history(), migrations)
   } finally {
     await database.execute(sql`drop table opine_unrelated_data`)
@@ -286,7 +347,7 @@ test('CLI seed migrates a fresh database while invalid or unconfirmed commands l
     assert.equal(seeded.code, 0, seeded.output)
     assert.equal(
       (await fresh.query('select count(*)::int as count from feedback_post')).rows[0].count,
-      3,
+      7,
     )
     assert.ok(
       (await fresh.query('select count(*)::int as count from drizzle.__drizzle_migrations')).rows[0]

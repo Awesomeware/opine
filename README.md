@@ -106,7 +106,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-Open <http://localhost:3000/feedback>. The command applies pending migrations and adds three fictional EQ: Legends example posts about gear upgrades, multiclass abilities and raid preparation, with required classification, comments covering all four contribution types, and official responses and internal review examples. Posts and responses are labelled as examples, not actual player reports or developer commitments. Repeating it preserves existing posts and any edits to the examples, including older seed content. Example people are labelled `(example)` and have no login credentials; sign in with your own Discord account to participate. For the deployed installation, run the same command from the [Render application shell](docs/render.md#example-feedback).
+Open <http://localhost:3000/feedback>. The command applies pending migrations and adds seven fictional EQ: Legends example posts about druid healing, Thrash, low-level melee damage, PoH dungeon pacing, Checkmate drops in Nek Castle, Harm Touch and Rampage, with required classification, comments covering all four contribution types, and official responses and internal review examples. Posts and responses are labelled as examples, not actual player reports or developer commitments. Repeating it preserves existing posts and any edits to the examples, including older seed content. Example people are labelled `(example)` and have no login credentials; sign in with your own Discord account to participate. For the deployed installation, run the same command from the [Render application shell](docs/render.md#example-feedback).
 
 ### Local manager demo
 

@@ -154,7 +154,7 @@ test('local seed CLI adds scenarios, issues a working login and shuts down clean
         reject(new Error('Local seed CLI exited before login.'))
       })
     })
-    assert.equal((await getDatabase().select().from(feedbackPost)).length, 6)
+    assert.equal((await getDatabase().select().from(feedbackPost)).length, 10)
     const response = await fetch(loginUrl, {
       method: 'POST',
       headers: { origin: new URL(loginUrl).origin },

@@ -27,7 +27,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-For populated discussions immediately, run `pnpm db:seed`. It adds three example posts with typed comments, official responses, reactions, and example followers. Repeated runs preserve existing content. Example people have no credentials or sessions; your own account remains separate. See [example data and reset commands](../README.md#example-data-and-starting-over) for starting over.
+For populated discussions immediately, run `pnpm db:seed`. It adds seven example posts about abilities, levelling balance, dungeon pacing and drops, with typed comments, official responses, reactions, and example followers. Repeated runs preserve existing content. Example people have no credentials or sessions; your own account remains separate. See [example data and reset commands](../README.md#example-data-and-starting-over) for starting over.
 
 Visit <http://localhost:3000/feedback>. Sign in, select **Share feedback**, and choose **Submit feedback** when ready. Copy its link and open it in a private browser window to verify public access.
 

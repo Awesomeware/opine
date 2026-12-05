@@ -1,7 +1,8 @@
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { defaultFeedbackTags } from './posts/tags.ts'
 import { getDatabase } from '../../../server/db/index.ts'
 import { user, userRole } from '../../auth/server/schema.ts'
+import type { FeedbackIntent } from '../shared/posts/classification.ts'
 import type { ContributionType } from '../shared/discussion/contribution-types.ts'
 import {
   feedbackComment,
@@ -19,135 +20,263 @@ import {
 function exampleId(number: number) {
   return `eea00000-0000-4000-8000-${number.toString().padStart(12, '0')}`
 }
-export const examplePostIds = [exampleId(1), exampleId(2), exampleId(3)] as const
+// Keep the original three IDs and reserve 4–6 for local manager demonstrations.
+export const examplePostIds = [
+  exampleId(1),
+  exampleId(2),
+  exampleId(3),
+  exampleId(7),
+  exampleId(8),
+  exampleId(9),
+  exampleId(10),
+] as const
 const players = ['opine-example-alex', 'opine-example-sam', 'opine-example-riley'] as const
 const manager = 'opine-example-morgan'
 type ExampleComment = { type: ContributionType; body: string }
 type ExampleResponse = { body: string }
 type ExamplePost = {
+  number: number
   title: string
   description: string
-  desiredImprovement: string
-  tagNames: string[]
+  topic: string
+  intent: FeedbackIntent
+  details: Record<string, string | string[]>
   comments: ExampleComment[]
   responses: ExampleResponse[]
   locked?: boolean
   followUp?: ExampleComment
 }
+// Illustrative reports based on player examples, not verified game behavior.
 const examples: ExamplePost[] = [
   {
-    tagNames: ['Interface and controls', 'Items and equipment'],
-    title: '[Example] Preview all gear effects before committing an upgrade',
+    number: 1,
+    title: '[Example] Druid HoT will not cast on a player after healing a pet',
     description:
-      'Fictional EQ: Legends feedback: with gear upgrades and swappable focus, click and proc effects, I would like to compare the complete result before deciding which item to invest in.',
-    desiredImprovement:
-      'Show the current and proposed item side by side, including every effect and the upgrade level, before confirming a change.',
+      'If I cast a druid heal-over-time spell on a pet first, I cannot then cast it on a player. Switching targets should let me heal the player, but the second cast fails. This makes it awkward to keep both the pet and its owner alive.',
+    topic: 'Spells and abilities',
+    intent: 'broken',
+    details: {
+      names: ['Druid heal-over-time line'],
+      classes: 'Druid',
+      reproduction:
+        'Cast a druid HoT on a pet, target a player, then try casting the same HoT on that player.',
+    },
     comments: [
       {
         type: 'context',
-        body: 'For a character mixing melee and spellcasting, the effects can matter as much as the raw stats. A combined comparison would help me weigh both.',
-      },
-      {
-        type: 'different_view',
-        body: 'I would prefer a compact default view. Showing every effect at once could make a straightforward upgrade harder to read.',
-      },
-      {
-        type: 'suggestion',
-        body: 'Start with the differences and offer an Expand all effects option for a detailed comparison.',
+        body: 'The order matters in this report: pet first, then player. It would help to compare that with casting on the player first.',
       },
       {
         type: 'question',
-        body: 'Could the comparison distinguish a focus effect from an activated click effect and a combat proc?',
+        body: 'Does the player already have another HoT active when the cast fails?',
+      },
+      {
+        type: 'suggestion',
+        body: 'Try the same sequence with a different pet owner to narrow down whether the target or the existing buff is involved.',
       },
     ],
     responses: [
       {
-        body: 'Fictional example response, not an EQ: Legends team statement: we are reviewing a comparison layout that keeps upgrade levels and effect changes together.',
+        body: 'Example team response: we would start by checking the pet-to-player targeting sequence and the active buffs on both targets.',
       },
       {
-        body: 'Fictional example follow-up: the proposed layout would show changes first, with full item details available on demand. This demonstrates another official response.',
+        body: 'Example team follow-up: please include the exact HoT rank and any failure message when adding reproduction details. This is a sample response, not confirmation of a fix.',
       },
     ],
   },
   {
-    tagNames: ['Interface and controls', 'Classes and builds', 'Spells and abilities'],
-    title: '[Example] Make ability origins clear in three-class builds',
+    number: 2,
+    title: '[Example] Thrash goes on cooldown when used while stunned',
     description:
-      'Fictional EQ: Legends feedback: a character can combine up to three active classes. When planning a build, I would like to quickly understand which class contributes each spell or ability.',
-    desiredImprovement:
-      'Offer readable class labels and filters in ability lists, without relying on class colors alone or cluttering combat hotbars.',
+      'Pressing Thrash while stunned puts the ability on cooldown even though I cannot use it. I expect the activation to be rejected without spending the cooldown, so the ability is still available when the stun ends.',
+    topic: 'Spells and abilities',
+    intent: 'broken',
+    details: {
+      names: ['Thrash'],
+      reproduction:
+        'Have Thrash ready, become stunned, press Thrash during the stun, then check its cooldown after the stun ends.',
+    },
     comments: [
       {
         type: 'context',
-        body: 'When trying a new class combination, I would use the labels to learn where my healing, control and damage options come from.',
-      },
-      {
-        type: 'suggestion',
-        body: 'Keep class names in tooltips and detailed lists, with an optional small badge for players who want it on the hotbar.',
+        body: 'Losing the cooldown is especially frustrating when I am pressing the ability as the stun wears off.',
       },
       {
         type: 'question',
-        body: 'How would the labels explain abilities that overlap between the selected classes?',
+        body: 'Does the cooldown start if you press it once, or only when repeatedly pressing the hotkey?',
       },
     ],
     responses: [
       {
-        body: 'Fictional example response, not an EQ: Legends roadmap commitment: class labels and filters could make ability lists clearer. This example demonstrates an official response without a roadmap commitment.',
+        body: 'Example team response: the useful comparison here is whether the ability actually activates before the cooldown starts. We would investigate both single presses and repeated input.',
       },
     ],
   },
   {
-    tagNames: ['General game feedback', 'Classes and builds', 'Events'],
-    title: '[Example] Add an optional preparation checklist for eight-player raids',
+    number: 3,
+    title: '[Example] Remove the melee damage cap at level 30 and below',
     description:
-      'Fictional EQ: Legends feedback: with raids of up to eight players and flexible class combinations, our group would like a quick way to coordinate healing, control and other responsibilities before an encounter.',
-    desiredImprovement:
-      'Let players share a small, optional readiness checklist with notes about their intended role. Keep it separate from encounter rewards and avoid enforcing a particular party composition.',
+      'The melee damage cap at level 30 and below makes weapon upgrades feel less useful than they should. Ranged auto-attacks do not seem to hit the same restriction. I would like the melee cap removed so the two approaches are treated consistently while levelling.',
+    topic: 'Classes and builds',
+    intent: 'adjust',
+    details: { classes: 'Melee builds', level: '30 and below' },
     comments: [
       {
         type: 'different_view',
-        body: 'Our group prefers to sort this out in chat. I would welcome an optional checklist, provided it does not become a mandatory role assignment screen.',
+        body: 'I agree upgrades should matter, but I would compare low-level weapons and heavily upgraded gear separately before removing the cap entirely.',
+      },
+      {
+        type: 'suggestion',
+        body: 'Compare melee and ranged auto-attack damage at the same level with similar gear investment.',
+      },
+    ],
+    responses: [],
+  },
+  {
+    number: 7,
+    title: '[Example] A PoH dungeon crawl takes too long for one evening',
+    description:
+      'A full PoH crawl asks for more uninterrupted time than our group can usually manage. By the later part of the run, people need to leave even when the group is doing well. I would like the pacing reviewed so we can make meaningful progress in a shorter session without losing the dungeon-crawl feel.',
+    topic: 'Zones, NPCs, and encounters',
+    intent: 'adjust',
+    details: { zone: 'PoH', aspect: 'Other' },
+    comments: [
+      {
+        type: 'context',
+        body: 'The problem for our group is the overall commitment, not one particular fight. Travel, clearing and recovering between pulls all add up.',
+      },
+      {
+        type: 'different_view',
+        body: 'I enjoy a long crawl when we plan for it. Shorter routes or natural stopping points would suit me better than making every encounter quicker.',
+      },
+    ],
+    responses: [],
+  },
+  {
+    number: 8,
+    title: '[Example] Checkmate feels far too rare in Nek Castle',
+    description:
+      'We have been running Nek Castle for Checkmate and the drop feels extremely rare. It might be around 1%, or even less, but that is a guess from our runs rather than a measured drop rate. Please review whether the reward is meant to take this much repetition.',
+    topic: 'Zones, NPCs, and encounters',
+    intent: 'adjust',
+    details: { zone: 'Nek Castle', aspect: 'Drops' },
+    comments: [
+      {
+        type: 'question',
+        body: 'How many eligible kills have you recorded? A run count and a drop count would help separate a low rate from a particularly unlucky streak.',
+      },
+      {
+        type: 'suggestion',
+        body: 'A longer-term way to work towards the item could soften the worst dry streaks without making every run a guaranteed drop.',
+      },
+    ],
+    responses: [],
+  },
+  {
+    number: 9,
+    title: '[Example] Harm Touch feels too weak at level 40 and below',
+    description:
+      'On a shadowknight at level 40 and below, Harm Touch does not feel worth using. The impact is too small for an ability that should be a memorable part of the class. Please look at its lower-level scaling rather than judging it only by how it performs later on.',
+    topic: 'Spells and abilities',
+    intent: 'adjust',
+    details: { names: ['Harm Touch'], classes: 'Shadowknight', level: '40 and below' },
+    comments: [
+      {
+        type: 'context',
+        body: 'I would like to see comparisons at several levels below 40. An ability can feel fine at the top of that range and disappointing just after learning it.',
+      },
+      {
+        type: 'different_view',
+        body: 'A shorter reuse time might make it more useful while levelling, even without a large damage increase.',
+      },
+    ],
+    responses: [],
+  },
+  {
+    number: 10,
+    title: '[Example] Rampage cooldown will not reduce below 60 seconds',
+    description:
+      'Effects that reduce the cooldown of Rampage do not seem to bring it below 60 seconds. If there is an intended minimum, it needs to be clear; otherwise it looks as though some cooldown reduction is being ignored.',
+    topic: 'Spells and abilities',
+    intent: 'broken',
+    details: {
+      names: ['Rampage'],
+      reproduction:
+        'Apply cooldown-reduction effects that should bring Rampage below 60 seconds, use Rampage, and compare the actual reuse time with the expected reduction.',
+    },
+    comments: [
+      {
+        type: 'question',
+        body: 'Which cooldown-reduction effects are active? Listing them separately would help identify whether one modifier is being ignored.',
+      },
+      {
+        type: 'context',
+        body: 'It is worth checking the actual time until the next use as well as the displayed timer.',
       },
     ],
     responses: [],
   },
 ]
 
-// Separate IDs let local demos be added to an already seeded database without changing it.
 export const localDemoPostIds = [exampleId(4), exampleId(5), exampleId(6)] as const
 const localExamples: ExamplePost[] = [
   {
-    title: '[Example] Make group invitations easier to notice',
-    description: 'Fictional local demo: group invitations are easy to miss while reading chat.',
-    desiredImprovement: 'Keep a pending invitation visible until it is accepted or dismissed.',
-    tagNames: ['Interface and controls', 'General game feedback'],
-    comments: [{ type: 'context', body: 'I missed an invitation while checking my inventory.' }],
+    number: 4,
+    title: '[Example] Show the remaining duration of my druid HoT on group members',
+    description:
+      'When healing a group, I want to see which players still have my HoT and when it will expire. That would make it easier to refresh it deliberately instead of guessing during a busy pull.',
+    topic: 'Interface and controls',
+    intent: 'suggest',
+    details: {},
+    comments: [
+      {
+        type: 'suggestion',
+        body: 'A small remaining-duration indicator on the group frame would be enough for me.',
+      },
+    ],
     responses: [],
   },
   {
-    title: '[Example] Follow up on readable combat messages',
-    description: 'Fictional local demo: important combat messages get lost among routine updates.',
-    desiredImprovement: 'Allow players to separate important messages from routine combat text.',
-    tagNames: ['Interface and controls', 'Classes and builds'],
-    comments: [{ type: 'suggestion', body: 'An optional separate message panel could help.' }],
-    responses: [{ body: 'Fictional team response: we are reviewing message filters.' }],
-    followUp: {
-      type: 'question',
-      body: 'Could those filters also distinguish messages about my group? This question arrived after the team response and needs follow-up.',
-    },
-  },
-  {
-    title: '[Example] Locked discussion about raid readiness',
+    number: 5,
+    title: '[Example] Make Rampage cooldown modifiers easier to understand',
     description:
-      'Fictional local demo: this discussion is locked so a manager can try unlocking it.',
-    desiredImprovement: 'Show group readiness before entering a raid.',
-    tagNames: ['General game feedback', 'Events'],
+      'The ability display should explain which cooldown reductions affect Rampage and whether there is a minimum reuse time. I cannot tell whether my build is working as intended from the current timer alone.',
+    topic: 'Spells and abilities',
+    intent: 'adjust',
+    details: { names: ['Rampage'] },
     comments: [
-      { type: 'context', body: 'A quick readiness check would help our group coordinate.' },
+      {
+        type: 'suggestion',
+        body: 'Show the base reuse time and the final value after modifiers in the tooltip.',
+      },
     ],
     responses: [
       {
-        body: 'Fictional team response: an optional readiness check could help groups coordinate in this demonstration.',
+        body: 'Example team response: a base-and-modified cooldown display could make this easier to understand. This sample demonstrates a discussion with an official response.',
+      },
+    ],
+    followUp: {
+      type: 'question',
+      body: 'Would that also explain the apparent 60-second minimum? Showing the modifiers without the minimum would still leave me unsure.',
+    },
+  },
+  {
+    number: 6,
+    title: '[Example] Keep the atmosphere of Nek Castle when reviewing its rewards',
+    description:
+      'I enjoy the atmosphere and the feeling of exploring Nek Castle. If its drops are adjusted, please keep the dungeon itself worth exploring rather than turning it into a quick stop for one item.',
+    topic: 'Zones, NPCs, and encounters',
+    intent: 'praise',
+    details: { zone: 'Nek Castle', aspect: 'Other' },
+    comments: [
+      {
+        type: 'context',
+        body: 'The setting is a big part of why our group keeps going back, even when we leave without Checkmate.',
+      },
+    ],
+    responses: [
+      {
+        body: 'Example team response: this sample discussion is closed for now. A manager can reopen it to try the moderation controls.',
       },
     ],
     locked: true,
@@ -167,15 +296,15 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
           id,
           name: `${['Alex', 'Sam', 'Riley'][index]} (example)`,
           email: `${id}@example.invalid`,
-          createdAt: at(96),
-          updatedAt: at(96),
+          createdAt: at(14 * 24),
+          updatedAt: at(14 * 24),
         })),
         {
           id: manager,
           name: 'Morgan (example)',
           email: `${manager}@example.invalid`,
-          createdAt: at(96),
-          updatedAt: at(96),
+          createdAt: at(14 * 24),
+          updatedAt: at(14 * 24),
         },
       ])
       .onConflictDoNothing()
@@ -188,26 +317,29 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
     let createdPosts = 0
     const selectedExamples = localDemo ? [...examples, ...localExamples] : examples
     for (const [index, example] of selectedExamples.entries()) {
-      const postId = exampleId(index + 1)
-      const hoursAgo = 72 - index * 12
-      const preferredIds = defaultFeedbackTags
-        .filter((tag) => example.tagNames.includes(tag.name))
-        .map((tag) => tag.id)
-      const topics = await transaction
+      const postId = exampleId(example.number)
+      const participationIndex = example.number - 1
+      const hoursAgo = (selectedExamples.length - index) * 12
+      const topic = defaultFeedbackTags.find((tag) => tag.name === example.topic)!
+      const [primary] = await transaction
         .select()
         .from(feedbackTag)
-        .where(and(inArray(feedbackTag.id, preferredIds), eq(feedbackTag.isActive, true)))
-        .orderBy(feedbackTag.id)
+        .where(and(eq(feedbackTag.id, topic.id), eq(feedbackTag.isActive, true)))
         .for('share')
-      const primary = topics[0]
-      if (!primary) continue
+      // Do not substitute a different topic or attach details to a changed template.
+      if (
+        !primary ||
+        primary.templateKey !== topic.templateKey ||
+        primary.templateVersion !== topic.templateVersion
+      )
+        continue
       const classification = {
         primaryTopicId: primary.id,
-        relatedTopicIds: topics.slice(1, 3).map((topic) => topic.id),
-        intent: 'adjust' as const,
+        relatedTopicIds: [],
+        intent: example.intent,
         templateKey: primary.templateKey,
         templateVersion: primary.templateVersion,
-        details: {},
+        details: example.details,
       }
       const [post] = await transaction
         .insert(feedbackPost)
@@ -217,7 +349,7 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
           title: example.title,
           classification,
           description: example.description,
-          desiredImprovement: example.desiredImprovement,
+          desiredImprovement: null,
           lockedAt: example.locked
             ? at(hoursAgo - example.comments.length - example.responses.length - 1)
             : null,
@@ -240,7 +372,7 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
         .values(players.map((userId) => ({ postId, userId, createdAt: at(hoursAgo) })))
       await transaction.insert(feedbackComment).values(
         example.comments.map((comment, commentIndex) => ({
-          id: exampleId(100 + index * 10 + commentIndex),
+          id: exampleId(100 + participationIndex * 10 + commentIndex),
           postId,
           authorId: players[(index + commentIndex + 1) % players.length]!,
           ...comment,
@@ -257,7 +389,7 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
         })),
       )
       for (const [responseIndex, response] of example.responses.entries()) {
-        const responseId = exampleId(200 + index * 10 + responseIndex)
+        const responseId = exampleId(200 + participationIndex * 10 + responseIndex)
         const createdAt = at(hoursAgo - example.comments.length - responseIndex - 1)
         await transaction.insert(feedbackOfficialResponse).values({
           id: responseId,
@@ -268,7 +400,7 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
         })
         await transaction.insert(feedbackNotification).values(
           players.map((userId, playerIndex) => ({
-            id: exampleId(300 + index * 100 + responseIndex * 10 + playerIndex),
+            id: exampleId(300 + participationIndex * 100 + responseIndex * 10 + playerIndex),
             userId,
             responseId,
             createdAt,
@@ -283,7 +415,7 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
       }
       if (example.followUp) {
         await transaction.insert(feedbackComment).values({
-          id: exampleId(100 + index * 10 + example.comments.length),
+          id: exampleId(100 + participationIndex * 10 + example.comments.length),
           postId,
           authorId: players[(index + 1) % players.length]!,
           ...example.followUp,

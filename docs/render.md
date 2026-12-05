@@ -84,7 +84,7 @@ After deployment, open the **opine web service → Shell** in Render and run:
 pnpm db:seed
 ```
 
-This explicitly adds three fictional discussions: gear-upgrade previews, class labels for multiclass abilities, and preparation for small raids. They include eight typed comments and three fictional official responses across two posts, with optional private labels for manager exploration. Their game themes draw on the [official game overview](https://www.everquestlegends.com/home); they are not reports of actual bugs or promises from the game team.
+This explicitly adds seven fictional discussions based on player-provided scenarios: druid healing, Thrash, low-level melee damage, PoH dungeon pacing, Checkmate drops in Nek Castle, Harm Touch and Rampage. They include typed comments covering all four contribution types, fictional official responses and optional private labels for manager exploration. The scenarios illustrate feedback classification and discussion; they do not establish actual bugs, drop rates or promises from the game team.
 
 Refresh `/feedback` to see them. The command uses the service's existing private database connection, applies pending migrations and preserves real accounts and contributions. Repeated runs do not duplicate examples or overwrite edits. If an older seed was already applied, its examples remain unchanged. Example accounts cannot sign in and their notifications do not go to real users. Archive unwanted example posts with your own community-manager account; do not reset the deployed database to remove examples.
 
