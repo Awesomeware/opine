@@ -6,6 +6,10 @@ Work through these steps individually. Each step should include its schema chang
 
 The core feedback loop and steps 1–9 are complete locally; see the [release acceptance evidence](release-acceptance.md). The next work is **#10: final deployment and retention checks**, required before a public pilot. The repository is licensed under [MIT](../LICENSE). Render deployment files and CI configuration are prepared on the `render` branch; deployment verification remains outstanding.
 
+## Feedback dashboard — design proposal
+
+- [ ] Review the [dashboard mockup and proposed behavior](plans/feedback-dashboard.md). Design only; production implementation is not started.
+
 ## Feedback classification — implemented locally
 
 - [x] Required primary topic and intent, optional code-owned contextual fields, up to two related topics, public display, combined search/filtering and topic administration.
