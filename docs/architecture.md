@@ -221,3 +221,7 @@ Use `*.test.ts` for lightweight Node tests, `*.integration.ts` for database inte
 ## Documentation ownership
 
 Keep architecture and module boundaries here. Feature READMEs list ownership and public entrypoints; link from them to canonical domain behavior rather than repeating locks, compatibility policies, and retention rules. [UI development](ui.md) owns component/workflow conventions, [Testing](testing.md) owns verification practices, and [requirements](../requirements.md) owns product scope. Contributor instructions should point to these documents. Completed implementation plans belong in Git history rather than a second set of current rules.
+
+### Dashboard analytics read boundary
+
+Feedback analytics lives in the feedback layer’s `shared/analytics`, `server/analytics` and `app/analytics` capability folders. One request validates filters, authorizes a community manager or administrator, then returns overview, subject ranking, period buckets and public result pagination from a repeatable-read, read-only snapshot. It uses no private review joins and changes no schema or events. The app container owns route filters and request lifetime; presentation and generic metric/chart components are also used in Storybook. See [dashboard domain rules](feedback.md#feedback-dashboard).

@@ -61,6 +61,11 @@ Each new ordinary contribution requires an explicit choice; there is no preselec
 - V1-F18: Community managers shall have a shared queue with the same text search, topic and intent filters and All (default), Unlabelled, Needs action and Resolved views. They may sort oldest first, by newest activity, or by most comments, and set or remove labels individually or in bulk. An informational member-comment count since the latest official response is independent of the label; before any official response it has no baseline and is shown as unavailable. There is no assignment, per-manager read tracking, acknowledgement checkpoint, or requirement to load discussion before changing a label.
 - V1-F19: Private review labels and manager queue data, including comments-since-response counts, shall be returned only from manager-authorized endpoints. Store labels separately from public posts and use explicit public projections, including for manager callers. Anonymous visitors, members, administrators without the community-manager role, and revoked managers shall not receive internal review data.
 
+## Feedback dashboard
+
+- V1-F30: Community managers and administrators shall have a dashboard showing post totals, bug-report counts by complete UTC week or clipped month, and distinct post counts for explicitly named zones, items, classes and abilities. Chart bars and named subjects shall open the corresponding paginated post list. Bug reports mean the author's broken intent, not confirmed distinct defects.
+- V1-F31: Dashboard exploration shall support literal text search across public titles, descriptions and contextual values, any intent, and shareable URL filters. Named subjects shall use exact case/whitespace normalization with no inferred aliases. Archived posts are excluded; locked posts remain included. The dashboard exposes public post data only and grants no private review or moderation permissions to administrators. The approved [dashboard target](docs/design/README.md#feedback-dashboard-target) governs presentation.
+
 ## Following and notifications
 
 - V1-F20: Members shall be able to follow and unfollow posts. Authors shall automatically follow their own new posts and may unfollow them.
@@ -119,7 +124,7 @@ These are possible later additions, not a committed roadmap:
 - Automatic similar-post suggestions, related or duplicate links, merged counts, and moving discussions.
 - Reports and private report queues, individual comment/official-response hiding and restoration, account suspensions, moderation reasons/action-history UI, and appeals/review-contact workflows.
 - An archive browser and unarchive UI. Archiving retains data but removes it from application views.
-- Assignments, internal notes, saved queues, analytics, popularity feeds, and per-manager read tracking.
+- Assignments, internal notes, saved queues, popularity feeds, and per-manager read tracking.
 - Discord bots, automatic cross-posting, conversation imports, and notifications outside the application. Discord sign-in is included in v1.
 - Additional sign-in providers, including a potential Daybreak integration, and an account-linking interface. The identity model and authentication tooling shall allow these to be added later.
 - Attachments, rich text editing, profile customization, and an interactive branding editor.

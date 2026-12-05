@@ -69,3 +69,9 @@ The walkthrough requires no curator, summary, duplicate merge, or Discord bot in
 - Search a named subject and combine topic and intent filters in public and manager lists. Match related topics and results beyond the first page without duplicates.
 - Review service and fair-play guidance and configured private-channel links. All submitted details remain public.
 - Change a topic template while a form is open. The next assignment must show a conflict and retain the draft for explicit review; existing saved posts keep their supported template.
+
+## Explore feedback trends
+
+As a community manager or administrator, open **Dashboard**. Verify the complete UTC date range, total feedback, author-declared bug reports and named-subject coverage. Switch between weekly and monthly trends, then activate a bar to list the corresponding bug reports. Choose a zone, item, class or ability to list distinct matching posts across intents. Search a name such as Druid to find public prose and contextual mentions beyond explicitly named class fields. Follow a result to its feedback page and use Back to restore the applied filters.
+
+Try a narrow viewport, keyboard selections, pagination, an empty search and a failed request followed by Retry. Anonymous/member accounts cannot read analytics; administrator-only accounts can read the dashboard but still cannot read private review data or use manager actions. The [approved dashboard target](docs/design/README.md#feedback-dashboard-target) and [domain rules](docs/feedback.md#feedback-dashboard) define counting and filter behavior.

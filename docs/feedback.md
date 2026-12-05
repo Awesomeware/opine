@@ -171,3 +171,28 @@ See [Testing](testing.md) for commands, coverage, migration checks, and the dedi
 ## Request and startup boundaries
 
 Feedback mutation bodies are capped at 128 KiB before full buffering, including chunked requests, with HTTP 413 for excess bytes. Field validation still precedes request authorization. The limit must accommodate valid maximum-length Unicode content. Authentication configuration is validated at startup; readiness additionally checks the required migrated schema, while liveness remains a process check.
+
+## Feedback dashboard
+
+`/feedback/dashboard` is available to community managers **or** administrators. Each analytics request validates its filters before resolving current session access. This role union grants dashboard reads only: administrator-only accounts still cannot read private review labels, comments-since-response counts or perform manager actions. Dashboard projections contain public post data only.
+
+The approved [dashboard target](design/README.md#feedback-dashboard-target) defines the layout and interactions. One date range scopes the total posts, author-declared bug reports (`broken` intent), named-subject coverage, subject ranking and explorer. Choose the last four or eight **complete UTC weeks**, ending at the current Monday, excluding the current incomplete week. Weekly buckets run Monday–Sunday; monthly buckets are clipped to that same range and explicitly labelled when partial. These are counts of submitted posts, not confirmed defects, unique players or sentiment estimates.
+
+Named subjects come only from supported stored template/field pairs:
+
+| Subject | Stored fields                                                                 |
+| ------- | ----------------------------------------------------------------------------- |
+| Zone    | `encounters.zone`, `quests.zone`                                              |
+| Item    | `items.names`                                                                 |
+| Ability | `abilities.names`                                                             |
+| Class   | `classes.classes`, historical `abilities.classes`, historical `items.classes` |
+
+Names are trimmed, internal whitespace collapsed and case ignored within each type. Explicit slash-delimited class combinations become separate class names; ambiguous free text stays as entered. A post counts once per normalized subject, even with repeated names. Subject rows may overlap and cannot be summed into a post total. Display text preserves a stored spelling; no alias inference joins PoH and Plane of Hate. Mixed crafting/economy names are not automatically items. Coverage counts posts with at least one supported named subject.
+
+Broad search is a separate literal, case-insensitive search over titles, descriptions and public contextual values, including historical fields. It excludes comments and private notes. It can find class mentions in ability feedback without claiming those posts explicitly named a class field. Selecting a subject clears text, intent and period-bucket filters; searching clears the exact subject. Chart bars select their bucket and bug intent, clearing text and subject. Overview metrics and rankings remain scoped by the date range, independent of explorer filters. Date or weekly/monthly changes clear the bucket and reset pagination. Result titles open existing feedback pages.
+
+The GET `/api/feedback/analytics` contract accepts `weeks` (4 or 8), `period` (`week` or `month`), a paired `subjectType` and `subject` or `q`, optional `intent`, `bucket` (returned clipped start date), and positive `page`. Filters persist in the URL and browser history. Pages contain ten newest-first public summaries with a stable ID tie-breaker; oversized pages clamp to the final page. Expired bucket links show a validation error with Clear filters recovery. Range and bucket ends in the response are exclusive UTC dates.
+
+Overview, rankings, chart and matching results are computed on demand in a single repeatable-read, read-only snapshot. All exclude archived posts, include locked posts and use creation time. Edits can change historical counts because this is a projection of current content, not an immutable event-time report. No private metrics, subject catalog, cache, database migration or business event is introduced.
+
+Loading preserves the layout. Changed filters clear previous results so counts cannot describe the wrong selection. Same-filter refresh failures may retain data only with a stale indication; Retry preserves filters. Authorization failures clear data. Late responses and responses after account changes or unmount cannot replace current results. Empty results offer Clear filters, zero trends retain labelled zero buckets, and all chart/subject selections are keyboard-operable with visible focus and announced results.

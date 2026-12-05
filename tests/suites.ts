@@ -20,6 +20,7 @@ export const suites: Record<'integration' | 'e2e', TestSuite[]> = {
       name: 'feedback',
       files: [
         'layers/feedback/server/posts/posts.integration.ts',
+        'layers/feedback/server/analytics/analytics.integration.ts',
         'layers/feedback/server/discussion/participation.integration.ts',
         'layers/feedback/server/discussion/contribution-types.integration.ts',
         'layers/feedback/server/review/outcomes.integration.ts',
@@ -41,6 +42,7 @@ export const suites: Record<'integration' | 'e2e', TestSuite[]> = {
         'layers/feedback/tests/discussion/contribution-types.e2e.ts',
         'layers/feedback/tests/review/outcomes.e2e.ts',
         'layers/feedback/tests/review/queue.e2e.ts',
+        'layers/feedback/tests/analytics/dashboard.e2e.ts',
         'layers/feedback/tests/posts/topics.e2e.ts',
         'layers/feedback/tests/persistence-setup.e2e.ts',
       ],

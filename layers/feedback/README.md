@@ -83,3 +83,7 @@ These helpers are internal persistence contracts, not alternative HTTP commands.
 - [Posting limits](../../docs/feedback.md#posting-limits).
 
 For product scope and deferred work, see [requirements](../../requirements.md) and [the implementation plan](../../docs/TODO.md). For browser state and request lifetimes, see [UI conventions](../../docs/ui.md#vue-component-readability). Verification commands and suite ownership live in [Testing](../../docs/testing.md).
+
+## Analytics
+
+The dashboard belongs to `app/analytics/`, with the route in `app/pages/feedback/dashboard.vue`. Its container owns URL state and request lifetimes; `FeedbackDashboard.vue` is presentation shared with Storybook. Browser-safe filter/response contracts and date/input validation live in `shared/analytics/`. `server/analytics/` owns snapshot-consistent aggregation and public result pagination, exposed through `server/api/feedback/analytics.get.ts`. This endpoint permits community managers or administrators without exposing private review data. See [dashboard rules](../../docs/feedback.md#feedback-dashboard) and the [approved visual target](../../docs/design/README.md#feedback-dashboard-target).

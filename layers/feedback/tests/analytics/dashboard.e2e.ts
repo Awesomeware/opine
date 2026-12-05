@@ -1,0 +1,235 @@
+import { expect, test } from '@playwright/test'
+import { eq } from 'drizzle-orm'
+import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
+import { userRole } from '../../../auth/server/schema.ts'
+import { createMember } from '../../../auth/tests/fixtures.ts'
+import { feedbackPost } from '../../server/schema.ts'
+import type { FeedbackAnalytics } from '../../shared/analytics/contracts.ts'
+import { classification, createFeedbackPost } from '../fixtures.ts'
+
+test.afterAll(closeDatabase)
+
+function previousWeek() {
+  const monday = new Date()
+  monday.setUTCHours(0, 0, 0, 0)
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7) - 7)
+  return monday
+}
+
+test('analytics validates before authorization and admits either privileged role without exposing review state', async ({
+  request,
+}) => {
+  const endpoint = '/api/feedback/analytics'
+  for (const query of ['weeks=3', 'weeks=4&weeks=8', 'unexpected=true', 'page=0']) {
+    expect((await request.get(`${endpoint}?${query}`)).status(), query).toBe(400)
+  }
+  expect((await request.get(endpoint)).status()).toBe(401)
+  const member = await createMember()
+  const manager = await createMember({ roles: ['community-manager'] })
+  const administrator = await createMember({ roles: ['administrator'] })
+  const post = await createFeedbackPost({
+    authorId: member.user.id,
+    title: 'Analytics privacy fixture',
+    createdAt: previousWeek(),
+  })
+  const headers = (cookie: string) => ({ cookie, origin: process.env.BETTER_AUTH_URL! })
+  try {
+    expect((await request.get(endpoint, { headers: headers(member.cookieHeader) })).status()).toBe(
+      403,
+    )
+    const reviewed = await request.put(`/api/feedback/posts/${post.publicId}/review`, {
+      headers: headers(manager.cookieHeader),
+      data: { label: 'needs_action' },
+    })
+    expect(reviewed.status()).toBe(200)
+    for (const actor of [manager, administrator]) {
+      const response = await request.get(`${endpoint}?q=Analytics%20privacy%20fixture`, {
+        headers: headers(actor.cookieHeader),
+      })
+      expect(response.status()).toBe(200)
+      const analytics: FeedbackAnalytics = await response.json()
+      expect(analytics.results.total).toBe(1)
+      expect(analytics.results.posts[0]?.publicId).toBe(post.publicId)
+      for (const field of [
+        'label',
+        'reviewedAt',
+        'reviewedBy',
+        'commentsSinceResponse',
+        'needsFollowUp',
+      ]) {
+        expect(analytics.results.posts[0]).not.toHaveProperty(field)
+      }
+      expect(JSON.stringify(analytics)).not.toContain('needs_action')
+    }
+    expect(
+      (
+        await request.get('/api/feedback/review', { headers: headers(administrator.cookieHeader) })
+      ).status(),
+    ).toBe(403)
+    await getDatabase().delete(userRole).where(eq(userRole.userId, manager.user.id))
+    expect((await request.get(endpoint, { headers: headers(manager.cookieHeader) })).status()).toBe(
+      403,
+    )
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.id, post.id))
+    for (const actor of [member, manager, administrator]) await actor.cleanup()
+  }
+})
+
+test('dashboard drills into named subjects, broader search, periods and pages with restorable URLs', async ({
+  page,
+}) => {
+  const manager = await createMember({ roles: ['community-manager'] })
+  const monday = previousWeek()
+  try {
+    for (let index = 0; index < 11; index++) {
+      await createFeedbackPost({
+        authorId: manager.user.id,
+        title: `Named class report ${index + 1}`,
+        description: 'A class-specific combat observation.',
+        createdAt: new Date(monday.getTime() + index * 60_000),
+        classification: classification({
+          templateKey: 'classes',
+          intent: index === 0 ? 'broken' : 'adjust',
+          details: { classes: 'Journey Druid' },
+        }),
+      })
+    }
+    const suggestion = await createFeedbackPost({
+      authorId: manager.user.id,
+      title: 'Journey Druid interface suggestion',
+      description: 'Show remaining healing duration more clearly.',
+      createdAt: new Date(monday.getTime() + 12 * 60_000),
+      classification: classification({ intent: 'suggest' }),
+    })
+    await page.context().addCookies([manager.cookie])
+    await page.goto('/feedback/dashboard')
+    await expect(
+      page.getByRole('heading', { name: 'Feedback dashboard', exact: true }),
+    ).toBeVisible()
+    const subject = page.getByRole('button', {
+      name: 'Journey Druid, class, 11 posts, 1 bugs',
+      exact: true,
+    })
+    await subject.focus()
+    await subject.press('Enter')
+    await expect.poll(() => new URL(page.url()).searchParams.get('subject')).toBe('journey druid')
+    await expect(page.getByText('11 matching posts', { exact: true })).toBeVisible()
+    await expect(subject).toBeFocused()
+    await expect(
+      page.getByRole('link', { name: 'Named class report 11', exact: true }),
+    ).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Named class report 1', exact: true })).toHaveCount(
+      0,
+    )
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    await expect(page).toHaveURL(/page=2/)
+    await expect(
+      page.getByRole('link', { name: 'Named class report 1', exact: true }),
+    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Explore feedback', exact: true })).toBeFocused()
+    await page.goBack()
+    await expect(
+      page.getByRole('link', { name: 'Named class report 11', exact: true }),
+    ).toBeVisible()
+    await page
+      .getByRole('searchbox', { name: 'Search feedback', exact: true })
+      .fill('Journey Druid')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await expect(page.getByText('12 matching posts', { exact: true })).toBeVisible()
+    expect(new URL(page.url()).searchParams.has('subject')).toBe(false)
+    await expect(page.getByRole('link', { name: suggestion.title, exact: true })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('searchbox', { name: 'Search feedback', exact: true })).toHaveValue(
+      'Journey Druid',
+    )
+    await page.getByRole('link', { name: suggestion.title, exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/feedback/${suggestion.publicId}$`))
+    await page.goBack()
+    await expect(page.getByText('12 matching posts', { exact: true })).toBeVisible()
+    const bugBucket = page.getByRole('button', { name: /: 1 bug reports,/ })
+    await bugBucket.focus()
+    await bugBucket.press('Enter')
+    await expect(page.getByText('1 matching posts', { exact: true })).toBeVisible()
+    await expect(bugBucket).toBeFocused()
+    expect(new URL(page.url()).searchParams.get('bucket')).toBe(monday.toISOString().slice(0, 10))
+    expect(new URL(page.url()).searchParams.get('intent')).toBe('broken')
+    expect(new URL(page.url()).searchParams.has('q')).toBe(false)
+    await expect(
+      page.getByRole('link', { name: 'Named class report 1', exact: true }),
+    ).toBeVisible()
+    const monthly = page.getByRole('button', { name: 'Monthly', exact: true })
+    await monthly.focus()
+    await monthly.press('Enter')
+    await expect(monthly).toHaveAttribute('aria-pressed', 'true')
+    await expect(monthly).toBeFocused()
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, manager.user.id))
+    await manager.cleanup()
+  }
+})
+
+test('dashboard preserves filters through failure and ignores a late superseded response', async ({
+  page,
+}) => {
+  const administrator = await createMember({ roles: ['administrator'] })
+  let releaseSlow: (() => void) | undefined
+  let slowStarted: (() => void) | undefined
+  const started = new Promise<void>((resolve) => {
+    slowStarted = resolve
+  })
+  const released = new Promise<void>((resolve) => {
+    releaseSlow = resolve
+  })
+  try {
+    const post = await createFeedbackPost({
+      authorId: administrator.user.id,
+      title: 'Dashboard recovery marker',
+      createdAt: previousWeek(),
+    })
+    await page.context().addCookies([administrator.cookie])
+    await page.route('**/api/feedback/analytics?**', (route) =>
+      route.fulfill({ status: 503, json: {} }),
+    )
+    await page.goto('/feedback/dashboard?q=Dashboard%20recovery%20marker')
+    await expect(page.getByRole('alert')).toBeVisible()
+    await page.unroute('**/api/feedback/analytics?**')
+    await page.getByRole('button', { name: 'Retry', exact: true }).click()
+    await expect(page.getByRole('link', { name: post.title, exact: true })).toBeVisible()
+    await expect(page.getByRole('searchbox', { name: 'Search feedback', exact: true })).toHaveValue(
+      'Dashboard recovery marker',
+    )
+    await page.route('**/api/feedback/analytics?**', async (route) => {
+      if (new URL(route.request().url()).searchParams.get('q') !== 'missing slow result')
+        return route.continue()
+      const response = await route.fetch()
+      slowStarted!()
+      await released
+      await route.fulfill({ response })
+    })
+    const search = page.getByRole('searchbox', { name: 'Search feedback', exact: true })
+    await search.fill('missing slow result')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await started
+    await search.fill('Dashboard recovery marker')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await expect(page.getByRole('link', { name: post.title, exact: true })).toBeVisible()
+    const lateResponse = page.waitForResponse(
+      (response) => new URL(response.url()).searchParams.get('q') === 'missing slow result',
+    )
+    releaseSlow!()
+    await (await lateResponse).finished()
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        }),
+    )
+    await expect(page.getByRole('link', { name: post.title, exact: true })).toBeVisible()
+    await expect(page.getByText('1 matching posts', { exact: true })).toBeVisible()
+  } finally {
+    releaseSlow?.()
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, administrator.user.id))
+    await administrator.cleanup()
+  }
+})

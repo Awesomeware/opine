@@ -1,0 +1,234 @@
+import assert from 'node:assert/strict'
+import { after, afterEach, test } from 'node:test'
+import { eq, sql } from 'drizzle-orm'
+import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
+import { eventLog } from '../../../../server/events/schema.ts'
+import { user } from '../../../auth/server/schema.ts'
+import { createMember } from '../../../auth/tests/fixtures.ts'
+import { classification, createFeedbackPost } from '../../tests/fixtures.ts'
+import type { FeedbackClassification } from '../../shared/posts/classification.ts'
+import { defaultAnalyticsFilters } from '../../shared/analytics/contracts.ts'
+import { feedbackPost, feedbackReview } from '../schema.ts'
+import { getFeedbackAnalytics } from './queries.ts'
+
+assert.ok(process.env.OPINE_TEST_DATABASE_URL, 'Run with pnpm test:integration.')
+assert.equal(process.env.DATABASE_URL, process.env.OPINE_TEST_DATABASE_URL)
+after(closeDatabase)
+afterEach(async () => {
+  await getDatabase().delete(feedbackPost)
+  await getDatabase().delete(eventLog)
+  await getDatabase().delete(user)
+})
+
+const now = new Date('2026-12-05T12:00:00Z')
+const filters = defaultAnalyticsFilters
+
+async function fixtures() {
+  const member = await createMember()
+  return async (
+    selected: Partial<FeedbackClassification>,
+    options: Partial<typeof feedbackPost.$inferInsert> = {},
+  ) =>
+    createFeedbackPost({
+      authorId: member.user.id,
+      title: 'Feedback about the game',
+      description: 'Public feedback details.',
+      classification: classification(selected),
+      createdAt: new Date('2026-11-15T12:00:00Z'),
+      ...options,
+    })
+}
+
+test('named subjects use explicit fields, normalized distinct posts and the same drilldown predicate', async () => {
+  const make = await fixtures()
+  const ability = await make(
+    {
+      templateKey: 'abilities',
+      intent: 'broken',
+      details: {
+        names: ['  Harm\tTouch ', 'harm touch', 'HARM\u00a0TOUCH', 'Rampage', 'Slash/Ability'],
+        classes: ' Shadowknight / Druid / DRUID ',
+      },
+    },
+    { lockedAt: now },
+  )
+  await getDatabase().insert(feedbackReview).values({ postId: ability.id, label: 'needs_action' })
+  await make({
+    templateKey: 'items',
+    intent: 'adjust',
+    details: { names: ['Harm Touch'], classes: 'Druid' },
+  })
+  await make({ templateKey: 'classes', intent: 'suggest', details: { classes: 'Druid / Warrior' } })
+  await make({
+    templateKey: 'encounters',
+    intent: 'broken',
+    details: { zone: '  Plane\n of Hate ', names: ['Not an item'] },
+  })
+  await make({
+    templateKey: 'quests',
+    intent: 'question',
+    details: { zone: 'plane of hate', names: ['Not an ability'] },
+  })
+  await make({
+    templateKey: 'economy',
+    details: { names: ['Not an item'], classes: 'Not a class' },
+  })
+  await make({ templateKey: 'abilities', templateVersion: 2, details: { names: ['Future shape'] } })
+  await make({ intent: 'suggest', details: {} }, { title: 'Druid interface improvements' })
+  await make(
+    { templateKey: 'abilities', details: { names: ['Archived'], classes: 'Druid' } },
+    { archivedAt: now },
+  )
+  const result = await getFeedbackAnalytics(filters, now)
+  assert.deepEqual(result.totals, { posts: 8, bugs: 2, named: 5 })
+  assert.deepEqual(
+    result.subjects.map(({ type, key, posts, bugs }) => ({ type, key, posts, bugs })),
+    [
+      { type: 'class', key: 'druid', posts: 3, bugs: 1 },
+      { type: 'zone', key: 'plane of hate', posts: 2, bugs: 1 },
+      { type: 'ability', key: 'harm touch', posts: 1, bugs: 1 },
+      { type: 'item', key: 'harm touch', posts: 1, bugs: 0 },
+      { type: 'ability', key: 'rampage', posts: 1, bugs: 1 },
+      { type: 'class', key: 'shadowknight', posts: 1, bugs: 1 },
+      { type: 'ability', key: 'slash/ability', posts: 1, bugs: 1 },
+      { type: 'class', key: 'warrior', posts: 1, bugs: 0 },
+    ],
+  )
+  for (const subject of result.subjects) {
+    const matching = await getFeedbackAnalytics(
+      { ...filters, subjectType: subject.type, subject: subject.key },
+      now,
+    )
+    assert.equal(matching.results.total, subject.posts)
+    assert.equal(matching.results.posts.length, subject.posts)
+    const bugs = await getFeedbackAnalytics(
+      { ...filters, subjectType: subject.type, subject: subject.key, intent: 'broken' },
+      now,
+    )
+    assert.equal(bugs.results.total, subject.bugs)
+  }
+  const broad = await getFeedbackAnalytics({ ...filters, q: 'Druid' }, now)
+  assert.equal(broad.results.total, 4)
+  const suggestions = await getFeedbackAnalytics({ ...filters, q: 'Druid', intent: 'suggest' }, now)
+  assert.equal(suggestions.results.total, 2)
+  assert.deepEqual(suggestions.totals, result.totals)
+  assert.ok(result.results.posts.some((post) => post.id === ability.id && post.lockedAt))
+  const output = JSON.stringify(result)
+  for (const privateKey of [
+    'needs_action',
+    'commentsSinceResponse',
+    'email',
+    'authorId',
+    'session',
+    'token',
+  ]) {
+    assert.ok(!output.includes(privateKey), privateKey)
+  }
+})
+
+test('UTC range boundaries, monthly clipping, zero buckets and pagination stay count-consistent', async () => {
+  const make = await fixtures()
+  for (const date of ['2026-10-04T23:59:59.999Z', '2026-11-30T00:00:00Z']) {
+    await make({ intent: 'broken' }, { createdAt: new Date(date) })
+  }
+  for (let index = 0; index < 12; index++) {
+    await make(
+      { intent: 'broken', templateKey: 'encounters', details: { zone: 'PoH' } },
+      {
+        createdAt: new Date(
+          index === 0
+            ? '2026-10-05T00:00:00Z'
+            : index === 1
+              ? '2026-11-29T23:59:59.999Z'
+              : '2026-11-01T00:00:00Z',
+        ),
+      },
+    )
+  }
+  const first = await getFeedbackAnalytics(filters, now)
+  assert.equal(first.totals.posts, 12)
+  assert.equal(first.results.posts.length, 10)
+  assert.equal(first.results.total, 12)
+  assert.equal(first.results.pageSize, 10)
+  const last = await getFeedbackAnalytics({ ...filters, page: 9999 }, now)
+  assert.equal(last.results.page, 2)
+  assert.equal(last.results.posts.length, 2)
+  assert.equal(
+    new Set([...first.results.posts, ...last.results.posts].map((post) => post.id)).size,
+    12,
+  )
+  for (const period of ['week', 'month'] as const) {
+    const summary = await getFeedbackAnalytics({ ...filters, period }, now)
+    assert.equal(
+      summary.buckets.reduce((sum, bucket) => sum + bucket.count, 0),
+      12,
+    )
+    assert.ok(summary.buckets.some((bucket) => bucket.partial === (period === 'month')))
+    for (const bucket of summary.buckets) {
+      const matching = await getFeedbackAnalytics(
+        { ...filters, period, bucket: bucket.start, intent: 'broken' },
+        now,
+      )
+      assert.equal(matching.results.total, bucket.count)
+    }
+  }
+  const empty = await getFeedbackAnalytics({ ...filters, q: 'does not exist', page: 50 }, now)
+  assert.deepEqual(empty.results, { total: 0, page: 1, pageSize: 10, posts: [] })
+  await assert.rejects(
+    getFeedbackAnalytics({ ...filters, bucket: '2026-10-01' }, now),
+    /outside the selected date range/,
+  )
+})
+
+test('edits update historical membership; literal search includes supported old context without guessing subjects', async () => {
+  const make = await fixtures()
+  const post = await make({
+    templateKey: 'abilities',
+    intent: 'broken',
+    details: { names: ['Thrash'], rank: 'Druid_% version' },
+  })
+  assert.equal((await getFeedbackAnalytics({ ...filters, q: 'Druid_%' }, now)).results.total, 1)
+  assert.equal((await getFeedbackAnalytics({ ...filters, q: 'DruidX' }, now)).results.total, 0)
+  assert.equal(
+    (await getFeedbackAnalytics({ ...filters, subjectType: 'class', subject: 'druid' }, now))
+      .results.total,
+    0,
+  )
+  await getDatabase()
+    .update(feedbackPost)
+    .set({
+      classification: classification({
+        templateKey: 'abilities',
+        intent: 'adjust',
+        details: { names: ['Rampage'] },
+      }),
+    })
+    .where(eq(feedbackPost.id, post.id))
+  const edited = await getFeedbackAnalytics(filters, now)
+  assert.deepEqual(
+    edited.subjects.map(({ key, bugs }) => ({ key, bugs })),
+    [{ key: 'rampage', bugs: 0 }],
+  )
+  assert.deepEqual(edited.totals, { posts: 1, bugs: 0, named: 1 })
+  assert.ok(edited.buckets.every((bucket) => bucket.count === 0))
+  await getDatabase()
+    .update(feedbackPost)
+    .set({ archivedAt: now })
+    .where(eq(feedbackPost.id, post.id))
+  assert.deepEqual((await getFeedbackAnalytics(filters, now)).totals, {
+    posts: 0,
+    bugs: 0,
+    named: 0,
+  })
+})
+
+test('the existing newest-post index supports the bounded analytics date range', async () => {
+  await getDatabase().transaction(async (db) => {
+    // Tiny fixtures favor a sequential scan; this checks index applicability, not production cost.
+    await db.execute(sql`set local enable_seqscan = off`)
+    const plan = await db.execute(sql`explain select id from feedback_post
+      where archived_at is null and created_at >= '2026-10-05T00:00:00Z'::timestamptz
+      and created_at < '2026-11-30T00:00:00Z'::timestamptz`)
+    assert.match(JSON.stringify(plan.rows), /feedback_post_newest_idx/)
+  })
+})
