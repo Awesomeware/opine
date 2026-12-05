@@ -80,3 +80,13 @@ The topic/intent feature was verified locally with lightweight validation tests,
 Initial verification exposed a controlled-radio cancellation defect, which was fixed and passed the repeated browser/component checks. Stale test expectations for expanded configuration and required topic associations were updated to reflect the new contracts. Desktop and 320px screenshots were inspected; no horizontal page overflow was found. This is local implementation evidence, not hosted release acceptance or an approved visual regression baseline.
 
 The local Compose `opine` database at `127.0.0.1:5432` was explicitly reset and seeded for hands-on review. No hosted reset, deployment or Discord consent verification was performed. See [remaining release checks](TODO.md#10-complete-final-deployment-and-retention-checks).
+
+## Production classification and dashboard cutover — 2026-12-05
+
+Deployed `2ece0f6aca576516134583af28f8b59a819c1e86` to the Opine Render service, replacing `27a10d61aeadf639ffc727347ef4eb035b4bd651`. [GitHub CI](https://github.com/Awesomeware/opine/actions/runs/47535088862) passed all checks, including migration history, integration/browser/component suites and the deployment-image smoke test. Render deployment `dep-dca2mqk9v7es73fb57j0` completed its migrations and reached `live`.
+
+The owner explicitly authorized clearing existing live feedback. Before pushing, maintenance returned HTTP 503, database activity showed no active application transactions, and Render export `dpg-dc0uknff3r2c73b0gp2g-a/2026-12-05T15:12Z` completed. A private local copy and revision record were retained. The nine feedback tables and feedback-related events were cleared in one transaction without `CASCADE`; fingerprints confirmed all authentication tables were unchanged. Role audit events were retained. This was a targeted feedback cutover, not the general database reset command.
+
+Before reopening traffic, private HTTP checks confirmed health/readiness, public post/topic reads, authorized dashboard and review reads, and HTTP 401 for anonymous dashboard/review requests. Database checks confirmed 5 accounts, 3 role grants, 0 feedback posts and 18 default topics. Examples were not seeded. After disabling maintenance, public HTTPS health/readiness and feedback/topic reads returned JSON with HTTP 200, the dashboard page loaded, and anonymous analytics returned HTTP 401.
+
+These checks used an existing authorized session. They do not establish a fresh Discord consent round trip, a production browser interaction audit, or restoration of this backup. Those checks remain separate release acceptance work.
