@@ -159,7 +159,10 @@ small {
 }
 .compact .group {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(190px, calc((100% - 2 * var(--space-2)) / 3))), 1fr)
+  );
   gap: var(--space-2);
   margin-block: 0;
 }
