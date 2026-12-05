@@ -185,7 +185,8 @@ function toggleRelated(topicId: string, event: Event) {
     <GroupedChoice
       ref="intentControl"
       v-model="intent"
-      label="What would you like to tell us?"
+      label="What is the nature of the feedback?"
+      compact
       :options="intentOptions"
       :disabled="disabled || !!pending"
     />

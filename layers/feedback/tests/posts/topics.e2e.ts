@@ -118,7 +118,10 @@ test('keyboard classification preserves drafts until affected details are explic
     await page.goto('/feedback/new')
     const topics = page.getByRole('group', { name: 'What is this about?', exact: true })
     await expect(topics.getByRole('radio', { checked: true })).toHaveCount(0)
-    const intent = page.getByRole('group', { name: 'What would you like to tell us?', exact: true })
+    const intent = page.getByRole('group', {
+      name: 'What is the nature of the feedback?',
+      exact: true,
+    })
     await expect(intent.getByRole('radio', { checked: true })).toHaveCount(0)
     await topics.getByLabel('Search choices', { exact: true }).fill('Spells')
     const spells = topics.getByRole('radio', { name: 'Spells and abilities', exact: true })

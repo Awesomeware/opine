@@ -324,3 +324,64 @@ test('classification upgrade refuses existing prototype posts and requires class
     )
   })
 })
+
+test('removing play context preserves other classification details, content and associations', async () => {
+  await withMigrationDatabase(async (database) => {
+    await applyMigrations(database, 0, 17)
+    await database.query(
+      "insert into auth_user(id,name,email) values ('context-upgrade','Author','context@example.test')",
+    )
+    const classification = {
+      primaryTopicId: '10000000-0000-4000-8000-000000000001',
+      relatedTopicIds: ['10000000-0000-4000-8000-000000000002'],
+      intent: 'broken',
+      templateKey: 'classes',
+      templateVersion: 1,
+      details: { classes: 'Mage', level: '20–30', playContext: 'Solo', reproduction: 'Cast twice' },
+    }
+    const { rows: posts } = await database.query(
+      `insert into feedback_post(public_id,author_id,title,description,classification,edited_at)
+       values ('ContextPost1','context-upgrade','Keep title','Keep body',$1,now()),
+              ('ContextPost2','context-upgrade','Other title','Other body',$2,null)
+       returning *`,
+      [classification, { ...classification, details: { classes: 'Cleric' } }],
+    )
+    await database.query('insert into feedback_post_tag(post_id,tag_id) values ($1,$2),($1,$3)', [
+      posts[0].id,
+      classification.primaryTopicId,
+      classification.relatedTopicIds[0],
+    ])
+    await database.query(
+      "insert into feedback_comment(public_id,post_id,author_id,body,type) values ('ContextComm1',$1,'context-upgrade','Keep comment','question')",
+      [posts[0].id],
+    )
+    await database.query(
+      "insert into feedback_follow(post_id,user_id) values ($1,'context-upgrade')",
+      [posts[0].id],
+    )
+    await database.query(
+      "insert into event_log(event_type,actor_id,details) values ('post.created','context-upgrade',$1)",
+      [{ postId: posts[0].id }],
+    )
+    const preservedTables = [
+      'feedback_post_tag',
+      'feedback_comment',
+      'feedback_follow',
+      'event_log',
+    ]
+    const before = await Promise.all(
+      preservedTables.map(async (table) => (await database.query(`select * from ${table}`)).rows),
+    )
+
+    await applyMigrations(database, 17, 18)
+
+    const { playContext: _playContext, ...details } = classification.details
+    assert.deepEqual(
+      (await database.query('select * from feedback_post order by public_id')).rows,
+      [{ ...posts[0], classification: { ...classification, details } }, posts[1]],
+    )
+    for (const [index, table] of preservedTables.entries()) {
+      assert.deepEqual((await database.query(`select * from ${table}`)).rows, before[index])
+    }
+  })
+})

@@ -13,6 +13,7 @@ const props = defineProps<{
   disabled?: boolean
   error?: string
   searchable?: boolean
+  compact?: boolean
 }>()
 const model = defineModel<string>({ required: true })
 const id = useId()
@@ -43,12 +44,14 @@ async function select(value: string) {
     input.checked = input.value === model.value
   }
 }
+const selectedOption = computed(() => props.options.find((option) => option.value === model.value))
 const groups = computed(() => [...new Set(visible.value.map((option) => option.group ?? ''))])
 </script>
 
 <template>
   <fieldset
     ref="groupElement"
+    :class="{ compact }"
     :disabled="disabled"
     :aria-describedby="error ? `${id}-error` : undefined"
   >
@@ -74,17 +77,28 @@ const groups = computed(() => [...new Set(visible.value.map((option) => option.g
             :disabled="option.disabled"
             :aria-invalid="!!error"
             :aria-labelledby="`${id}-${option.value}-label`"
-            :aria-describedby="option.description ? `${id}-${option.value}-description` : undefined"
+            :aria-describedby="
+              option.description && (!compact || model === option.value)
+                ? `${id}-${option.value}-description`
+                : undefined
+            "
           />
           <span>
             <strong :id="`${id}-${option.value}-label`">{{ option.label }}</strong>
-            <small v-if="option.description" :id="`${id}-${option.value}-description`">
+            <small v-if="option.description && !compact" :id="`${id}-${option.value}-description`">
               {{ option.description }}
             </small>
           </span>
         </label>
       </div>
     </div>
+    <p
+      v-if="compact && selectedOption?.description"
+      :id="`${id}-${selectedOption.value}-description`"
+      class="selection-help"
+    >
+      {{ selectedOption.description }}
+    </p>
     <p v-if="!visible.length" role="status">No matching choices.</p>
     <p v-if="error" :id="`${id}-error`" class="field-error">{{ error }}</p>
   </fieldset>
@@ -102,9 +116,11 @@ legend {
   margin-bottom: var(--space-3);
 }
 .options {
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-sm);
   max-height: 24rem;
   overflow-y: auto;
-  padding: 3px;
+  padding: var(--space-2);
   scrollbar-gutter: stable;
 }
 .group {
@@ -140,6 +156,26 @@ small {
   display: block;
   color: var(--color-text-muted);
   font-weight: normal;
+}
+.compact .group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: var(--space-2);
+  margin-block: 0;
+}
+.compact .group h3 {
+  grid-column: 1 / -1;
+}
+.compact .choice {
+  margin: 0;
+  align-items: center;
+}
+.compact .choice input {
+  margin-top: 0;
+}
+.selection-help {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
 }
 .search {
   display: grid;

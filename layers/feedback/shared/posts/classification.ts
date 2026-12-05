@@ -75,11 +75,7 @@ export const detailTemplates: {
     key: 'classes',
     version: 1,
     label: 'Classes and builds',
-    fields: [
-      text('classes', 'Class or class combination'),
-      text('level', 'Level range'),
-      choice('playContext', 'Play context', ['Solo', 'Group', 'Raid', 'Other']),
-    ],
+    fields: [text('classes', 'Class or class combination'), text('level', 'Level range')],
   },
   {
     key: 'abilities',

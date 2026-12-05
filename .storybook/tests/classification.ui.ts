@@ -82,3 +82,59 @@ test('all contextual templates render through the production form at narrow widt
   await topics.getByRole('radio').check()
   await expect(page.getByRole('button', { name: 'Add spell or ability names' })).toBeVisible()
 })
+
+test('compact feedback nature choices retain keyboard selection and selected guidance', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 900 })
+  await page.goto(story('feedback-classificationform--empty'))
+  const nature = page.getByRole('group', {
+    name: 'What is the nature of the feedback?',
+    exact: true,
+  })
+  await expect(nature.getByRole('radio', { checked: true })).toHaveCount(0)
+  const adjust = nature.getByRole('radio', { name: 'Adjust something', exact: true })
+  await adjust.focus()
+  await page.keyboard.press('Space')
+  await expect(adjust).toBeChecked()
+  await expect(adjust).toHaveAccessibleDescription(/What feels off/)
+  await page.keyboard.press('ArrowRight')
+  const suggest = nature.getByRole('radio', { name: 'Suggest something new', exact: true })
+  await expect(suggest).toBeChecked()
+  await expect(suggest).toHaveAccessibleDescription(/What is missing/)
+  await expect(nature.getByText('What feels off', { exact: false })).toHaveCount(0)
+  expect((await nature.boundingBox())!.height).toBeLessThan(240)
+  await page.setViewportSize({ width: 320, height: 800 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('scrollable choices keep a visible stationary bottom border', async ({ page }) => {
+  await page.goto(story('ui-groupedchoice--scrollable'))
+  const frame = page.locator('.options')
+  const before = await frame.boundingBox()
+  const metrics = await frame.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return {
+      height: element.clientHeight,
+      content: element.scrollHeight,
+      border: parseFloat(style.borderBottomWidth),
+      style: style.borderBottomStyle,
+    }
+  })
+  expect(metrics.content).toBeGreaterThan(metrics.height)
+  expect(metrics.border).toBeGreaterThan(0)
+  expect(metrics.style).toBe('solid')
+  await frame.evaluate((element) => {
+    element.scrollTop = element.scrollHeight
+  })
+  await expect(page.getByRole('radio', { name: 'Destination 20', exact: true })).toBeInViewport()
+  expect(await frame.boundingBox()).toEqual(before)
+})
+
+test('classes and builds no longer asks for play context', async ({ page }) => {
+  await page.goto(story('feedback-classificationform--all-templates'))
+  await page.getByRole('radio', { name: 'Classes and builds', exact: true }).check()
+  await expect(page.getByLabel('Class or class combination (optional)')).toBeVisible()
+  await expect(page.getByLabel('Level range (optional)')).toBeVisible()
+  await expect(page.getByLabel('Play context (optional)')).toHaveCount(0)
+})

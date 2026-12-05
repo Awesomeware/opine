@@ -61,3 +61,22 @@ test('diagnostics only belong to the broken intent and remain optional', () => {
     false,
   )
 })
+
+test('class details accept class and level but reject the removed play context', () => {
+  const classification = {
+    ...base,
+    templateKey: 'classes',
+    details: { classes: 'Mage / Cleric', level: '20–30' },
+  }
+  assert.equal(validateClassification(classification).success, true)
+  assert.deepEqual(
+    validateClassification({
+      ...classification,
+      details: { ...classification.details, playContext: 'Solo' },
+    }),
+    {
+      success: false,
+      fieldErrors: { classification: 'Remove details that do not apply to this topic or intent.' },
+    },
+  )
+})

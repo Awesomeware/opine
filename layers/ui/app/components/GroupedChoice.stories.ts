@@ -39,3 +39,24 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 export const Error: Story = { args: { error: 'Choose a destination.' } }
 export const Disabled: Story = { args: { disabled: true, modelValue: 'library' } }
+
+export const Compact: Story = {
+  args: {
+    searchable: false,
+    compact: true,
+    options: [
+      { value: 'library', label: 'Library', description: 'Read, study and discover.' },
+      { value: 'museum', label: 'Museum', description: 'Explore the collection.' },
+      { value: 'park', label: 'Park', description: 'Enjoy the outdoors.' },
+    ],
+  },
+}
+export const Scrollable: Story = {
+  args: {
+    options: Array.from({ length: 20 }, (_, index) => ({
+      value: `place-${index}`,
+      label: `Destination ${index + 1}`,
+      description: 'An example destination.',
+    })),
+  },
+}
