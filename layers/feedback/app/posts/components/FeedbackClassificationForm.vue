@@ -52,7 +52,11 @@ const topicOptions = computed(() =>
         topic.id === props.originalPrimary ||
         topic.id === model.value.primaryTopicId,
     )
-    .sort((left, right) => Number(left.group === 'services') - Number(right.group === 'services'))
+    .sort(
+      (left, right) =>
+        topicGroups.findIndex((group) => group.value === left.group) -
+        topicGroups.findIndex((group) => group.value === right.group),
+    )
     .map((topic) => ({
       value: topic.id,
       label: topic.name,
