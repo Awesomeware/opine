@@ -12,20 +12,16 @@ import {
 import type { FeedbackTag } from '../../../shared/posts/contracts'
 import type { ClassificationDraft } from '../utils/post-editor-input'
 
-const props = withDefaults(
-  defineProps<{
-    topics: FeedbackTag[]
-    retainedTopics?: string[]
-    originalPrimary?: string
-    originalTemplateKey?: string
-    originalTemplateVersion?: number
-    disabled?: boolean
-    supportUrl?: string
-    reportUrl?: string
-    error?: string
-  }>(),
-  { retainedTopics: () => [] },
-)
+const props = defineProps<{
+  topics: FeedbackTag[]
+  originalPrimary?: string
+  originalTemplateKey?: string
+  originalTemplateVersion?: number
+  disabled?: boolean
+  supportUrl?: string
+  reportUrl?: string
+  error?: string
+}>()
 const model = defineModel<ClassificationDraft>({ required: true })
 const emit = defineEmits<{ pending: [value: boolean] }>()
 const id = useId()
@@ -74,15 +70,6 @@ const intentOptions = feedbackIntents.map((intent) => ({
 }))
 const primary = computed({ get: () => model.value.primaryTopicId, set: changeTopic })
 const intent = computed({ get: () => model.value.intent, set: changeIntent })
-const related = computed(() =>
-  props.topics.filter(
-    (topic) =>
-      topic.id !== model.value.primaryTopicId &&
-      (topic.isActive ||
-        props.retainedTopics.includes(topic.id) ||
-        model.value.relatedTopicIds.includes(topic.id)),
-  ),
-)
 
 function propose(next: ClassificationDraft) {
   const nextFields = [
@@ -146,15 +133,6 @@ function confirmDiscard() {
 function setDetail(key: string, value: string | string[]) {
   model.value = { ...model.value, details: { ...model.value.details, [key]: value } }
 }
-function toggleRelated(topicId: string, event: Event) {
-  const checked = (event.target as HTMLInputElement).checked
-  model.value = {
-    ...model.value,
-    relatedTopicIds: checked
-      ? [...model.value.relatedTopicIds, topicId]
-      : model.value.relatedTopicIds.filter((value) => value !== topicId),
-  }
-}
 </script>
 
 <template>
@@ -193,7 +171,7 @@ function toggleRelated(topicId: string, event: Event) {
     <div v-if="pending" role="alert" class="discard">
       <p>
         Changing classification will remove these details: {{ discarded.join(', ') }}. Your title,
-        feedback and suggested improvement will be kept.
+        feedback will be kept.
       </p>
       <Button ref="discardControl" type="button" @click="confirmDiscard">
         Discard affected details
@@ -258,24 +236,6 @@ function toggleRelated(topicId: string, event: Event) {
       </component>
     </template>
     <slot />
-    <details>
-      <summary>Related topics (optional)</summary>
-      <fieldset :disabled="disabled || !!pending">
-        <legend>Choose up to two related topics</legend>
-        <label v-for="topic in related" :key="topic.id" class="related">
-          <input
-            type="checkbox"
-            :checked="model.relatedTopicIds.includes(topic.id)"
-            :disabled="
-              !model.relatedTopicIds.includes(topic.id) &&
-              (!topic.isActive || model.relatedTopicIds.length >= 2)
-            "
-            @change="toggleRelated(topic.id, $event)"
-          />
-          {{ topic.name }}{{ topic.isActive ? '' : ' (unavailable)' }}
-        </label>
-      </fieldset>
-    </details>
   </div>
 </template>
 <style scoped>
@@ -293,17 +253,8 @@ summary {
   font-weight: var(--font-weight-bold);
   margin-bottom: var(--space-3);
 }
-.related {
-  display: flex;
-  gap: var(--space-2);
-  margin-block: var(--space-2);
-}
 .discard {
   padding: var(--space-4);
   border: 1px solid var(--color-border);
-}
-fieldset {
-  border: 0;
-  padding: 0;
 }
 </style>

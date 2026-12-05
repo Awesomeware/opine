@@ -12,7 +12,7 @@ These describe release acceptance, not a claim that every journey is already imp
 
 ## Contribute to feedback
 
-- V1-J04: As a community member, I can sign in with Discord and submit a title, my feedback, an explicit primary topic and intent, optional contextual details and up to two related topics, and an optional suggested improvement.
+- V1-J04: As a community member, I can sign in with Discord and submit a title, my feedback, an explicit primary topic and intent, optional contextual details.
 - V1-J05: As a community member, I can edit my own post text, classification and details or ordinary comment, with an Edited indicator and latest-save behavior, without retaining previous text.
 - V1-J06: As a community member, I can choose, change, or remove one Agree / Disagree reaction on a post, with separate counts and no effect on visibility or ranking.
 - V1-J07: As a community member, I can explicitly choose Context or example, Different view, Suggestion, or Question, see guidance for that choice, and add a flat contribution displaying its type.

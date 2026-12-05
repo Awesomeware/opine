@@ -41,10 +41,8 @@ test('a member publishes feedback and shares a public link', async ({
       .fill(
         'We spent forty minutes travelling and replacing someone who left.\nI only had ninety minutes to play. <script>window.injected = true</script>',
       )
-    await page.locator('summary').filter({ hasText: 'Suggested improvement (optional)' }).click()
-    await page
-      .getByLabel('Suggested improvement')
-      .fill('Help us find nearby players so we can spend more time adventuring together.')
+    await expect(page.getByText('Suggested improvement', { exact: false })).toHaveCount(0)
+    await expect(page.getByText('Related topics (optional)', { exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Submit feedback', exact: true }).click()
     await page.waitForURL(/\/feedback\/[A-Za-z0-9_-]{12}$/)
     await expect(

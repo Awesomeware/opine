@@ -131,27 +131,6 @@ async function publish() {
             {{ fieldErrors.description }}
           </p>
         </div>
-        <details :open="!!form.desiredImprovement">
-          <summary>Suggested improvement (optional)</summary>
-          <div class="field">
-            <label for="post-improvement">
-              Suggested improvement
-              <span class="muted">(optional)</span>
-            </label>
-            <textarea
-              :readonly="busy"
-              id="post-improvement"
-              v-model="form.desiredImprovement"
-              rows="4"
-              :maxlength="postLimits.desiredImprovement"
-              :aria-invalid="!!fieldErrors.desiredImprovement"
-              :aria-describedby="fieldErrors.desiredImprovement ? 'improvement-error' : undefined"
-            />
-            <p v-if="fieldErrors.desiredImprovement" id="improvement-error" class="field-error">
-              {{ fieldErrors.desiredImprovement }}
-            </p>
-          </div>
-        </details>
       </FeedbackClassificationForm>
       <div class="form-actions">
         <Button

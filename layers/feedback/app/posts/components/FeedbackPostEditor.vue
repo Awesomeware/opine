@@ -22,7 +22,6 @@ const {
   fieldErrors,
   expired,
   signIn,
-  baselineTags,
   availableTags,
   tagsPending,
   tagsError,
@@ -62,7 +61,6 @@ async function save() {
       :topics="availableTags"
       :disabled="busy || tagsPending || !!tagsError"
       :error="fieldErrors.classification"
-      :retained-topics="baselineTags.map((tag) => tag.id)"
       :original-primary="post.classification.primaryTopicId"
       :original-template-key="post.classification.templateKey"
       :original-template-version="post.classification.templateVersion"
@@ -98,23 +96,6 @@ async function save() {
           :maxlength="postLimits.description"
         />
       </div>
-      <details :open="!!form.desiredImprovement">
-        <summary>Suggested improvement (optional)</summary>
-        <div class="field">
-          <label :for="`${endpoint}-improvement`">Suggested improvement (optional)</label>
-          <textarea
-            :readonly="busy"
-            :id="`${endpoint}-improvement`"
-            v-model="form.desiredImprovement"
-            :aria-invalid="!!fieldErrors.desiredImprovement"
-            :aria-describedby="
-              fieldErrors.desiredImprovement ? `${endpoint}-desiredImprovement-error` : undefined
-            "
-            rows="3"
-            :maxlength="postLimits.desiredImprovement"
-          />
-        </div>
-      </details>
     </FeedbackClassificationForm>
     <p
       v-for="field in ['title', 'description', 'desiredImprovement', 'form']"
