@@ -1,6 +1,6 @@
 ---
 name: opine-review
-description: Review an Opine change for actionable correctness, security, architecture, and regression risks. Use for requested code or pull-request reviews, not as a mandatory extra phase for every edit.
+description: Review an Opine change for actionable correctness, security, architecture, and regression risks. Use for requested code or pull-request reviews and the implementation-review stage of substantial features, not as a mandatory extra phase for every edit.
 ---
 
 # Review an Opine change
