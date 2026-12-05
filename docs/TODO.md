@@ -6,9 +6,9 @@ Work through these steps individually. Each step should include its schema chang
 
 The core feedback loop and steps 1–9 are complete locally; see the [release acceptance evidence](release-acceptance.md). The next work is **#10: final deployment and retention checks**, required before a public pilot. The repository is licensed under [MIT](../LICENSE). Render deployment files and CI configuration are prepared on the `render` branch; deployment verification remains outstanding.
 
-## Proposed feature design
+## Agreed feature design — awaiting implementation
 
-- [Feedback topics, intent, and contextual details](plans/feedback-classification.md): proposed taxonomy and area-specific optional fields, under design discussion. Includes explicit recommendations to change required classification and the bug-intake scope. No implementation has started; this does not change the agreed release scope or mark deployment checks complete.
+- [Feedback topics, intent, and contextual details](plans/feedback-classification.md): owner accepted the core first build on 2026-12-05, including free-text subjects with no lookup database, suspected bugs as ordinary feedback, service-process feedback rather than ticket intake, and permission to wipe existing prototype data and start clean. The plan records the full scope and supersedes its earlier legacy-preservation requirements. Implementation, the reset, and canonical requirement updates remain outstanding; deployment checks are not marked complete.
 
 ## 1. Make local development reproducible
 
