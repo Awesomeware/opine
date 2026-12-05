@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 
 const props = defineProps<{
   label: string
@@ -14,18 +14,48 @@ const props = defineProps<{
   error?: string
   searchable?: boolean
   compact?: boolean
+  collapsible?: boolean
 }>()
 const model = defineModel<string>({ required: true })
 const id = useId()
 const search = ref('')
+const expandedGroups = ref(new Set<string>())
+const collapsedSearchGroups = ref(new Set<string>())
+watch(search, () => collapsedSearchGroups.value.clear())
+watch(
+  () => props.options.find((option) => option.value === model.value)?.group,
+  (group) => {
+    if (group) expandedGroups.value.add(group)
+  },
+  { immediate: true },
+)
+
+function isExpanded(group: string) {
+  return (
+    !props.collapsible ||
+    !group ||
+    (search.value ? !collapsedSearchGroups.value.has(group) : expandedGroups.value.has(group))
+  )
+}
+function toggleGroup(group: string) {
+  const groups = search.value ? collapsedSearchGroups.value : expandedGroups.value
+  if (groups.has(group)) groups.delete(group)
+  else groups.add(group)
+}
 const groupElement = ref<HTMLFieldSetElement | null>(null)
 defineExpose({
-  focus() {
+  async focus() {
     const element = groupElement.value
     const input =
       element?.querySelector<HTMLInputElement>('input[type=radio]:checked') ??
       element?.querySelector<HTMLInputElement>('input[type=radio]:not(:disabled)')
-    input?.focus()
+    if (input) {
+      search.value = ''
+      const group = props.options.find((option) => option.value === input.value)?.group
+      if (group) expandedGroups.value.add(group)
+      await nextTick()
+      input.focus()
+    }
   },
 })
 const visible = computed(() =>
@@ -61,35 +91,53 @@ const groups = computed(() => [...new Set(visible.value.map((option) => option.g
       <input v-model="search" type="search" />
     </label>
     <div :class="{ options: searchable }">
-      <div v-for="group in groups" :key="group" class="group">
-        <h3 v-if="group">{{ group }}</h3>
-        <label
-          v-for="option in visible.filter((item) => (item.group ?? '') === group)"
-          :key="option.value"
-          class="choice"
-        >
-          <input
-            :checked="model === option.value"
-            @change="select(option.value)"
-            type="radio"
-            :name="id"
-            :value="option.value"
-            :disabled="option.disabled"
-            :aria-invalid="!!error"
-            :aria-labelledby="`${id}-${option.value}-label`"
-            :aria-describedby="
-              option.description && (!compact || model === option.value)
-                ? `${id}-${option.value}-description`
-                : undefined
-            "
-          />
-          <span>
-            <strong :id="`${id}-${option.value}-label`">{{ option.label }}</strong>
-            <small v-if="option.description && !compact" :id="`${id}-${option.value}-description`">
-              {{ option.description }}
-            </small>
-          </span>
-        </label>
+      <div v-for="(group, index) in groups" :key="group" class="group">
+        <h3 v-if="group">
+          <button
+            v-if="collapsible"
+            type="button"
+            class="group-toggle"
+            :aria-expanded="isExpanded(group)"
+            :aria-controls="`${id}-group-${index}`"
+            @click="toggleGroup(group)"
+          >
+            <span aria-hidden="true">{{ isExpanded(group) ? '▾' : '▸' }}</span>
+            {{ group }}
+          </button>
+          <template v-else>{{ group }}</template>
+        </h3>
+        <div :id="`${id}-group-${index}`" v-show="isExpanded(group)" class="choices">
+          <label
+            v-for="option in visible.filter((item) => (item.group ?? '') === group)"
+            :key="option.value"
+            class="choice"
+          >
+            <input
+              :checked="model === option.value"
+              @change="select(option.value)"
+              type="radio"
+              :name="id"
+              :value="option.value"
+              :disabled="option.disabled"
+              :aria-invalid="!!error"
+              :aria-labelledby="`${id}-${option.value}-label`"
+              :aria-describedby="
+                option.description && (!compact || model === option.value)
+                  ? `${id}-${option.value}-description`
+                  : undefined
+              "
+            />
+            <span>
+              <strong :id="`${id}-${option.value}-label`">{{ option.label }}</strong>
+              <small
+                v-if="option.description && !compact"
+                :id="`${id}-${option.value}-description`"
+              >
+                {{ option.description }}
+              </small>
+            </span>
+          </label>
+        </div>
       </div>
     </div>
     <p
@@ -131,6 +179,19 @@ h3 {
   font-size: 0.9rem;
   color: var(--color-accent);
 }
+.group-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .choice {
   display: flex;
   align-items: flex-start;
@@ -157,7 +218,7 @@ small {
   color: var(--color-text-muted);
   font-weight: normal;
 }
-.compact .group {
+.compact .choices {
   display: grid;
   grid-template-columns: repeat(
     auto-fit,
@@ -166,8 +227,8 @@ small {
   gap: var(--space-2);
   margin-block: 0;
 }
-.compact .group h3 {
-  grid-column: 1 / -1;
+.compact .group {
+  margin-block: 0;
 }
 .compact .choice {
   margin: 0;

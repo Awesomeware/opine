@@ -22,6 +22,7 @@ test('a member publishes feedback and shares a public link', async ({
   try {
     await page.context().addCookies([member.cookie])
     await page.goto('/feedback/new')
+    await page.getByRole('button', { name: 'Game experience', exact: true }).click()
     await page.getByRole('radio', { name: 'General game feedback', exact: true }).check()
     await page.getByRole('radio', { name: 'Share an experience', exact: true }).check()
     await page
@@ -244,10 +245,15 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
     await page.goto('/feedback/new')
     const title = page.getByLabel('Title', { exact: true })
     const body = page.getByLabel('Feedback', { exact: true })
-    const selectedTag = page.getByRole('radio', { name: tag!.name, exact: true })
+    const selectedTag = page.getByRole('radio', {
+      name: tag!.name,
+      exact: true,
+      includeHidden: true,
+    })
     for (const leave of ['reload', 'navigate'] as const) {
       await title.fill('Unsubmitted title')
       await body.fill('Unsubmitted feedback')
+      await page.getByRole('button', { name: 'Game experience', exact: true }).click()
       await selectedTag.check()
       await assertNoStoredForms()
       if (leave === 'reload') {

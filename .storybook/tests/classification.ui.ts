@@ -12,6 +12,40 @@ test('grouped choices support keyboard selection and search', async ({ page }) =
   await page.getByRole('radio', { name: 'Park', exact: true }).check()
 })
 
+test('collapsible choices support keyboard disclosure and preserve expansion through search', async ({
+  page,
+}) => {
+  await page.goto(story('ui-groupedchoice--collapsible'))
+  const indoors = page.getByRole('button', { name: 'Indoors', exact: true })
+  const outdoors = page.getByRole('button', { name: 'Outdoors', exact: true })
+  await expect(indoors).toHaveAttribute('aria-expanded', 'false')
+  await expect(outdoors).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('radio')).toHaveCount(0)
+  await indoors.focus()
+  await page.keyboard.press('Enter')
+  await expect(indoors).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('radio', { name: 'Library', exact: true })).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(indoors).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('radio')).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await page.getByRole('searchbox').fill('park')
+  await expect(outdoors).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('radio', { name: 'Park', exact: true })).toBeVisible()
+  await page.getByRole('searchbox').clear()
+  await expect(indoors).toHaveAttribute('aria-expanded', 'true')
+  await expect(outdoors).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('radio', { name: 'Library', exact: true })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Park', exact: true })).toHaveCount(0)
+
+  await page.goto(story('ui-groupedchoice--collapsible-disabled'))
+  await expect(indoors).toHaveAttribute('aria-expanded', 'true')
+  await expect(indoors).toBeDisabled()
+  await expect(outdoors).toHaveAttribute('aria-expanded', 'false')
+  await expect(outdoors).toBeDisabled()
+  await expect(page.getByRole('radio', { name: 'Library', exact: true })).toBeChecked()
+})
+
 test('text entries manage limits and keyboard focus', async ({ page }) => {
   await page.goto(story('ui-textentries--empty'))
   await page.getByRole('button', { name: 'Add names' }).click()
@@ -28,6 +62,7 @@ test('classification preserves drafts until affected details are explicitly disc
   page,
 }) => {
   await page.goto(story('feedback-classificationform--populated'))
+  await page.getByRole('button', { name: 'Game experience', exact: true }).click()
   await page.getByRole('radio', { name: 'General game feedback', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Spell or ability names')
   await page.getByRole('button', { name: 'Keep current classification' }).click()
@@ -55,6 +90,7 @@ test('stored templates retain their privacy notice and survive returning to the 
     page.getByText('Describe the support process and experience', { exact: false }),
   ).toBeVisible()
   await expect(page.getByLabel('Service channel (optional)')).toHaveValue('Email')
+  await page.getByRole('button', { name: 'Game experience', exact: true }).click()
   await page.getByRole('radio', { name: 'General game feedback', exact: true }).click()
   await page.getByRole('button', { name: 'Discard affected details' }).click()
   await page.getByRole('radio', { name: 'Customer service', exact: true }).check()
@@ -70,6 +106,12 @@ test('all contextual templates render through the production form at narrow widt
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto(story('feedback-classificationform--all-templates'))
   const topics = page.getByRole('group', { name: 'What is this about?', exact: true })
+  const groups = topics.getByRole('button')
+  await expect(groups.last()).toHaveAccessibleName('Studio and services')
+  for (const group of await groups.all()) {
+    await expect(group).toHaveAttribute('aria-expanded', 'false')
+    await group.click()
+  }
   const choices = topics.getByRole('radio')
   await expect(choices).toHaveCount(18)
   for (const choice of await choices.all()) {
@@ -133,6 +175,7 @@ test('scrollable choices keep a visible stationary bottom border', async ({ page
 
 test('classes and builds no longer asks for play context', async ({ page }) => {
   await page.goto(story('feedback-classificationform--all-templates'))
+  await page.getByRole('button', { name: 'Character and combat', exact: true }).click()
   await page.getByRole('radio', { name: 'Classes and builds', exact: true }).check()
   await expect(page.getByLabel('Class or class combination (optional)')).toBeVisible()
   await expect(page.getByLabel('Level range (optional)')).toBeVisible()

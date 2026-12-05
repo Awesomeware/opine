@@ -280,6 +280,7 @@ test('a lost post response reports uncertainty and the member finds the saved po
   try {
     await page.context().addCookies([member.cookie])
     await page.goto('/feedback/new')
+    await page.getByRole('button', { name: 'Game experience', exact: true }).click()
     await page.getByRole('radio', { name: 'General game feedback', exact: true }).check()
     await page.getByRole('radio', { name: 'Share an experience', exact: true }).check()
     await page

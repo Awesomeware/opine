@@ -37,6 +37,10 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 export const Default: Story = {}
+export const Collapsible: Story = { args: { collapsible: true } }
+export const CollapsibleDisabled: Story = {
+  args: { collapsible: true, disabled: true, modelValue: 'library' },
+}
 export const Error: Story = { args: { error: 'Choose a destination.' } }
 export const Disabled: Story = { args: { disabled: true, modelValue: 'library' } }
 

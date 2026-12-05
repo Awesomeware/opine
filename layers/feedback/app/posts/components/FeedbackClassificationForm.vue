@@ -52,6 +52,7 @@ const topicOptions = computed(() =>
         topic.id === props.originalPrimary ||
         topic.id === model.value.primaryTopicId,
     )
+    .sort((left, right) => Number(left.group === 'services') - Number(right.group === 'services'))
     .map((topic) => ({
       value: topic.id,
       label: topic.name,
@@ -143,6 +144,7 @@ function setDetail(key: string, value: string | string[]) {
       label="What is this about?"
       :options="topicOptions"
       searchable
+      collapsible
       :disabled="disabled || !!pending"
       :error="error"
     />
