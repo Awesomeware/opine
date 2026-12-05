@@ -1,3 +1,5 @@
+import { isUuid } from '../../shared/input.ts'
+import { feedbackIntents } from '../../shared/posts/classification.ts'
 import {
   isContributionType,
   type ContributionType,
@@ -8,7 +10,8 @@ import { reviewQueues, reviewSorts } from '../../shared/review/private-contracts
 
 export type ListPostsInput = {
   q?: string
-  tags?: string[]
+  topics?: string[]
+  intents?: string[]
   cursor?: PageCursor
   limit: number
 }
@@ -43,16 +46,21 @@ function parseSearch(value: unknown) {
   return search || undefined
 }
 
-function parseTags(value: unknown) {
-  if (typeof value !== 'string') {
-    throw new Error('Invalid tags.')
-  }
-
-  const tags = value.split(',').map((tag) => tag.trim().toLowerCase())
-  if (tags.length > 100 || tags.some((tag) => !tag || tag.length > 40 || tag.includes('\0'))) {
-    throw new Error('Invalid tags.')
-  }
-  return [...new Set(tags)]
+function parseTopics(value: unknown) {
+  if (typeof value !== 'string') throw new Error('Invalid topics.')
+  const topics = value.split(',').map((topic) => topic.trim().toLowerCase())
+  if (topics.length > 100 || !topics.every(isUuid)) throw new Error('Invalid topics.')
+  return [...new Set(topics)]
+}
+function parseIntents(value: unknown) {
+  if (typeof value !== 'string') throw new Error('Invalid intents.')
+  const intents = value.split(',').map((intent) => intent.trim())
+  if (
+    intents.length > feedbackIntents.length ||
+    intents.some((intent) => !feedbackIntents.some((option) => option.value === intent))
+  )
+    throw new Error('Invalid intents.')
+  return [...new Set(intents)]
 }
 
 function parseBoolean(value: unknown, message: string) {
@@ -63,12 +71,17 @@ function parseBoolean(value: unknown, message: string) {
 }
 
 export function parseListInput(query: unknown): ListPostsInput {
-  checkQueryFields(query, ['q', 'tags', 'cursor', 'limit'], 'Invalid feedback filters.')
-  const { q, tags, ...pagination } = query
+  checkQueryFields(
+    query,
+    ['q', 'topics', 'intents', 'cursor', 'limit'],
+    'Invalid feedback filters.',
+  )
+  const { q, topics, intents, ...pagination } = query
 
   return {
     q: parseSearch(q),
-    tags: 'tags' in query ? parseTags(tags) : undefined,
+    topics: 'topics' in query ? parseTopics(topics) : undefined,
+    intents: 'intents' in query ? parseIntents(intents) : undefined,
     ...parsePaginationInput(pagination),
   }
 }
@@ -106,14 +119,20 @@ export function parseDiscussionListInput(query: unknown) {
 }
 
 export function parseReviewInput(query: unknown) {
-  checkQueryFields(query, ['tags', 'queue', 'sort', 'cursor', 'limit'], 'Invalid review filters.')
-  const { tags, queue = 'all', sort = 'oldest', cursor, limit } = query
+  checkQueryFields(
+    query,
+    ['q', 'topics', 'intents', 'queue', 'sort', 'cursor', 'limit'],
+    'Invalid review filters.',
+  )
+  const { q, topics, intents, queue = 'all', sort = 'oldest', cursor, limit } = query
   if (typeof queue !== 'string' || !reviewQueues.includes(queue as (typeof reviewQueues)[number]))
     throw new Error('Invalid review queue.')
   if (typeof sort !== 'string' || !reviewSorts.includes(sort as (typeof reviewSorts)[number]))
     throw new Error('Invalid review sort.')
   return {
-    tags: 'tags' in query ? parseTags(tags) : undefined,
+    topics: 'topics' in query ? parseTopics(topics) : undefined,
+    intents: 'intents' in query ? parseIntents(intents) : undefined,
+    q: parseSearch(q),
     queue: queue as (typeof reviewQueues)[number],
     sort: sort as (typeof reviewSorts)[number],
     cursor: parseReviewCursor(cursor, sort as (typeof reviewSorts)[number]),

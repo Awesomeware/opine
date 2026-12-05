@@ -32,6 +32,10 @@ cp -- "$installation/.env" "$backup/.env"
 cp -- "$installation/config/community.json" "$backup/config/community.json"
 cp -- "$installation/config/rules.md" "$backup/config/rules.md"
 chmod 600 "$backup/.env" "$backup/config/community.json" "$backup/config/rules.md"
+if test -f "$installation/config/topic-groups.json"; then
+  cp -- "$installation/config/topic-groups.json" "$backup/config/topic-groups.json"
+  chmod 600 "$backup/config/topic-groups.json"
+fi
 
 # No schema filter: authentication, event history and Drizzle's migration schema
 # all belong to the backup. Only publish the archive after pg_dump succeeds.

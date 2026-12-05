@@ -82,3 +82,13 @@ Keep the original migration and create a new **compensating migration** that mov
 Restoring the old schema does not restore lost values. Recreating a dropped column produces a new column, and reversing a destructive data update may be impossible without a backup. Use the [backup and restoration procedure](deployment.md#restore-into-an-isolated-installation) when data recovery is required; validate the restored installation before switching traffic. Reverting an application commit alone also does not revert the database schema.
 
 Finally, `drizzle-kit up` upgrades migration snapshot formats; it is not the opposite of `down` and does not apply application migrations. The installed CLI and Drizzle's [up reference](https://orm.drizzle.team/docs/drizzle-kit-up) distinguish that from `migrate`.
+
+## Classification prototype cutover
+
+Migration `0015_feedback_classification` requires an empty `feedback_post` table. It refuses to run over existing posts rather than silently deleting or misclassifying them. This one-time prototype change does not convert legacy tags, posts or clients.
+
+For the specifically intended disposable prototype installation, stop and drain application writers, verify `DATABASE_URL` identifies that installation, then run `pnpm db:reset --confirm <database-name>` using the new release. The command checks the connected database name, clears mapped application tables without `CASCADE`, applies pending migrations, and restores the default topic catalog. An unrelated foreign-key reference blocks clearing. Installation secrets and configuration are untouched. A migration failure after clearing can leave the database empty; fix the migration/setup failure and repeat the explicit reset before starting the application.
+
+Then optionally run `pnpm db:seed`, start the matching application, sign in, and bootstrap the intended administrator/community-manager roles with `pnpm auth:role`. Check readiness, topic administration, classified submission, search and filtering. Old sessions and open tabs are not retained. Do not mix application/schema versions during this cutover or reset any unrelated database. Local test suites exercise disposable targets only; a deployed reset remains a separately targeted operational action.
+
+This authorization applies only to the old prototype records. Once new feedback exists, normal retention, backup/recovery and reviewed upgrade practices apply again.

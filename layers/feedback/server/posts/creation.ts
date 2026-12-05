@@ -1,3 +1,4 @@
+import { validateClassificationAssignment } from './classification.ts'
 import { and, desc, eq, gte } from 'drizzle-orm'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
@@ -17,13 +18,15 @@ export async function createPost(authorId: string, input: PostInput) {
 
     await enforcePostLimit(transaction, authorId)
 
-    const { tagIds, ...postInput } = input
+    const { classification, ...postInput } = input
+    if (!classification) throw new FeedbackWriteError(400, 'Choose a primary topic and intent.')
+    await validateClassificationAssignment(transaction, classification)
     const createdAt = new Date()
     let post: { id: string; publicId: string } | undefined
     for (let attempt = 0; attempt < 5; attempt++) {
       const [created] = await transaction
         .insert(feedbackPost)
-        .values({ ...postInput, authorId, createdAt, updatedAt: createdAt })
+        .values({ ...postInput, classification, authorId, createdAt, updatedAt: createdAt })
         .onConflictDoNothing({ target: feedbackPost.publicId })
         .returning({ publicId: feedbackPost.publicId, id: feedbackPost.id })
       if (created) {
@@ -35,7 +38,10 @@ export async function createPost(authorId: string, input: PostInput) {
       throw new FeedbackWriteError(503, 'Unable to assign a public ID. Please try again.')
     }
 
-    await replacePostTags(transaction, post.id, tagIds ?? [])
+    await replacePostTags(transaction, post.id, [
+      classification.primaryTopicId,
+      ...classification.relatedTopicIds,
+    ])
     await appendEvent(transaction, {
       type: 'post.created',
       actorId: authorId,

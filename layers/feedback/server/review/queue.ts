@@ -4,7 +4,7 @@ import { user } from '../../../auth/server/schema.ts'
 import type { ReviewQueue, ReviewSort } from '../../shared/review/private-contracts.ts'
 import { commentsSinceResponseField } from './review-queries.ts'
 import { defaultPageSize } from '../../../../server/pagination.ts'
-import { matchesAnyTag, publicPostFields } from '../posts/queries.ts'
+import { matchesAnyTag, matchesSearch, matchesIntents, publicPostFields } from '../posts/queries.ts'
 import {
   feedbackComment,
   feedbackOfficialResponse,
@@ -20,13 +20,17 @@ const latestActivityField = sql<string>`greatest(${feedbackPost.updatedAt},
 export async function listReviewQueue({
   queue = 'all',
   sort = 'oldest',
-  tags,
+  topics,
+  intents,
+  q,
   cursor,
   limit = defaultPageSize,
 }: {
   queue?: ReviewQueue
   sort?: ReviewSort
-  tags?: string[]
+  topics?: string[]
+  intents?: string[]
+  q?: string
   cursor?: ReviewCursor
   limit?: number
 } = {}) {
@@ -61,7 +65,16 @@ export async function listReviewQueue({
     .from(feedbackPost)
     .innerJoin(user, eq(user.id, feedbackPost.authorId))
     .leftJoin(feedbackReview, eq(feedbackReview.postId, feedbackPost.id))
-    .where(and(isNull(feedbackPost.archivedAt), labelFilter, matchesAnyTag(tags), afterCursor))
+    .where(
+      and(
+        isNull(feedbackPost.archivedAt),
+        labelFilter,
+        matchesAnyTag(topics),
+        matchesIntents(intents),
+        matchesSearch(q),
+        afterCursor,
+      ),
+    )
     .orderBy(
       sort === 'oldest' ? asc(sortField) : sql`${desc(sortField)} nulls last`,
       asc(feedbackPost.id),

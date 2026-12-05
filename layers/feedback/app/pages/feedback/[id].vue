@@ -2,7 +2,7 @@
 import FeedbackDiscussion from '../../discussion/components/FeedbackDiscussion.vue'
 import FeedbackOutcome from '../../review/components/FeedbackOutcome.vue'
 import FeedbackReactions from '../../discussion/components/FeedbackReactions.vue'
-import FeedbackTags from '../../posts/components/FeedbackTags.vue'
+import FeedbackClassification from '../../posts/components/FeedbackClassification.vue'
 import FeedbackText from '../../components/FeedbackText.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import Button from '../../../../ui/app/components/Button.vue'
@@ -102,7 +102,7 @@ async function copyLink() {
         <article class="proposal-article">
           <h1>{{ post.title }}</h1>
           <p v-if="post.lockedAt" role="status">Locked · Contributions and changes are paused.</p>
-          <FeedbackTags :tags="post.tags" />
+          <FeedbackClassification :classification="post.classification" :topics="post.tags" />
           <p class="byline">
             <strong>{{ post.author.name }}</strong>
             <span aria-hidden="true">·</span>

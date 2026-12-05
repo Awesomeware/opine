@@ -3,12 +3,13 @@ import { getDatabase } from '../../../../server/db/index.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { cursorCondition, defaultPageSize, paginateRows } from '../../../../server/pagination.ts'
 import type { ListPostsInput } from '../common/list-input.ts'
-import { feedbackPostTag, feedbackPost, feedbackTag, feedbackOfficialResponse } from '../schema.ts'
+import { feedbackPostTag, feedbackPost, feedbackOfficialResponse } from '../schema.ts'
 import type { FeedbackTransaction } from '../common/database.ts'
 import { postTagsField } from './tags.ts'
 
 export const publicPostFields = {
   tags: postTagsField,
+  classification: feedbackPost.classification,
   lockedAt: feedbackPost.lockedAt,
   id: feedbackPost.id,
   publicId: feedbackPost.publicId,
@@ -44,28 +45,26 @@ export async function getPost(
 }
 
 /** EXISTS keeps each post unique even when several selected tags match. */
-export function matchesAnyTag(tags?: string[]) {
-  if (!tags?.length) {
+export function matchesAnyTag(topics?: string[]) {
+  if (!topics?.length) {
     return undefined
   }
 
   return sql`exists (
     select 1
     from ${feedbackPostTag}
-    inner join ${feedbackTag} on ${feedbackTag.id} = ${feedbackPostTag.tagId}
     where ${feedbackPostTag.postId} = ${feedbackPost.id}
-      and ${inArray(sql`lower(${feedbackTag.name})`, tags)}
+      and ${inArray(feedbackPostTag.tagId, topics)}
   )`
 }
 
 export async function listPosts({
   q,
-  tags,
+  topics,
+  intents,
   cursor,
   limit = defaultPageSize,
 }: Partial<ListPostsInput> = {}) {
-  // Escape LIKE metacharacters so search terms are literal, including % and _.
-  const pattern = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : undefined
   const rows = await getDatabase()
     .select({ ...publicPostFields, excerpt: sql<string>`left(${feedbackPost.description}, 240)` })
     .from(feedbackPost)
@@ -73,10 +72,9 @@ export async function listPosts({
     .where(
       and(
         isNull(feedbackPost.archivedAt),
-        pattern
-          ? or(ilike(feedbackPost.title, pattern), ilike(feedbackPost.description, pattern))
-          : undefined,
-        matchesAnyTag(tags),
+        matchesSearch(q),
+        matchesAnyTag(topics),
+        matchesIntents(intents),
         cursorCondition(feedbackPost, cursor, 'desc'),
       ),
     )
@@ -84,4 +82,25 @@ export async function listPosts({
     .limit(limit + 1)
   const { items: posts, nextCursor } = paginateRows(rows, limit)
   return { posts, nextCursor }
+}
+
+export function matchesIntents(intents?: string[]) {
+  return intents?.length
+    ? inArray(sql`${feedbackPost.classification}->>'intent'`, intents)
+    : undefined
+}
+export function matchesSearch(q?: string) {
+  if (!q) return undefined
+  const pattern = `%${q.replace(/[\\%_]/g, '\\$&')}%`
+  return or(
+    ilike(feedbackPost.title, pattern),
+    ilike(feedbackPost.description, pattern),
+    sql`exists (
+      select 1 from jsonb_each(${feedbackPost.classification}->'details') d
+      cross join lateral jsonb_array_elements_text(
+        case when jsonb_typeof(d.value) = 'array' then d.value else jsonb_build_array(d.value) end
+      ) as contextual(value)
+      where contextual.value ilike ${pattern}
+    )`,
+  )
 }

@@ -50,8 +50,8 @@ layers/feedback/app/
   posts/components/
     FeedbackPostRow.vue
     FeedbackPostRow.stories.ts
-    FeedbackTagPicker.vue
-    FeedbackTagPicker.stories.ts
+    FeedbackClassificationForm.vue
+    FeedbackClassificationForm.stories.ts
     FeedbackTags.vue
     FeedbackTags.stories.ts
   discussion/components/
@@ -109,7 +109,7 @@ The [approved visual direction](design/README.md) now drives the shared theme, a
 
 `FilterToolbar` is a native form shared by the public feed and manager queue. Its default slot holds `.field` wrappers (`.field--wide` for search), with `actions` and optional `help` slots. It owns padding and responsive layout, prevents native navigation, and emits `submit`; callers own control labels, values and applying filters. `FeedbackReviewFilters` supplies the domain-specific label filters and sorting controls without API or authentication dependencies. Both have interactive stories.
 
-`MultiSelectFilter` supplies the compact tag filter in both lists. A native disclosure contains labeled checkboxes, a selection count, matching help and a clear action. Escape and clearing close it and restore focus to its summary; moving focus or clicking outside dismisses it. Selection remains a draft until the enclosing toolbar is applied; an empty selection means all tags, and multiple selections match any selected tag. Disabled catalogs prevent new selections while preserving the clear action. Stories cover multiple, empty, unavailable and unknown selections.
+`MultiSelectFilter` supplies the compact topic and intent filters in both lists. `FeedbackDiscoveryFilters` composes those controls with text search for public and manager lists. A native disclosure contains labeled checkboxes, a selection count, matching help and a clear action. Escape and clearing close it and restore focus to its summary; moving focus or clicking outside dismisses it. Selection remains a draft until the enclosing toolbar is applied; an empty selection means all topics, and multiple selections match any selected topic. Disabled catalogs prevent new selections while preserving the clear action. Stories cover multiple, empty, unavailable and unknown selections.
 
 `FeedbackPostRow` is shared by the feed and manager queue, with a two-line excerpt, tags, author/date metadata and an Official response link and separate Locked badge. `FeedbackPostRow` and `FeedbackOfficialResponse` render from props. Their link slots let the application provide `NuxtLink` while standalone stories use ordinary anchors. Preserve client-side navigation when using these components in Nuxt so local editor and pagination state survives. `FeedbackOutcome` composes its proposal slot, response/follow sidebar, latest response, and manager disclosures; `FeedbackReactions` owns the reaction controls and pending state near the proposal.
 
@@ -117,7 +117,9 @@ Root `app/assets/css/main.css` owns application page/form layout. Shared native 
 
 `Badge` supports the default rounded shape and `shape="pill"`, with an optional plain-text `icon` (usually an emoji). Icons are decorative and hidden from assistive technology; the slot supplies the visible, accessible label. The component owns badge spacing, borders and colors using shared theme tokens. Storybook includes status tones, a text-only pill and a pill with an icon.
 
-`FeedbackTagPicker` uses native checkboxes with no default selection. It can retain disabled tags already assigned to a post and expose unavailable saved selections for removal. `FeedbackTags` renders a list of non-interactive `Badge` pills beneath list-row excerpts and on the proposal, distinct from response indicators and discussion filters. Both accept data through props and have isolated stories.
+`GroupedChoice` is a feature-independent native radio group with optional text search, display groups, descriptions, associated errors, and controlled-selection reconciliation. Searchable choices have a bounded scroll area. `TextEntries` manages a bounded list of free-text entries and restores focus after additions/removals. Both have isolated interactive stories and are reused by `FeedbackClassificationForm`; no game catalogs or feature/API dependencies belong in these primitives.
+
+`FeedbackClassificationForm` renders required topic/intent, code-owned optional details, and up to two related topics. It confirms removal of populated incompatible fields, preserves compatible draft input, and restores focus after confirming/cancelling. `FeedbackClassification` renders primary topic and intent with compact subjects on rows and populated labeled details on the post. `FeedbackTags` renders secondary, non-interactive related-topic `Badge` pills. The form and display components have standalone stories using the production components.
 
 ## Compact lists and action menus
 
@@ -183,3 +185,9 @@ Colocate `*.stories.ts` with components. Nuxt discovers only Vue component files
 The catalog includes shared controls, the brand and icons, status tones, feedback rows, official responses, interactive contribution and optional tag selection, quiet tag labels, and safe feedback text rendering. Playwright checks component behavior without a database. Storybook stories alone are not screenshot regression tests; approved screenshot baselines and their update workflow remain a separate future addition. The full application E2E suite continues to cover authentication, submission, participation, and official workflows.
 
 References: [Nuxt layers](https://nuxt.com/docs/4.x/getting-started/layers), [Vue scoped CSS](https://vuejs.org/api/sfc-css-features.html), [Storybook for Vue/Vite](https://storybook.js.org/docs/get-started/frameworks/vue3-vite/).
+
+### Classification components
+
+`GroupedChoice` is a generic native radio fieldset with optional search, group headings, descriptions and errors. `TextEntries` is a generic bounded list of free-text inputs with add/remove controls; it never queries a name catalog. Both live in `layers/ui`, use props/models and native keyboard semantics, and have isolated interactive stories.
+
+`FeedbackClassificationForm` composes these controls with the code-owned topic templates, intent guidance, related selections and explicit discard confirmation. Its saved-template reference keeps existing fields editable after catalog reassignment. `FeedbackClassification` renders populated public details. `FeedbackTopicFields` supplies the same metadata fields for topic creation/editing and its Storybook examples. `FeedbackDiscoveryFilters` is shared by the public feed and manager filters; stories compose the same controls as the application.

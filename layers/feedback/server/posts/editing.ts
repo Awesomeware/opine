@@ -1,8 +1,10 @@
+import { isDeepStrictEqual } from 'node:util'
+import { validateClassificationAssignment } from './classification.ts'
 import { eq } from 'drizzle-orm'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
 import type { PostEditInput } from '../../shared/posts/input.ts'
-import { feedbackPost, feedbackPostTag } from '../schema.ts'
+import { feedbackPost } from '../schema.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 import { lockPost } from './workflow.ts'
 import { getPost } from './queries.ts'
@@ -14,26 +16,32 @@ export async function editPost(actorId: string, postId: string, input: PostEditI
     if (post.authorId !== actorId) {
       throw new FeedbackWriteError(403, 'Only the author can edit this feedback.')
     }
-    const currentTags = await transaction
-      .select({ id: feedbackPostTag.tagId })
-      .from(feedbackPostTag)
-      .where(eq(feedbackPostTag.postId, postId))
-    const previousTags = currentTags.map((tag) => tag.id).sort()
-    const tagsChanged =
-      input.tagIds !== undefined && JSON.stringify(previousTags) !== JSON.stringify(input.tagIds)
+    if (input.classification)
+      await validateClassificationAssignment(transaction, input.classification, post.classification)
+    const classificationChanged =
+      input.classification !== undefined &&
+      !isDeepStrictEqual(post.classification, input.classification)
     if (
-      !tagsChanged &&
+      !classificationChanged &&
       post.title === input.title &&
       post.description === input.description &&
       post.desiredImprovement === input.desiredImprovement
     ) {
       return { post: (await getPost(postId, actorId, transaction))! }
     }
-    if (tagsChanged) await replacePostTags(transaction, postId, input.tagIds!, previousTags)
+    if (classificationChanged) {
+      await replacePostTags(
+        transaction,
+        postId,
+        [input.classification!.primaryTopicId, ...input.classification!.relatedTopicIds],
+        [post.classification.primaryTopicId, ...post.classification.relatedTopicIds],
+      )
+    }
     const now = new Date()
     await transaction
       .update(feedbackPost)
       .set({
+        ...(input.classification ? { classification: input.classification } : {}),
         title: input.title,
         description: input.description,
         desiredImprovement: input.desiredImprovement,
@@ -50,7 +58,7 @@ export async function editPost(actorId: string, postId: string, input: PostEditI
       actorId,
       details: {
         postId,
-        changedFields: [...changedFields, ...(tagsChanged ? ['tagIds'] : [])],
+        changedFields: [...changedFields, ...(classificationChanged ? ['classification'] : [])],
       },
     })
 

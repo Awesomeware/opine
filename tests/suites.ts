@@ -41,7 +41,7 @@ export const suites: Record<'integration' | 'e2e', TestSuite[]> = {
         'layers/feedback/tests/discussion/contribution-types.e2e.ts',
         'layers/feedback/tests/review/outcomes.e2e.ts',
         'layers/feedback/tests/review/queue.e2e.ts',
-        'layers/feedback/tests/posts/tags.e2e.ts',
+        'layers/feedback/tests/posts/topics.e2e.ts',
         'layers/feedback/tests/persistence-setup.e2e.ts',
       ],
       restartFiles: ['layers/feedback/tests/persistence.e2e.ts'],

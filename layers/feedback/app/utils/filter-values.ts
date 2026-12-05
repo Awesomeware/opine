@@ -1,5 +1,5 @@
-/** Restore tag selections from the comma-separated tags query parameter. */
-export function filterTagNames(value: unknown): string[] {
+/** Restore filter selections from the comma-separated query parameter. */
+export function filterValues(value: unknown): string[] {
   if (typeof value !== 'string' || value === '') {
     return []
   }

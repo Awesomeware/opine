@@ -1,9 +1,11 @@
+import type { FeedbackClassification } from '../shared/posts/classification.ts'
 import { sql } from 'drizzle-orm'
 import {
   boolean,
   check,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -25,6 +27,7 @@ export const feedbackPost = pgTable(
     authorId: text('author_id')
       .notNull()
       .references(() => user.id, { onDelete: 'restrict' }),
+    classification: jsonb('classification').$type<FeedbackClassification>().notNull(),
     title: text('title').notNull(),
     description: text('description').notNull(),
     desiredImprovement: text('desired_improvement'),
@@ -37,6 +40,21 @@ export const feedbackPost = pgTable(
   },
   (table) => [
     uniqueIndex('feedback_post_public_id_unique').on(table.publicId),
+    check(
+      'feedback_post_classification_required',
+      sql`coalesce(
+      jsonb_typeof(${table.classification}) = 'object'
+      and jsonb_typeof(${table.classification}->'primaryTopicId') = 'string'
+      and (${table.classification}->>'primaryTopicId') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and (${table.classification}->>'intent') in ('adjust', 'suggest', 'broken', 'experience', 'question', 'praise')
+      and jsonb_typeof(${table.classification}->'relatedTopicIds') = 'array'
+      and jsonb_array_length(${table.classification}->'relatedTopicIds') <= 2
+      and jsonb_typeof(${table.classification}->'templateKey') = 'string'
+      and char_length(${table.classification}->>'templateKey') > 0
+      and jsonb_typeof(${table.classification}->'templateVersion') = 'number'
+      and (${table.classification}->>'templateVersion') ~ '^[1-9][0-9]*$'
+      and jsonb_typeof(${table.classification}->'details') = 'object', false)`,
+    ),
     check('feedback_post_public_id_valid', sql`${table.publicId} ~ '^[A-Za-z0-9_-]{12}$'`),
     index('feedback_post_newest_idx').on(table.createdAt.desc(), table.id.desc()),
     index('feedback_post_author_idx').on(table.authorId),
@@ -188,6 +206,10 @@ export const feedbackTag = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     name: text('name').notNull(),
     icon: text('icon'),
+    description: text('description').notNull(),
+    group: text('group').notNull(),
+    templateKey: text('template_key').notNull(),
+    templateVersion: integer('template_version').notNull(),
     isActive: boolean('is_active').notNull().default(true),
     version: integer('version').notNull().default(1),
   },
@@ -195,7 +217,7 @@ export const feedbackTag = pgTable(
     uniqueIndex('feedback_tag_name_unique').on(sql`lower(${table.name})`),
     check(
       'feedback_tag_name_valid',
-      sql`char_length(btrim(${table.name})) between 1 and 40 and char_length(${table.name}) <= 40 and position(',' in ${table.name}) = 0`,
+      sql`char_length(btrim(${table.name})) between 1 and 40 and char_length(${table.name}) <= 40`,
     ),
     check('feedback_tag_version_positive', sql`${table.version} > 0`),
   ],

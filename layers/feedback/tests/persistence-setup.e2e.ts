@@ -1,6 +1,7 @@
 import { expect, test, type APIResponse } from '@playwright/test'
 import { eq } from 'drizzle-orm'
 import { eventLog } from '../../../server/events/schema.ts'
+import { classification } from './fixtures.ts'
 import { feedbackPost } from '../server/schema.ts'
 import { closeDatabase, getDatabase } from '../../../server/db/index.ts'
 import { createMember } from '../../auth/tests/fixtures.ts'
@@ -30,7 +31,13 @@ test('prepare explicit persistence state before database and application restart
   const tag = await result(
     await request.post('/api/feedback/tags', {
       headers: headers(manager.cookieHeader),
-      data: { name: content.tagName },
+      data: {
+        name: content.topicName,
+        description: 'Persistent spell context',
+        group: 'character',
+        templateKey: 'abilities',
+        templateVersion: 1,
+      },
     }),
     201,
   )
@@ -41,7 +48,16 @@ test('prepare explicit persistence state before database and application restart
       data: {
         title: 'Initial proposal',
         description: content.description,
-        tagIds: [tag.id],
+        classification: classification({
+          primaryTopicId: tag.id,
+          intent: 'broken',
+          templateKey: 'abilities',
+          details: {
+            names: ['Persistent unknown spell'],
+            reproduction: 'Cast twice.',
+            platform: 'Linux',
+          },
+        }),
       },
     }),
     201,
@@ -55,7 +71,16 @@ test('prepare explicit persistence state before database and application restart
         title: content.title,
         description: content.description,
         desiredImprovement: null,
-        tagIds: [tag.id],
+        classification: classification({
+          primaryTopicId: tag.id,
+          intent: 'broken',
+          templateKey: 'abilities',
+          details: {
+            names: ['Persistent unknown spell'],
+            reproduction: 'Cast twice.',
+            platform: 'Linux',
+          },
+        }),
       },
     }),
   )
@@ -128,6 +153,7 @@ test('prepare explicit persistence state before database and application restart
     await request.post('/api/feedback/posts', {
       headers: headers(follower.cookieHeader),
       data: {
+        classification: classification(),
         title: 'Persistent locked feedback',
         description: content.description,
       },
@@ -144,6 +170,7 @@ test('prepare explicit persistence state before database and application restart
     await request.post('/api/feedback/posts', {
       headers: headers(manager.cookieHeader),
       data: {
+        classification: classification(),
         title: 'Persistent archived feedback',
         description: content.description,
       },

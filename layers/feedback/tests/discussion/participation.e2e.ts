@@ -280,6 +280,8 @@ test('a lost post response reports uncertainty and the member finds the saved po
   try {
     await page.context().addCookies([member.cookie])
     await page.goto('/feedback/new')
+    await page.getByRole('radio', { name: 'General game feedback', exact: true }).check()
+    await page.getByRole('radio', { name: 'Share an experience', exact: true }).check()
     await page
       .getByLabel('Title', { exact: true })
       .fill('Preserve a submission when the connection drops')

@@ -1,7 +1,7 @@
 import { getAccess } from '../../../../auth/app/api/access'
 import { getTags, createTag } from '../api/tags'
 import type { FeedbackTag } from '../../../shared/posts/contracts'
-import { ref, onMounted } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRequestScope } from '../../composables/useRequestScope'
 import { feedbackFailure, feedbackWriteError } from '../../api/errors'
 
@@ -18,8 +18,14 @@ export function useFeedbackTagManagement(props: { owner: string }) {
   const scope = useRequestScope()
 
   const createError = ref('')
-  const name = ref('')
-  const icon = ref('')
+  const form = reactive({
+    name: '',
+    icon: '',
+    description: '',
+    group: 'experience',
+    templateKey: 'none',
+    templateVersion: 1,
+  })
   const busy = ref(false)
 
   async function load() {
@@ -45,7 +51,7 @@ export function useFeedbackTagManagement(props: { owner: string }) {
       }
     } catch {
       if (isCurrent()) {
-        error.value = 'Unable to load tag management. Please retry.'
+        error.value = 'Unable to load topic management. Please retry.'
       }
     } finally {
       if (isCurrent()) {
@@ -59,10 +65,10 @@ export function useFeedbackTagManagement(props: { owner: string }) {
       return
     }
 
-    const body = { name: name.value.trim(), icon: icon.value.trim() || null }
+    const body = { ...form, name: form.name.trim(), icon: form.icon.trim() || null }
 
     if (!body.name || body.name.length > 40) {
-      createError.value = 'Enter a tag name between 1 and 40 characters.'
+      createError.value = 'Enter a topic name between 1 and 40 characters.'
       return
     }
 
@@ -75,14 +81,20 @@ export function useFeedbackTagManagement(props: { owner: string }) {
         return
       }
 
-      name.value = ''
-      icon.value = ''
+      Object.assign(form, {
+        name: '',
+        icon: '',
+        description: '',
+        group: 'experience',
+        templateKey: 'none',
+        templateVersion: 1,
+      })
       await load()
     } catch (failure) {
       if (scope.isActive()) {
         createError.value =
           feedbackFailure(failure).status === 409
-            ? 'A tag with that name already exists. Choose another name.'
+            ? 'A topic with that name already exists. Choose another name.'
             : feedbackWriteError(failure)
       }
     } finally {
@@ -101,8 +113,7 @@ export function useFeedbackTagManagement(props: { owner: string }) {
     loading,
     error,
     createError,
-    name,
-    icon,
+    form,
     busy,
     load,
     create,

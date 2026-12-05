@@ -1,48 +1,33 @@
 <script setup lang="ts">
+import FeedbackTopicFields from './FeedbackTopicFields.vue'
 import { useFeedbackTagManagement } from '../composables/useFeedbackTagManagement'
 
 const props = defineProps<{ owner: string }>()
 
-const { tags, ready, allowed, loading, error, createError, name, icon, busy, load, create } =
+const { tags, ready, allowed, loading, error, createError, form, busy, load, create } =
   useFeedbackTagManagement(props)
 </script>
 <template>
   <p v-if="error" role="alert">
     {{ error }}
-    <Button type="button" :busy="loading" @click="load">Reload tags</Button>
+    <Button type="button" :busy="loading" @click="load">Reload topics</Button>
   </p>
   <p v-if="createError" id="new-tag-error" role="alert">{{ createError }}</p>
-  <p v-if="loading" role="status">Loading tags…</p>
-  <p v-if="ready && !allowed">Only administrators can manage tags.</p>
+  <p v-if="loading" role="status">Loading topics…</p>
+  <p v-if="ready && !allowed">Only administrators can manage topics.</p>
   <template v-if="allowed">
     <p class="help">
-      Tags are optional labels for feedback. Disabling a tag prevents new selections and keeps it on
-      existing posts.
+      Topics classify feedback. Disabling a topic prevents new selections and keeps it on existing
+      posts.
     </p>
     <form class="create-tag" @submit.prevent="create">
-      <div class="field">
-        <label for="new-tag-name">New tag name</label>
-        <input
-          id="new-tag-name"
-          v-model="name"
-          maxlength="40"
-          required
-          :readonly="busy"
-          :aria-describedby="createError ? 'new-tag-error' : undefined"
-        />
-      </div>
-      <div class="field">
-        <label for="new-tag-icon">New tag icon (optional)</label>
-        <input
-          id="new-tag-icon"
-          v-model="icon"
-          maxlength="16"
-          :readonly="busy"
-          :aria-describedby="`new-tag-icon-help${createError ? ' new-tag-error' : ''}`"
-        />
-        <p id="new-tag-icon-help" class="help">Use an emoji, or leave blank for no icon.</p>
-      </div>
-      <Button type="submit" :busy="busy" variant="primary">Create tag</Button>
+      <FeedbackTopicFields
+        :model-value="form"
+        creating
+        :disabled="busy"
+        @update:model-value="Object.assign(form, $event)"
+      />
+      <Button type="submit" :busy="busy" variant="primary">Create topic</Button>
     </form>
     <div class="tag-list">
       <FeedbackTagAdminRow

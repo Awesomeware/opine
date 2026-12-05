@@ -17,7 +17,16 @@ export function usePostEditor(owner: string, post: FeedbackPost) {
     title: post.title,
     description: post.description,
     desiredImprovement: post.desiredImprovement ?? '',
-    tagIds: post.tags.map((tag) => tag.id),
+    classification: {
+      ...post.classification,
+      relatedTopicIds: [...post.classification.relatedTopicIds],
+      details: Object.fromEntries(
+        Object.entries(post.classification.details).map(([key, value]) => [
+          key,
+          Array.isArray(value) ? [...value] : value,
+        ]),
+      ),
+    },
   })
 
   const baselineTags = ref(post.tags)
@@ -84,14 +93,14 @@ export function usePostEditor(owner: string, post: FeedbackPost) {
 
       fieldErrors.value = failure.fieldErrors
 
-      if (failure.status === 400) {
+      if (failure.status === 400 || failure.status === 409) {
         await refreshTags()
         if (!scope.isActive()) {
           return false
         }
         if (!Object.keys(fieldErrors.value).length) {
-          fieldErrors.value.tagIds =
-            'Check your selected tags. Unavailable tags can only be kept on posts that already have them, or removed.'
+          fieldErrors.value.classification =
+            'Review your classification. The topic catalog may have changed; choose an available topic for new assignments.'
         }
       }
 
@@ -105,10 +114,6 @@ export function usePostEditor(owner: string, post: FeedbackPost) {
         saving.value = false
       }
     }
-  }
-
-  function clearTags() {
-    form.tagIds = []
   }
 
   return {
@@ -126,6 +131,5 @@ export function usePostEditor(owner: string, post: FeedbackPost) {
     tagsPending,
     tagsError,
     refreshTags,
-    clearTags,
   }
 }

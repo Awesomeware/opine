@@ -38,7 +38,9 @@ The rules file must contain nonempty text. The server uses [markdown-it](https:/
 
 The page supplies the `h1` (“Community rules”); start sections with `##` and keep heading levels in order. Use descriptive link text and meaningful alternative text for informative images so the configured content remains accessible.
 
-The public `GET /api/community` endpoint returns only the name, URL, footer disclaimer and rendered rules HTML. Extra JSON keys and raw configuration files are not exposed. Missing files, malformed JSON or invalid settings fail server startup with a configuration error; there is no environment-variable fallback.
+Optional `supportUrl` and `reportUrl` use the same HTTP(S), no-credentials validation as `url`. They link individual support cases and player reports to the operator’s private channels beside the feedback prompts. Omit them or leave them empty when no destination is configured.
+
+The public `GET /api/community` endpoint returns only the name, URL, support/report URLs, footer disclaimer and rendered rules HTML. Extra JSON keys and raw configuration files are not exposed. Missing files, malformed JSON or invalid settings fail server startup with a configuration error; there is no environment-variable fallback.
 
 ## Apply settings
 
@@ -62,7 +64,11 @@ Public community settings complement the existing configuration paths:
 - [Local setup and database migrations](../README.md#local-development): Node/pnpm, PostgreSQL, `DATABASE_URL` and migration commands.
 - [Discord and authentication secrets](authentication.md#configure-discord): application origin, callback URL, `BETTER_AUTH_SECRET`, `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. These remain server-only.
 - [First administrator](authentication.md#grant-the-first-administrator) and [role management](authentication.md#administrator-role-management): `pnpm auth:role grant|revoke <user-id> <role>` for operators, or the authenticated administrator API. Administrator and community-manager permissions are independent.
-- [Tags](feedback.md#tags): administrators use **Tags** in the application navigation to create, rename, disable and re-enable the available tags.
+- [Topics](feedback.md#topics-and-intent): administrators use **Manage topics** to manage the catalog and assign supported optional-detail templates.
 - [Posting limits](feedback.md#posting-limits) and [sign-in limits](authentication.md#sign-in-rate-limits): server-only environment settings tune creation and authentication limits.
 
 Keep installation environment files out of source control and include configuration in the operator's backup process. Follow [Deployment and recovery](deployment.md) for production operation and backup restoration. Account-retention procedures remain tracked in [TODO #10](TODO.md#10-complete-final-deployment-and-retention-checks).
+
+## Topic display groups
+
+`config/topic-groups.json` supplies display labels for the four stable group IDs (`character`, `world`, `experience`, `services`). Keep these IDs and nonempty string labels; customize the labels for your installation, then rebuild the application and Storybook. Both surfaces import the same browser-safe configuration. Topic administration assigns topics to these groups; it does not create arbitrary groups or fields.

@@ -18,7 +18,7 @@ export const persistenceContent = {
   editedComment: 'A clearer example of the problem.',
   firstResponse: 'We acknowledge the issue.',
   latestResponse: 'We are collecting examples.',
-  tagName: 'Persistence tag',
+  topicName: 'Persistence tag',
 }
 
 export interface PersistenceFixture {

@@ -1,6 +1,6 @@
 # Feedback feature
 
-This layer assembles four capability groups: `posts` (authoring, browsing, tags), `discussion` (comments and reactions), `review` (official decisions, queue and whole-post moderation), and `subscriptions` (following and inbox). Its schema lives in `server/schema.ts`, aggregated by the root database schema. It consumes the shared database pool and auth's public identity/session entrypoints. The approved schema and local operations are described in [Feedback](../../docs/feedback.md).
+This layer assembles four capability groups: `posts` (authoring, browsing, classification and topics), `discussion` (comments and reactions), `review` (official decisions, queue and whole-post moderation), and `subscriptions` (following and inbox). Its schema lives in `server/schema.ts`, aggregated by the root database schema. It consumes the shared database pool and auth's public identity/session entrypoints. The approved schema and local operations are described in [Feedback](../../docs/feedback.md).
 
 ## Browser workflows
 
@@ -18,17 +18,17 @@ The browser's `app/<capability>/api/` modules send HTTP requests; `server/api/` 
 
 ## Public entrypoints
 
-- `GET /api/feedback/posts` lists public posts newest first. It accepts `q`, comma-separated tag names (`tags`), `limit` (1–50, default 20), and an opaque cursor. Search is a case-insensitive literal substring of the title or description, including literal `%` and `_` characters. Results contain an excerpt and public author name, without private account fields.
+- `GET /api/feedback/posts` lists public posts newest first. It accepts `q`, comma-separated topic IDs (`topics`) and intent keys (`intents`), `limit` (1–50, default 20), and an opaque cursor. Search is a case-insensitive literal substring of the title, description or public contextual values, including literal `%` and `_` characters. Results contain an excerpt and public author name, without private account fields.
 - `GET /api/feedback/posts/:id` returns the public post and the author's current display name. Invalid or missing IDs return 404.
-- `POST /api/feedback/posts` requires a member session and the configured same-origin `Origin` header. It accepts only title, description, optional suggested improvement, and optional tag IDs. The server supplies author, identity, and timestamps. Success returns 201 with `{ id, publicId }`.
+- `POST /api/feedback/posts` requires a member session and the configured same-origin `Origin` header. It accepts only title, description, optional suggested improvement, and required classification. The server supplies author, identity, and timestamps. Success returns 201 with `{ id, publicId }`.
 
 The `server/posts/` functions own post use cases. In particular, `createPost` expects an already-authenticated internal user ID and validated input; it must not be exposed directly to arbitrary client-supplied authors. Future features must preserve this boundary.
 
-`shared/posts/input.ts` owns browser-safe post validation and limits. Each `shared/<capability>/contracts.ts` describes its serialized public responses; database types remain derived from Drizzle. Server-only `server/common/list-input.ts` validates feature filters and delegates cursor/page-size validation to root `server/pagination.ts`. Queries reuse its cursor predicates and page helpers; see [server pagination](../../docs/architecture.md#server-pagination).
+`shared/posts/input.ts` owns browser-safe post validation and limits. `shared/posts/classification.ts` owns intent choices, code-owned versioned detail templates and classification validation. `server/posts/classification.ts` verifies current catalog assignments within the use-case transaction. Each `shared/<capability>/contracts.ts` describes its serialized public responses; database types remain derived from Drizzle. Server-only `server/common/list-input.ts` validates feature filters and delegates cursor/page-size validation to root `server/pagination.ts`. Queries reuse its cursor predicates and page helpers; see [server pagination](../../docs/architecture.md#server-pagination).
 
 Additional endpoints:
 
-- `PATCH /api/feedback/posts/:id` accepts title, description, optional desired improvement, optional tag IDs. Only the author may edit text and tags.
+- `PATCH /api/feedback/posts/:id` accepts title, description, optional desired improvement, and optional complete classification. Omission preserves classification. Only the author may edit text, topics and contextual details.
 - `GET /api/feedback/posts/:id/comments` accepts optional `type` (`context`, `different_view`, `suggestion`, `question`), an opaque cursor, and limit (1–50, default 20). Type filtering happens before chronological pagination. Omitting type includes legacy unclassified comments.
 - `GET /api/feedback/posts/:id/comments/:commentId` resolves a direct comment link without loading preceding pages.
 - `POST /api/feedback/posts/:id/comments` requires body text, at most 10,000 characters, and one of the four contribution types.
@@ -36,13 +36,13 @@ Additional endpoints:
 - `GET /api/feedback/posts/:id/reactions` returns separate agree/disagree counts and the current viewer's choice.
 - `PUT /api/feedback/posts/:id/reactions` accepts `kind: 'agree' | 'disagree' | null`, explicitly setting or removing the member's reaction.
 
-Tag endpoints (implemented in `server/posts/tags.ts`):
+Topic catalog endpoints (internal tag naming, implemented in `server/posts/tags.ts`):
 
-- `GET /api/feedback/tags` returns `{ tags }`, including inactive entries for existing assignments. Tags have `id`, `name`, nullable `icon`, `isActive`, and `version`.
-- `POST /api/feedback/tags` requires current administrator access and `{ name, icon? }`.
-- `PATCH /api/feedback/tags/:id` requires current administrator access and `{ name, icon?, isActive, version }`. Omitted icons are preserved; blank or null clears them. Icons are plain text limited to 16 UTF-16 code units. Tag writes require the configured origin and request-time authorization. Names remain unique and edits require the current version.
+- `GET /api/feedback/tags` returns `{ tags }`, including inactive entries for existing assignments. Topics have `id`, `name`, nullable `icon`, `isActive`, `version`, `description`, `group`, `templateKey` and `templateVersion`.
+- `POST /api/feedback/tags` requires current administrator access and `{ name, icon?, description, group, templateKey, templateVersion }`.
+- `PATCH /api/feedback/tags/:id` requires current administrator access and `{ name, icon?, description, group, templateKey, templateVersion, isActive, version }`. Omitted icons are preserved; blank or null clears them. Icons are plain text limited to 16 UTF-16 code units. Topic writes require the configured origin and request-time authorization. Names remain unique and edits require the current version.
 
-Post list/detail results include `tags` and nullable `lockedAt`. See [tag rules and administration](../../docs/feedback.md#tags) for assignment, disabled-tag, version, and omitted-field semantics.
+Post list/detail results include the selected topic catalog entries in `tags`, required `classification`, and nullable `lockedAt`. See [classification and topic rules](../../docs/feedback.md#topics-and-intent) for assignment, disabled-topic, version, and omitted-field semantics.
 
 Cross-capability endpoints are implemented in `server/review/`, `server/discussion/feed.ts`, and `server/subscriptions/`:
 
@@ -55,7 +55,7 @@ Cross-capability endpoints are implemented in `server/review/`, `server/discussi
 - `PUT /api/feedback/posts/:id/follow` accepts `{ following: boolean }` and sets the member's subscription explicitly.
 - `GET /api/feedback/notifications` is private to the session owner. It accepts `unread=true|false`, cursor, and limit; returns notifications and the owner's total `unreadCount`. `PATCH /api/feedback/notifications/:notificationId` accepts `{ read: true }` and cannot read another member's item.
 - `GET /api/feedback/posts/:id/review` requires community-manager access and returns `{ label, commentsSinceResponse }`. `PUT` accepts `{ label }`, where label is `needs_action`, `resolved`, or `null`. Neither endpoint is a public post projection; changing a label does not require loading or acknowledging comments.
-- `GET /api/feedback/review` requires community-manager access. It accepts `queue=all|unlabelled|needs_action|resolved` (default `all`), `sort=oldest|newest_activity|most_comments` (default `oldest`), comma-separated tag names (`tags`), cursor and limit. Results include private labels and informational member-comment counts since the latest official response. See [the queue rules](../../docs/feedback.md#official-responses-and-following).
+- `GET /api/feedback/review` requires community-manager access. It accepts `queue=all|unlabelled|needs_action|resolved` (default `all`), `sort=oldest|newest_activity|most_comments` (default `oldest`), comma-separated topic IDs (`topics`), intent keys (`intents`), literal text search (`q`), cursor and limit. Results include private labels and informational member-comment counts since the latest official response. See [the queue rules](../../docs/feedback.md#official-responses-and-following).
 - `PUT /api/feedback/review` requires community-manager access and `{ postIds, label }`, using up to 100 public post IDs and `needs_action`, `resolved`, or `null`. It applies labels atomically and returns `{ updated }`, the number of changed posts.
 
 `shared/review/input.ts` validates official response commands; `shared/subscriptions/input.ts` validates follow and read commands. All new lists default to 20 and cap HTTP page sizes at 50. Direct official links use `?response=<id>` and resolve independently of discussion filters.

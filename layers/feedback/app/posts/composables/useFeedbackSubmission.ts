@@ -5,6 +5,7 @@ import { useRequestScope } from '../../composables/useRequestScope'
 import { createPost } from '../api/posts'
 import { getTags } from '../api/tags'
 import { feedbackFailure } from '../../api/errors'
+import { emptyClassification } from '../utils/post-editor-input'
 import type { SubmissionForm } from '../utils/post-editor-input'
 import { validatePostInput } from '../../../shared/posts/input'
 
@@ -21,7 +22,7 @@ export function useFeedbackSubmission() {
     title: '',
     description: '',
     desiredImprovement: '',
-    tagIds: [],
+    classification: emptyClassification(),
   })
   const fieldErrors = ref<Partial<Record<keyof typeof form, string>>>({})
   const saving = ref(false)
@@ -50,7 +51,7 @@ export function useFeedbackSubmission() {
         title: '',
         description: '',
         desiredImprovement: '',
-        tagIds: [],
+        classification: emptyClassification(),
       })
       fieldErrors.value = {}
     },
@@ -119,18 +120,22 @@ export function useFeedbackSubmission() {
       }
 
       const failure = feedbackFailure(error)
-      if (failure.status === 400 && Object.keys(failure.fieldErrors).length) {
+      if (
+        (failure.status === 400 || failure.status === 409) &&
+        Object.keys(failure.fieldErrors).length
+      ) {
         fieldErrors.value = failure.fieldErrors
         message.value = 'Please check the highlighted fields.'
-        if (fieldErrors.value.tagIds) {
+        if (fieldErrors.value.classification) {
           await refreshTags()
           if (!isCurrent()) {
             return
           }
         }
-      } else if (failure.status === 400) {
-        message.value = 'Check your selected tags before submitting again.'
-        fieldErrors.value.tagIds = 'Only active tags can be added. Remove any unavailable tags.'
+      } else if (failure.status === 400 || failure.status === 409) {
+        message.value =
+          'The topic catalog changed. Review your classification before submitting again.'
+        fieldErrors.value.classification = 'Choose an available topic and review its details.'
         await refreshTags()
       } else if (failure.status === 401) {
         message.value = 'Your session has expired. Sign in again to submit your feedback.'
@@ -152,10 +157,6 @@ export function useFeedbackSubmission() {
     }
   }
 
-  function clearTags() {
-    form.tagIds = []
-  }
-
   return {
     session,
     tagData,
@@ -169,6 +170,5 @@ export function useFeedbackSubmission() {
     signIn,
     retrySession,
     publish,
-    clearTags,
   }
 }

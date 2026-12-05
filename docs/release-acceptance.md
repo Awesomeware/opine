@@ -72,3 +72,11 @@ Desktop and narrow screenshots of populated discussions and official responses
 were inspected. This follow-up used isolated build outputs and disposable test
 databases; the development server and database were preserved. The earlier
 supplementary axe audit was not repeated for this styling pass.
+
+## Classification implementation — 2026-12-05
+
+The topic/intent feature was verified locally with lightweight validation tests, isolated database integration (including catalog races, fresh-schema guards, reset and backup/restore), production application browser journeys and restart persistence, and isolated Storybook checks. Application journeys cover combined topic/intent/context search, required classification, explicit discard/cancel, administration and role boundaries. Component checks exercise shared grouped choices, bounded text entries, saved-template privacy guidance and all eighteen detail templates at narrow width.
+
+Initial verification exposed a controlled-radio cancellation defect, which was fixed and passed the repeated browser/component checks. Stale test expectations for expanded configuration and required topic associations were updated to reflect the new contracts. Desktop and 320px screenshots were inspected; no horizontal page overflow was found. This is local implementation evidence, not hosted release acceptance or an approved visual regression baseline.
+
+The local Compose `opine` database at `127.0.0.1:5432` was explicitly reset and seeded for hands-on review. No hosted reset, deployment or Discord consent verification was performed. See [remaining release checks](TODO.md#10-complete-final-deployment-and-retention-checks).

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick } from 'vue'
-import MultiSelectFilter from '../../../../ui/app/components/MultiSelectFilter.vue'
-import { filterTagNames } from '../../utils/filter-tag-names'
+import FeedbackDiscoveryFilters from '../../posts/components/FeedbackDiscoveryFilters.vue'
+import { filterValues } from '../../utils/filter-values'
 import FilterToolbar from '../../../../ui/app/components/FilterToolbar.vue'
 import FeedbackPostRow from '../../posts/components/FeedbackPostRow.vue'
 import { useRequestScope } from '../../composables/useRequestScope'
@@ -16,22 +16,27 @@ useHead({ title: 'Community feedback · Opine' })
 const route = useRoute()
 const query = computed(() => ({
   q: typeof route.query.q === 'string' ? route.query.q : '',
-  tags: filterTagNames(route.query.tags),
+  topics: filterValues(route.query.topics),
+  intents: filterValues(route.query.intents),
   limit: 20,
 }))
 
 // Draft filter controls become active only when applied to the URL.
 const filters = reactive({
   q: query.value.q,
-  tags: [...query.value.tags],
+  topics: [...query.value.topics],
+  intents: [...query.value.intents],
 })
 
-watch(query, (value) => Object.assign(filters, value, { tags: [...value.tags] }))
+watch(query, (value) =>
+  Object.assign(filters, value, { topics: [...value.topics], intents: [...value.intents] }),
+)
 
 const { data: tags, error: tagsError } = useFetch<{ tags: FeedbackTag[] }>('/api/feedback/tags')
 const apiQuery = computed(() => ({
   ...query.value,
-  tags: query.value.tags.join(',') || undefined,
+  topics: query.value.topics.join(',') || undefined,
+  intents: query.value.intents.join(',') || undefined,
 }))
 const { data, pending, error, refresh } = useFetch<FeedbackPage>('/api/feedback/posts', {
   query: apiQuery,
@@ -69,7 +74,8 @@ async function applyFilters() {
     path: '/feedback',
     query: {
       ...(filters.q.trim() ? { q: filters.q.trim() } : {}),
-      ...(filters.tags.length ? { tags: filters.tags.join(',') } : {}),
+      ...(filters.topics.length ? { topics: filters.topics.join(',') } : {}),
+      ...(filters.intents.length ? { intents: filters.intents.join(',') } : {}),
     },
   })
 }
@@ -123,27 +129,18 @@ async function loadMore() {
       <NuxtLink class="ui-button ui-button-primary" to="/feedback/new">Share feedback</NuxtLink>
     </div>
     <FilterToolbar class="filters" role="search" @submit="applyFilters">
-      <div class="field field--wide">
-        <label for="search">Search feedback</label>
-        <input id="search" v-model="filters.q" type="search" placeholder="Find feedback…" />
-      </div>
-      <MultiSelectFilter
-        v-model="filters.tags"
-        class="field"
-        label="Tags"
-        empty-label="All tags"
-        clear-label="Clear tags"
-        help="Matches any selected tag"
-        :options="
-          (tags?.tags ?? []).map((tag) => ({ value: tag.name.toLowerCase(), label: tag.name }))
-        "
-        :disabled="!!tagsError"
+      <FeedbackDiscoveryFilters
+        v-model:search="filters.q"
+        v-model:topics="filters.topics"
+        v-model:intents="filters.intents"
+        :available-topics="tags?.tags ?? []"
+        :unavailable="!!tagsError"
       />
       <template #actions>
         <Button type="submit">Apply filters</Button>
       </template>
     </FilterToolbar>
-    <p v-if="tagsError" role="alert">Tags could not be loaded. You can still search feedback.</p>
+    <p v-if="tagsError" role="alert">Topics could not be loaded. You can still search feedback.</p>
     <p class="list-caption">Newest feedback first</p>
     <p v-if="pending" role="status">Loading feedback…</p>
     <Notice v-else-if="error" as="div" role="alert">

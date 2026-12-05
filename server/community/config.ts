@@ -33,18 +33,21 @@ export function readCommunity(directory: string): CommunitySettings {
     throw new Error('config/community.json requires a nonempty name string.')
   }
 
-  const rawUrl = 'url' in settings ? settings.url : ''
-  if (typeof rawUrl !== 'string') throw new Error('config/community.json url must be a string.')
-  let url = ''
-  if (rawUrl.trim()) {
+  const configured = settings as Record<string, unknown>
+  function publicUrl(key: 'url' | 'supportUrl' | 'reportUrl') {
+    const raw = key in configured ? configured[key] : ''
+    if (typeof raw !== 'string') throw new Error(`config/community.json ${key} must be a string.`)
+    if (!raw.trim()) return ''
     try {
-      const parsed = new URL(rawUrl.trim())
+      const parsed = new URL(raw.trim())
       if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
         throw new Error('Unsupported URL')
       }
-      url = parsed.href
+      return parsed.href
     } catch {
-      throw new Error('config/community.json url must be an HTTP(S) address without credentials.')
+      throw new Error(
+        `config/community.json ${key} must be an HTTP(S) address without credentials.`,
+      )
     }
   }
 
@@ -56,7 +59,9 @@ export function readCommunity(directory: string): CommunitySettings {
 
   return {
     name: settings.name.trim(),
-    url,
+    url: publicUrl('url'),
+    supportUrl: publicUrl('supportUrl'),
+    reportUrl: publicUrl('reportUrl'),
     footerDisclaimer: footerDisclaimer.trim(),
     rulesHtml: markdown.render(rules),
   }

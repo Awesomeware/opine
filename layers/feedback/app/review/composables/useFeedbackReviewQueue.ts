@@ -1,4 +1,4 @@
-import { filterTagNames } from '../../utils/filter-tag-names'
+import { filterValues } from '../../utils/filter-values'
 import {
   getReviewQueue,
   updateReviewLabels,
@@ -26,7 +26,9 @@ import { feedbackFailure, feedbackWriteError } from '../../api/errors'
 export function useFeedbackReviewQueue() {
   const route = useRoute()
   const applied = computed<ReviewFilters>(() => ({
-    tags: filterTagNames(route.query.tags),
+    topics: filterValues(route.query.topics),
+    intents: filterValues(route.query.intents),
+    q: typeof route.query.q === 'string' ? route.query.q : '',
     queue: reviewQueues.includes(route.query.queue as ReviewQueue)
       ? (route.query.queue as ReviewQueue)
       : 'all',
@@ -34,7 +36,11 @@ export function useFeedbackReviewQueue() {
       ? (route.query.sort as ReviewSort)
       : 'oldest',
   }))
-  const filters = reactive({ ...applied.value, tags: [...applied.value.tags] })
+  const filters = reactive({
+    ...applied.value,
+    topics: [...applied.value.topics],
+    intents: [...applied.value.intents],
+  })
   const posts = ref<ReviewPost[]>([])
   const cursor = ref<string | null>(null)
   const loading = ref(false)
@@ -106,7 +112,9 @@ export function useFeedbackReviewQueue() {
     if (saving.value) return
     await navigateTo({
       query: {
-        tags: filters.tags.join(',') || undefined,
+        topics: filters.topics.join(',') || undefined,
+        intents: filters.intents.join(',') || undefined,
+        q: filters.q.trim() || undefined,
         queue: filters.queue,
         sort: filters.sort,
       },
@@ -114,7 +122,7 @@ export function useFeedbackReviewQueue() {
   }
 
   watch(applied, (value) => {
-    Object.assign(filters, value, { tags: [...value.tags] })
+    Object.assign(filters, value, { topics: [...value.topics], intents: [...value.intents] })
     if (saving.value) reloadAfterSave = true
     else void load()
   })
@@ -202,7 +210,7 @@ export function useFeedbackReviewQueue() {
       }
     } catch {
       if (isCurrent()) {
-        tagsError.value = 'Unable to load tags.'
+        tagsError.value = 'Unable to load topics.'
       }
     } finally {
       if (isCurrent()) {

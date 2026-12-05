@@ -114,7 +114,9 @@ async function loadMore() {
     Review states are visible only to community managers. Comments and responses never change them.
   </p>
   <FeedbackReviewFilters
-    v-model:tags="filters.tags"
+    v-model:topics="filters.topics"
+    v-model:intents="filters.intents"
+    v-model:search="filters.q"
     v-model:queue="filters.queue"
     v-model:sort="filters.sort"
     :available-tags="tags"
@@ -123,7 +125,7 @@ async function loadMore() {
   />
   <Notice v-if="tagsError" class="queue-notice" as="div" role="alert">
     <p>{{ tagsError }}</p>
-    <Button :busy="tagsLoading" @click="loadTags">Retry tags</Button>
+    <Button :busy="tagsLoading" @click="loadTags">Retry topics</Button>
   </Notice>
   <Notice v-if="error" class="queue-notice" as="div" role="alert">
     <p>{{ error }}</p>
@@ -141,7 +143,9 @@ async function loadMore() {
     >
       <template #loading>Loading queue…</template>
       <template #empty>
-        <p role="status">No feedback matches these filters. Choose another queue or clear tags.</p>
+        <p role="status">
+          No feedback matches these filters. Choose another queue or clear filters.
+        </p>
       </template>
       <template v-if="posts.length" #toolbar>
         <div class="queue-selection">

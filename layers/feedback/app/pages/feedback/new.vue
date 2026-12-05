@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import Button from '../../../../ui/app/components/Button.vue'
-import FeedbackTagPicker from '../../posts/components/FeedbackTagPicker.vue'
+import FeedbackClassificationForm from '../../posts/components/FeedbackClassificationForm.vue'
 import Notice from '../../../../ui/app/components/Notice.vue'
 import { useFeedbackSubmission } from '../../posts/composables/useFeedbackSubmission'
+import { feedbackIntents } from '../../../shared/posts/classification'
 import { postLimits } from '../../../shared/posts/input'
 
 useHead({ title: 'Share feedback · Opine' })
+const classificationPending = ref(false)
+const { data: community } = useCommunity()
 const route = useRoute()
 const submission = useFeedbackSubmission()
 const {
@@ -21,11 +24,11 @@ const {
   message,
   signIn,
   retrySession,
-  clearTags,
 } = submission
 const errorSummary = ref<InstanceType<typeof Notice> | null>(null)
 
 async function publish() {
+  if (classificationPending.value) return
   const publicId = await submission.publish()
   if (publicId) {
     await navigateTo(`/feedback/${publicId}`)
@@ -72,81 +75,91 @@ async function publish() {
     </div>
     <form v-else class="panel feedback-form" novalidate @submit.prevent="publish">
       <p class="field-help">
-        Title and feedback are required. Suggested improvement and tags are optional.
+        Topic, intent, title and feedback are required. All other details are optional.
       </p>
-      <div class="field">
-        <label for="post-title">Title</label>
-        <p id="title-help" class="field-help">Give your feedback a clear, specific title.</p>
-        <input
-          :readonly="busy"
-          id="post-title"
-          v-model="form.title"
-          required
-          :maxlength="postLimits.title"
-          :aria-invalid="!!fieldErrors.title"
-          :aria-describedby="fieldErrors.title ? 'title-help title-error' : 'title-help'"
-        />
-        <p v-if="fieldErrors.title" id="title-error" class="field-error">{{ fieldErrors.title }}</p>
-      </div>
-      <div class="field">
-        <label for="post-description">Feedback</label>
-        <p id="description-help" class="field-help">
-          Describe your feedback and why it matters. Include examples or details where helpful.
-        </p>
-        <textarea
-          :readonly="busy"
-          id="post-description"
-          v-model="form.description"
-          required
-          rows="8"
-          :maxlength="postLimits.description"
-          :aria-invalid="!!fieldErrors.description"
-          :aria-describedby="
-            fieldErrors.description ? 'description-help description-error' : 'description-help'
-          "
-        />
-        <p v-if="fieldErrors.description" id="description-error" class="field-error">
-          {{ fieldErrors.description }}
-        </p>
-      </div>
-      <div class="field">
-        <label for="post-improvement">
-          Suggested improvement
-          <span class="muted">(optional)</span>
-        </label>
-        <textarea
-          :readonly="busy"
-          id="post-improvement"
-          v-model="form.desiredImprovement"
-          rows="4"
-          :maxlength="postLimits.desiredImprovement"
-          :aria-invalid="!!fieldErrors.desiredImprovement"
-          :aria-describedby="fieldErrors.desiredImprovement ? 'improvement-error' : undefined"
-        />
-        <p v-if="fieldErrors.desiredImprovement" id="improvement-error" class="field-error">
-          {{ fieldErrors.desiredImprovement }}
-        </p>
-      </div>
-      <div>
-        <p v-if="tagsPending" role="status">Loading tags…</p>
-        <p v-else-if="tagsError" role="alert">
-          Unable to load tags. Your selections are preserved; clear them to submit without tags.
-          <Button type="button" @click="refreshTags()">Retry tags</Button>
-          <Button v-if="form.tagIds.length" type="button" :disabled="busy" @click="clearTags">
-            Clear selected tags
-          </Button>
-        </p>
-        <FeedbackTagPicker
-          v-else
-          v-model="form.tagIds"
-          :tags="tagData?.tags ?? []"
-          name="post-tags"
-          :disabled="busy"
-          :error="fieldErrors.tagIds"
-        />
-      </div>
+      <p v-if="tagsPending" role="status">Loading topics…</p>
+      <p v-if="tagsError" role="alert">
+        Unable to load topics. Your draft is preserved.
+        <Button type="button" @click="refreshTags()">Retry topics</Button>
+      </p>
+      <FeedbackClassificationForm
+        @pending="classificationPending = $event"
+        v-model="form.classification"
+        :support-url="community?.supportUrl"
+        :report-url="community?.reportUrl"
+        :topics="tagData?.tags ?? []"
+        :disabled="busy || tagsPending || !!tagsError"
+        :error="fieldErrors.classification"
+      >
+        <div class="field">
+          <label for="post-title">Title</label>
+          <p id="title-help" class="field-help">Give your feedback a clear, specific title.</p>
+          <input
+            :readonly="busy"
+            id="post-title"
+            v-model="form.title"
+            required
+            :maxlength="postLimits.title"
+            :aria-invalid="!!fieldErrors.title"
+            :aria-describedby="fieldErrors.title ? 'title-help title-error' : 'title-help'"
+          />
+          <p v-if="fieldErrors.title" id="title-error" class="field-error">
+            {{ fieldErrors.title }}
+          </p>
+        </div>
+        <div class="field">
+          <label for="post-description">Feedback</label>
+          <p id="description-help" class="field-help">
+            {{
+              feedbackIntents.find((intent) => intent.value === form.classification.intent)
+                ?.prompt ?? 'Describe your feedback and why it matters.'
+            }}
+          </p>
+          <textarea
+            :readonly="busy"
+            id="post-description"
+            v-model="form.description"
+            required
+            rows="8"
+            :maxlength="postLimits.description"
+            :aria-invalid="!!fieldErrors.description"
+            :aria-describedby="
+              fieldErrors.description ? 'description-help description-error' : 'description-help'
+            "
+          />
+          <p v-if="fieldErrors.description" id="description-error" class="field-error">
+            {{ fieldErrors.description }}
+          </p>
+        </div>
+        <details :open="!!form.desiredImprovement">
+          <summary>Suggested improvement (optional)</summary>
+          <div class="field">
+            <label for="post-improvement">
+              Suggested improvement
+              <span class="muted">(optional)</span>
+            </label>
+            <textarea
+              :readonly="busy"
+              id="post-improvement"
+              v-model="form.desiredImprovement"
+              rows="4"
+              :maxlength="postLimits.desiredImprovement"
+              :aria-invalid="!!fieldErrors.desiredImprovement"
+              :aria-describedby="fieldErrors.desiredImprovement ? 'improvement-error' : undefined"
+            />
+            <p v-if="fieldErrors.desiredImprovement" id="improvement-error" class="field-error">
+              {{ fieldErrors.desiredImprovement }}
+            </p>
+          </div>
+        </details>
+      </FeedbackClassificationForm>
       <div class="form-actions">
-        <Button type="submit" variant="primary" :busy="busy" :disabled="busy">
+        <Button
+          type="submit"
+          variant="primary"
+          :busy="busy"
+          :disabled="busy || classificationPending"
+        >
           {{ busy ? 'Submitting…' : 'Submit feedback' }}
         </Button>
         <NuxtLink to="/feedback">Back to feedback</NuxtLink>

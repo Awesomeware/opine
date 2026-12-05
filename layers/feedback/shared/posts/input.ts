@@ -1,24 +1,28 @@
-import { isUuid } from '../input.ts'
+import { validateClassification, type FeedbackClassification } from './classification.ts'
 
 export const postLimits = { title: 200, description: 10_000, desiredImprovement: 5_000 } as const
 export type PostInput = {
   title: string
   description: string
   desiredImprovement: string | null
-  tagIds?: string[]
+  classification: FeedbackClassification
+}
+
+export type PostEditInput = Omit<PostInput, 'classification'> & {
+  classification?: FeedbackClassification
 }
 
 export type PostFieldErrors = Partial<Record<keyof PostInput | 'form', string>>
 export function validatePostContent(
   input: unknown,
-): { success: true; data: PostInput } | { success: false; fieldErrors: PostFieldErrors } {
+): { success: true; data: PostEditInput } | { success: false; fieldErrors: PostFieldErrors } {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     return { success: false, fieldErrors: { form: 'Enter your feedback below.' } }
   const fields = input as Record<string, unknown>
   const fieldErrors: PostFieldErrors = {}
   if (
     Object.keys(fields).some(
-      (key) => !['title', 'description', 'desiredImprovement', 'tagIds'].includes(key),
+      (key) => !['title', 'description', 'desiredImprovement', 'classification'].includes(key),
     )
   ) {
     fieldErrors.form = 'The submission contains unexpected fields.'
@@ -42,11 +46,11 @@ export function validatePostContent(
       fieldErrors[field] = 'Remove the unsupported null character from this field.'
     }
   }
-  let tagIds: string[] | undefined
-  if ('tagIds' in fields) {
-    if (!Array.isArray(fields.tagIds) || fields.tagIds.length > 100 || !fields.tagIds.every(isUuid))
-      fieldErrors.tagIds = 'Choose up to 100 valid tags.'
-    else tagIds = [...new Set(fields.tagIds.map((id) => id.toLowerCase()))].sort()
+  let classification: FeedbackClassification | undefined
+  if ('classification' in fields) {
+    const parsed = validateClassification(fields.classification)
+    if (!parsed.success) fieldErrors.classification = parsed.fieldErrors.classification
+    else classification = parsed.data
   }
   if (Object.keys(fieldErrors).length) return { success: false, fieldErrors }
   return {
@@ -55,13 +59,24 @@ export function validatePostContent(
       title,
       description,
       desiredImprovement,
-      ...(tagIds !== undefined ? { tagIds } : {}),
+      ...(classification !== undefined ? { classification } : {}),
     },
   }
 }
 
-export const validatePostInput = validatePostContent
-
-export type PostEditInput = PostInput
+export function validatePostInput(
+  input: unknown,
+): { success: true; data: PostInput } | { success: false; fieldErrors: PostFieldErrors } {
+  const parsed = validatePostContent(input)
+  if (!parsed.success) return parsed
+  const classification = parsed.data.classification
+  if (!classification) {
+    return {
+      success: false,
+      fieldErrors: { classification: 'Choose a primary topic and intent.' },
+    }
+  }
+  return { success: true, data: { ...parsed.data, classification } }
+}
 
 export const validatePostEditInput = validatePostContent

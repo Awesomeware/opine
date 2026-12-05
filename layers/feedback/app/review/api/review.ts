@@ -6,13 +6,21 @@ import type {
   ReviewSort,
 } from '../../../shared/review/private-contracts'
 
-export type ReviewFilters = { tags: string[]; queue: ReviewQueue; sort: ReviewSort }
+export type ReviewFilters = {
+  topics: string[]
+  intents: string[]
+  q: string
+  queue: ReviewQueue
+  sort: ReviewSort
+}
 export type { ReviewPost } from '../../../shared/review/private-contracts'
 
 export function getReviewQueue(filters: ReviewFilters, cursor?: string) {
   return $fetch<{ posts: ReviewPost[]; nextCursor: string | null }>('/api/feedback/review', {
     query: {
-      tags: filters.tags.join(',') || undefined,
+      topics: filters.topics.join(',') || undefined,
+      intents: filters.intents.join(',') || undefined,
+      q: filters.q.trim() || undefined,
       queue: filters.queue,
       sort: filters.sort,
       cursor,

@@ -6,9 +6,13 @@ Work through these steps individually. Each step should include its schema chang
 
 The core feedback loop and steps 1–9 are complete locally; see the [release acceptance evidence](release-acceptance.md). The next work is **#10: final deployment and retention checks**, required before a public pilot. The repository is licensed under [MIT](../LICENSE). Render deployment files and CI configuration are prepared on the `render` branch; deployment verification remains outstanding.
 
-## Agreed feature design — awaiting implementation
+## Feedback classification — implemented locally
 
-- [Feedback topics, intent, and contextual details](plans/feedback-classification.md): owner accepted the core first build on 2026-12-05, including free-text subjects with no lookup database, suspected bugs as ordinary feedback, service-process feedback rather than ticket intake, and permission to wipe existing prototype data and start clean. The plan records the full scope and supersedes its earlier legacy-preservation requirements. Implementation, the reset, and canonical requirement updates remain outstanding; deployment checks are not marked complete.
+- [x] Required primary topic and intent, optional code-owned contextual fields, up to two related topics, public display, combined search/filtering and topic administration.
+- [x] Shared UI components and interactive Storybook coverage, including every detail template, draft discard/recovery, keyboard use and narrow layouts.
+- [x] Guarded fresh schema and explicit prototype reset/setup. The local Compose database `opine` at `127.0.0.1:5432` was reset and reseeded on 2026-12-05; no hosted database was changed.
+- [x] Canonical requirements, journeys, domain/UI guidance and cutover instructions updated. See [classification rules](feedback.md#topics-and-intent) and [prototype cutover](migrations.md#classification-prototype-cutover).
+- [ ] Apply the targeted cutover and verify the hosted installation when deployment is authorized; local checks do not prove deployed behavior.
 
 ## 1. Make local development reproducible
 
@@ -158,6 +162,6 @@ The canonical product exclusions are in [Explicitly deferred](../requirements.md
 - Reports/private report queues, individual contribution hiding/restoration, account suspensions, moderation reasons/action-history UI, appeals/review contact and an unarchive UI.
 - Additional identity providers, Discord bots/imports/cross-posting, and email/push/Discord notifications.
 - Attachments, rich text, profile/branding editors, application-level exports and multi-community hosting.
-- Bug-report diagnostics, persisted drafts/offline replay, a separate mobile redesign and self-service account deletion.
+- Persisted drafts/offline replay, a separate mobile redesign and self-service account deletion.
 
 CI and the documented deployment workflow are included in the Render deployment. A historical hosted run is recorded above; the remaining deployed checks and safe rollout of subsequent schema changes remain outstanding; local checks, accessibility verification, backups and a demonstrated restoration still apply.

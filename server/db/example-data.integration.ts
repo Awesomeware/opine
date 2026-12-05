@@ -82,7 +82,7 @@ test('concurrent example seeding is additive, repeatable, and presents real disc
     3,
   )
   assert.equal((await database.select().from(schema.feedbackPost)).length, 4)
-  assert.equal((await database.select().from(schema.feedbackPostTag)).length, 8)
+  assert.equal((await database.select().from(schema.feedbackPostTag)).length, 9)
   const comments = await database.select().from(schema.feedbackComment)
   assert.deepEqual(new Set(comments.map((comment) => comment.type)), new Set(contributionTypes))
   const responses = await database.select().from(schema.feedbackOfficialResponse)
@@ -144,7 +144,7 @@ test('concurrent example seeding is additive, repeatable, and presents real disc
 
 test('example tags respect disabled choices and preserve authors’ removed assignments', async () => {
   const database = getDatabase()
-  const ui = defaultFeedbackTags.find((tag) => tag.name === 'UI')!
+  const ui = defaultFeedbackTags.find((tag) => tag.name === 'Interface and controls')!
   await database
     .update(schema.feedbackTag)
     .set({ isActive: false })
@@ -225,8 +225,8 @@ test('reset requires the exact database name, clears all app data, and preserves
     }
     const tags = await database.select().from(schema.feedbackTag).orderBy(schema.feedbackTag.id)
     assert.deepEqual(
-      tags.map(({ id, name, icon }) => ({ id, name, icon })),
-      defaultFeedbackTags.map(({ id, name, icon }) => ({ id, name, icon })),
+      tags.map(({ isActive: _active, version: _version, ...topic }) => topic),
+      defaultFeedbackTags,
     )
     assert.ok(tags.every((tag) => tag.isActive && tag.version === 1))
     assert.deepEqual(await history(), migrations)
@@ -276,6 +276,12 @@ test('CLI seed migrates a fresh database while invalid or unconfirmed commands l
         0,
       )
     }
+    const reset = await cli(['reset', '--confirm', name], freshUrl.toString())
+    assert.equal(reset.code, 0, reset.output)
+    assert.equal(
+      (await fresh.query('select count(*)::int as count from feedback_post')).rows[0].count,
+      0,
+    )
     const seeded = await cli(['seed'], freshUrl.toString())
     assert.equal(seeded.code, 0, seeded.output)
     assert.equal(

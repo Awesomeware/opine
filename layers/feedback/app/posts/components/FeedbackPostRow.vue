@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import FeedbackTags from './FeedbackTags.vue'
+import FeedbackClassification from './FeedbackClassification.vue'
 import FeedbackResponseIndicator from '../../review/components/FeedbackResponseIndicator.vue'
 import Badge from '../../../../ui/app/components/Badge.vue'
 import type { FeedbackPostSummary } from '../../../shared/posts/contracts'
@@ -14,7 +14,7 @@ defineProps<{ post: FeedbackPostSummary }>()
         <slot name="title"><a :href="`/feedback/${post.publicId}`">{{ post.title }}</a></slot>
       </h2>
       <p class="row-excerpt">{{ post.excerpt }}</p>
-      <FeedbackTags :tags="post.tags" />
+      <FeedbackClassification :classification="post.classification" :topics="post.tags" compact />
       <p class="row-byline">
         <span>{{ post.author.name }}</span>
         <span aria-hidden="true">·</span>

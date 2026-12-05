@@ -9,7 +9,7 @@ import {
   feedbackNotification,
   feedbackPost,
 } from '../../server/schema.ts'
-import { createFeedbackPost } from '../fixtures.ts'
+import { classification, createFeedbackPost } from '../fixtures.ts'
 
 test.afterAll(closeDatabase)
 const headers = (cookie: string) => ({
@@ -29,6 +29,7 @@ test('a typed contribution receives an official outcome and followers can read i
     const created = await request.post('/api/feedback/posts', {
       headers: headers(author.cookieHeader),
       data: {
+        classification: classification(),
         title: 'Make group invitations clearer',
         description: 'The invitation is too easy to miss.',
       },

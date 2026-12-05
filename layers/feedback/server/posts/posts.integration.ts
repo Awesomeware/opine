@@ -8,7 +8,7 @@ import { eventLog } from '../../../../server/events/schema.ts'
 import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
-import { createFeedbackPost } from '../../tests/fixtures.ts'
+import { createFeedbackPost, classification } from '../../tests/fixtures.ts'
 import { feedbackFollow, feedbackPost, feedbackPostTag, feedbackTag } from '../schema.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 import { createPost } from './creation.ts'
@@ -40,6 +40,7 @@ function foreignKeyViolation(error: unknown) {
 test('submission persists the author follow and exposes only public author information', async () => {
   const member = await createMember({ name: 'A Player' })
   const result = await createPost(member.user.id, {
+    classification: classification(),
     title: 'Clearer combat feedback',
     description: 'I cannot tell when a hit connects.',
     desiredImprovement: 'Show a hit indicator.',
@@ -67,6 +68,7 @@ test('submission persists the author follow and exposes only public author infor
       'publicId',
       'title',
       'tags',
+      'classification',
       'description',
       'desiredImprovement',
       'latestResponsePublicId',
@@ -110,6 +112,7 @@ test('a failed automatic follow rolls back the whole submission', async () => {
     try {
       await assert.rejects(
         createPost(member.user.id, {
+          classification: classification(),
           title: 'Atomic submission',
           description: 'A post must never survive without its initial author follow.',
           desiredImprovement: null,
@@ -125,6 +128,7 @@ test('a failed automatic follow rolls back the whole submission', async () => {
   }
   assert.ok(
     await createPost(member.user.id, {
+      classification: classification(),
       title: 'Submission after rollback',
       description: 'A failed write does not consume the cooldown.',
       desiredImprovement: null,
@@ -177,6 +181,7 @@ test('concurrent submissions cannot exceed the per-member allowance', async () =
   const results = await Promise.allSettled(
     Array.from({ length: maximum + 2 }, () =>
       createPost(member.user.id, {
+        classification: classification(),
         title: 'Rate-limited feedback',
         description: 'Concurrent requests must share the same submission allowance.',
         desiredImprovement: null,
@@ -204,6 +209,7 @@ test('post cooldown timestamps begin after waiting for the creation lock', async
       member.user.id,
     ])
     pending = createPost(member.user.id, {
+      classification: classification(),
       title: 'Wait for the creation lock',
       description: 'The cooldown starts when this post is written.',
       desiredImprovement: null,
@@ -243,6 +249,7 @@ function status(code: number) {
 test('post cooldown rejects repeat submissions and expires from the stored timestamp', async () => {
   const author = await createMember()
   const input = {
+    classification: classification(),
     title: 'Improve navigation',
     description: 'Make paths easier to read.',
     desiredImprovement: null,
@@ -305,10 +312,13 @@ test('authors edit current post content only, unchanged saves do not mark edits,
   assert.equal((await getPost(post.id))?.title, 'Latest save')
 })
 
-test('posts need no classification and referenced authors cannot be deleted', async () => {
+test('posts have required classification and referenced authors cannot be deleted', async () => {
   const member = await createMember()
   const post = await createFeedbackPost({ authorId: member.user.id })
-  assert.deepEqual((await getPost(post.id))?.tags, [])
+  assert.equal(
+    (await getPost(post.id))?.classification.primaryTopicId,
+    classification().primaryTopicId,
+  )
   await assert.rejects(
     getDatabase().delete(user).where(eq(user.id, member.user.id)),
     foreignKeyViolation,
@@ -320,7 +330,15 @@ test('search combines literal text, any selected tags without duplicate posts', 
   const database = getDatabase()
   const [combat, gameplay] = await database
     .insert(feedbackTag)
-    .values([{ name: 'Test combat' }, { name: 'Test gameplay' }])
+    .values(
+      ['Test combat', 'Test gameplay'].map((name) => ({
+        name,
+        description: 'Test topic',
+        group: 'experience',
+        templateKey: 'none',
+        templateVersion: 1,
+      })),
+    )
     .returning()
   const defaults = { authorId: member.user.id }
   const match = await createFeedbackPost({ ...defaults, title: '100%_clear' })
@@ -338,25 +356,22 @@ test('search combines literal text, any selected tags without duplicate posts', 
     ])
   const result = await listPosts({
     q: '100%_clear',
-    tags: [combat!.name.toLowerCase(), gameplay!.name.toLowerCase()],
+    topics: [combat!.id, gameplay!.id],
   })
   assert.deepEqual(
     result.posts.map((post) => post.id),
     [match.id],
   )
-  assert.equal(result.posts[0]!.tags.length, 2)
+  assert.equal(result.posts[0]!.tags.length, 3)
   assert.equal(result.nextCursor, null)
-  assert.equal(
-    (await listPosts({ q: 'hit connects', tags: [combat!.name.toLowerCase()] })).posts.length,
-    3,
-  )
+  assert.equal((await listPosts({ q: 'hit connects', topics: [combat!.id] })).posts.length, 3)
   const gameplayOnly = await createFeedbackPost({ ...defaults, title: 'Gameplay only' })
   await database.insert(feedbackPostTag).values({ postId: gameplayOnly.id, tagId: gameplay!.id })
-  const tags = [combat!.name.toLowerCase(), gameplay!.name.toLowerCase()]
-  const page = await listPosts({ tags, limit: 2 })
+  const topics = [combat!.id, gameplay!.id]
+  const page = await listPosts({ topics, limit: 2 })
   assert.ok(page.nextCursor)
   const next = await listPosts({
-    tags,
+    topics,
     limit: 2,
     cursor: JSON.parse(Buffer.from(page.nextCursor, 'base64url').toString()),
   })
@@ -366,7 +381,7 @@ test('search combines literal text, any selected tags without duplicate posts', 
     [match.id, wildcard.id, newPost.id, gameplayOnly.id].sort(),
   )
   assert.equal((await listPosts({ q: "' OR true --" })).posts.length, 0)
-  assert.equal((await listPosts({ tags: ['missing tag'] })).posts.length, 0)
+  assert.equal((await listPosts({ topics: [randomUUID()] })).posts.length, 0)
 })
 
 test('post creation retries public ID collisions and stops after five attempts', async (t) => {
@@ -381,6 +396,7 @@ test('post creation retries public ID collisions and stops after five attempts',
     value: () => (++attempts < 3 ? existing.publicId : original()),
   })
   const result = await createPost(author.user.id, {
+    classification: classification(),
     title: 'Retry collision',
     description: 'A new post',
     desiredImprovement: null,
@@ -399,6 +415,7 @@ test('post creation retries public ID collisions and stops after five attempts',
   })
   await assert.rejects(
     createPost(otherAuthor.user.id, {
+      classification: classification(),
       title: 'Exhaust collisions',
       description: 'No partial post',
       desiredImprovement: null,

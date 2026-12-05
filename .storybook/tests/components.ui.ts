@@ -184,29 +184,6 @@ test('official responses preserve response content and stable links', async ({ p
   )
 })
 
-test('optional tags allow zero or multiple independent selections with native keyboard controls', async ({
-  page,
-}) => {
-  await page.goto(story('feedback-tagpicker--default'))
-  const picker = page.getByRole('group', { name: 'Tags (optional)', exact: true })
-  await expect(picker.getByRole('checkbox', { checked: true })).toHaveCount(0)
-  await expect(picker.getByRole('checkbox')).toHaveCount(2)
-  const gameplay = picker.getByRole('checkbox', { name: 'Gameplay', exact: true })
-  await gameplay.focus()
-  await page.keyboard.press('Space')
-  await expect(gameplay).toBeChecked()
-  await picker.getByRole('checkbox', { name: 'UI', exact: true }).check()
-  await expect(picker.getByRole('checkbox', { checked: true })).toHaveCount(2)
-  await gameplay.uncheck()
-  await expect(picker.getByRole('checkbox', { name: 'UI', exact: true })).toBeChecked()
-  await page.goto(story('feedback-tagpicker--inactive'))
-  const inactive = picker.getByRole('checkbox', { name: 'Older tag (inactive)', exact: true })
-  await expect(inactive).toBeChecked()
-  await expect(inactive).toBeEnabled()
-  await inactive.uncheck()
-  await expect(inactive).not.toBeChecked()
-})
-
 test('pill badges support decorative icons and text-only labels', async ({ page }) => {
   await page.goto(story('ui-badge--pill-with-icon'))
   const badge = page.locator('.ui-badge')
@@ -224,11 +201,11 @@ test('public tags render as descriptive labels rather than interactive filters',
   page,
 }) => {
   await page.goto(story('feedback-tags--default'))
-  const tags = page.getByRole('list', { name: 'Tags', exact: true })
+  const tags = page.getByRole('list', { name: 'Related topics', exact: true })
   await expect(tags.getByRole('listitem')).toHaveText([/🕹️\s*Gameplay/, 'UI'])
   await expect(tags.locator('[aria-hidden="true"]')).toHaveText('🕹️')
   await expect(tags).toMatchAriaSnapshot(`
-    - list "Tags":
+    - list "Related topics":
       - listitem: Gameplay
       - listitem: UI
   `)
@@ -364,13 +341,14 @@ test('semantic theme colors retain readable text and distinguish controls and fo
   }
 })
 
-test('post rows place optional tag icons and names after the excerpt', async ({ page }) => {
+test('post rows place topic and intent after the excerpt', async ({ page }) => {
   await page.goto(story('feedback-postrow--default'))
   const row = page.getByRole('article')
-  const tags = row.getByRole('list', { name: 'Tags', exact: true })
-  await expect(tags.locator('[aria-hidden="true"]')).toHaveText(['🕹️', '💻'])
-  await expect(tags.getByRole('listitem')).toContainText(['Gameplay', 'UI'])
-  await expect(row.locator('.row-excerpt + ul[aria-label="Tags"]')).toBeVisible()
+  const labels = row.locator('.classification .labels')
+  await expect(labels).toContainText('Gameplay')
+  await expect(labels).toContainText('Share an experience')
+  await expect(labels.locator('[aria-hidden="true"]')).toHaveText('🕹️')
+  await expect(row.locator('.row-excerpt + .classification')).toBeVisible()
   await expect(row.locator('h2 + .row-excerpt')).toHaveText(
     'Forty minutes organising a group, barely an hour left to play.',
   )
@@ -406,7 +384,7 @@ test('review filters explain sorting, apply explicitly and reflow at 320px', asy
     true,
   )
   await page.goto(story('feedback-reviewfilters--tags-unavailable'))
-  await page.locator('summary[aria-label^="Tags:"]').click()
+  await page.locator('summary[aria-label^="Topics:"]').click()
   await expect(page.getByRole('checkbox', { name: 'Gameplay', exact: true })).toBeDisabled()
   await expect(page.getByLabel('Queue', { exact: true })).toBeEnabled()
 })
@@ -424,12 +402,12 @@ test('feedback rows distinguish locked state and give title links visible keyboa
   await expect(link).toHaveCSS('outline-style', 'solid')
 })
 
-test('tag filters support multiple keyboard choices, clearing, and narrow reflow', async ({
+test('topic filters support multiple keyboard choices, clearing, and narrow reflow', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto(story('feedback-reviewfilters--all-feedback'))
-  const disclosure = page.locator('summary[aria-label^="Tags:"]')
+  const disclosure = page.locator('summary[aria-label^="Topics:"]')
   await disclosure.focus()
   await disclosure.press('Enter')
   const gameplay = page.getByLabel('Gameplay', { exact: true })
@@ -441,15 +419,17 @@ test('tag filters support multiple keyboard choices, clearing, and narrow reflow
   await expect(gameplay).toBeChecked()
   await expect(ui).toBeChecked()
   await expect(disclosure).toHaveText(/2 selected/)
-  await expect(page.getByText('Matches any selected tag', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('Matches any primary or related topic selected', { exact: true }),
+  ).toBeVisible()
   await expect(page.getByRole('status')).toHaveText('Filters have not been applied.')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   )
-  await page.getByRole('button', { name: 'Clear tags', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear topics', exact: true }).click()
   await expect(gameplay).not.toBeChecked()
   await expect(ui).not.toBeChecked()
-  await expect(disclosure).toHaveText(/All tags/)
+  await expect(disclosure).toHaveText(/All topics/)
   await expect(disclosure).toBeFocused()
   await disclosure.press('Enter')
   await page.getByLabel('Gameplay', { exact: true }).focus()
@@ -472,9 +452,9 @@ test('removing an unavailable filter selection returns keyboard focus to its sum
   await expect(disclosure).toBeFocused()
 })
 
-test('tag names toggle their checkboxes without dismissing the dropdown', async ({ page }) => {
+test('topic names toggle their checkboxes without dismissing the dropdown', async ({ page }) => {
   await page.goto(story('feedback-reviewfilters--all-feedback'))
-  const disclosure = page.locator('summary[aria-label^="Tags:"]')
+  const disclosure = page.locator('summary[aria-label^="Topics:"]')
   await disclosure.click()
   const gameplay = page.getByRole('checkbox', { name: 'Gameplay', exact: true })
   const name = page.locator('.choices label').filter({ hasText: 'Gameplay' })

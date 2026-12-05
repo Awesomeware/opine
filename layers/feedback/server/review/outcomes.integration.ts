@@ -342,7 +342,16 @@ test('the review queue defaults to all oldest posts and combines labels with any
 
     createdAt: new Date('2020-01-02'),
   })
-  const [tag] = await database.insert(feedbackTag).values({ name: 'Queue tag' }).returning()
+  const [tag] = await database
+    .insert(feedbackTag)
+    .values({
+      name: 'Queue tag',
+      description: 'Test topic',
+      group: 'experience',
+      templateKey: 'none',
+      templateVersion: 1,
+    })
+    .returning()
   await database.insert(feedbackPostTag).values({ postId: second.id, tagId: tag!.id })
   const initial = await listReviewQueue({ limit: 1 })
   assert.deepEqual(
@@ -359,26 +368,32 @@ test('the review queue defaults to all oldest posts and combines labels with any
     [second.id],
   )
   assert.deepEqual(
-    (await listReviewQueue({ tags: [tag!.name.toLowerCase()] })).posts.map((row) => row.id),
+    (await listReviewQueue({ topics: [tag!.id] })).posts.map((row) => row.id),
     [second.id],
   )
   const [anotherTag] = await database
     .insert(feedbackTag)
-    .values({ name: 'Another queue tag' })
+    .values({
+      name: 'Another queue tag',
+      description: 'Test topic',
+      group: 'experience',
+      templateKey: 'none',
+      templateVersion: 1,
+    })
     .returning()
   await database.insert(feedbackPostTag).values([
     { postId: oldest.id, tagId: anotherTag!.id },
     { postId: second.id, tagId: anotherTag!.id },
   ])
-  const tags = [tag!.name.toLowerCase(), anotherTag!.name.toLowerCase()]
-  const taggedPage = await listReviewQueue({ tags, limit: 1 })
+  const topics = [tag!.id, anotherTag!.id]
+  const taggedPage = await listReviewQueue({ topics, limit: 1 })
   assert.deepEqual(
     taggedPage.posts.map((row) => row.id),
     [oldest.id],
   )
   assert.ok(taggedPage.nextCursor)
   const taggedNext = await listReviewQueue({
-    tags,
+    topics,
     limit: 1,
     cursor: cursor(taggedPage.nextCursor),
   })

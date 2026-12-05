@@ -289,3 +289,38 @@ test('private labels start unlabelled without inferring resolution or changing p
     })
   })
 })
+
+test('classification upgrade refuses existing prototype posts and requires classification after a clean start', async () => {
+  await withMigrationDatabase(async (database) => {
+    await applyMigrations(database, 0, 15)
+    await database.query(
+      "insert into auth_user(id,name,email) values ('prototype','Prototype','prototype@example.test')",
+    )
+    await database.query(
+      "insert into feedback_post(public_id,author_id,title,description) values ('Prototype001','prototype','Old prototype','Disposable content')",
+    )
+    await assert.rejects(applyMigrations(database, 15, 16), /empty prototype database/)
+    assert.equal(
+      (await database.query('select count(*)::int as count from feedback_post')).rows[0].count,
+      1,
+    )
+    await database.query('delete from feedback_post')
+    await applyMigrations(database, 15)
+    assert.equal(
+      (await database.query('select count(*)::int as count from feedback_tag')).rows[0].count,
+      18,
+    )
+    await assert.rejects(
+      database.query(
+        "insert into feedback_post(public_id,author_id,title,description) values ('Prototype002','prototype','Missing classification','Rejected')",
+      ),
+      { code: '23502' },
+    )
+    await assert.rejects(
+      database.query(
+        "insert into feedback_post(public_id,author_id,title,description,classification) values ('Prototype003','prototype','Invalid classification','Rejected','{}'::jsonb)",
+      ),
+      { code: '23514' },
+    )
+  })
+})

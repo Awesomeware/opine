@@ -29,8 +29,10 @@ A non-NULL actor is the authenticated internal user responsible for the action. 
 | `official_response.published`                   | Post and response identity                                               |
 | `reaction.changed`                              | Post identity and previous/new reaction, including removal               |
 | `post.followed`, `post.unfollowed`              | Post identity                                                            |
-| `tag.created`, `tag.updated`                    | Tag identity, version and changed field names where relevant             |
+| `tag.created`, `tag.updated`                    | Topic identity, version and changed field names where relevant           |
 | `role.granted`, `role.revoked`                  | Target user identity and role                                            |
+
+Topic operations retain the internal `tag.created`/`tag.updated` event names. Classification/detail edits record `classification` in changed field names; catalog changes may record description, group and template-reference field names. Neither stores free-text subject/details snapshots.
 
 Details are typed per event in [the server append operation](../server/events/repository.ts), constructed by trusted operations rather than accepted as arbitrary client payloads. Store IDs, versions, changed field names and small facts needed to explain the action. Do not store post/comment bodies, previous content, secrets, or complete requests. Historical category-change events may remain in existing installations, but no new category events are emitted.
 

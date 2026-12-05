@@ -7,13 +7,13 @@ These describe release acceptance, not a claim that every journey is already imp
 ## Discover feedback
 
 - V1-J01: As a visitor, I can browse recent feedback and read posts, comments, and official responses without signing in.
-- V1-J02: As a visitor, I can search feedback and filter it by tags before deciding whether to post.
+- V1-J02: As a visitor, I can search feedback and filter it by topics and intent before deciding whether to post.
 - V1-J03: As a visitor, I can open a shared link to a post, comment, or official response and understand its context.
 
 ## Contribute to feedback
 
-- V1-J04: As a community member, I can sign in with Discord and submit a title, my feedback, optional tags, and an optional suggested improvement without supplying bug-report metadata.
-- V1-J05: As a community member, I can edit my own post text and tags or ordinary comment, with an Edited indicator and latest-save behavior, without retaining previous text.
+- V1-J04: As a community member, I can sign in with Discord and submit a title, my feedback, an explicit primary topic and intent, optional contextual details and up to two related topics, and an optional suggested improvement.
+- V1-J05: As a community member, I can edit my own post text, classification and details or ordinary comment, with an Edited indicator and latest-save behavior, without retaining previous text.
 - V1-J06: As a community member, I can choose, change, or remove one Agree / Disagree reaction on a post, with separate counts and no effect on visibility or ranking.
 - V1-J07: As a community member, I can explicitly choose Context or example, Different view, Suggestion, or Question, see guidance for that choice, and add a flat contribution displaying its type.
 - V1-J08: As a visitor, I can read All contributions chronologically or filter by Context, Different views, Suggestions, Questions, or Official responses, including results beyond the first page.
@@ -26,7 +26,7 @@ These describe release acceptance, not a claim that every journey is already imp
 
 ## Manage and respond to feedback
 
-- V1-J12: As a community manager, I can browse All feedback by default, filter by tags and optional private label, and sort oldest first, by newest activity, or by most comments.
+- V1-J12: As a community manager, I can browse All feedback by default, search public contextual text and filter by topics, intent and optional private label, and sort oldest first, by newest activity, or by most comments.
 - V1-J13: As a community manager, I can see how many member comments arrived after the latest official response, independently of a post's optional label. A post without an official response has no count baseline.
 - V1-J15: As a community manager, I can explicitly publish an official response that appears above the discussion, including a focused question when I need more examples. I can also participate through ordinary comments without an official badge.
 - V1-J16: As a community manager, I can set or remove Needs action and Resolved labels individually or in bulk without a required review mode. Comments and publication never change those labels. Earlier official responses remain accessible; a correction uses a new response.
@@ -39,7 +39,7 @@ These describe release acceptance, not a claim that every journey is already imp
 - V1-J20: As an administrator, I can grant and revoke privileged roles without automatically making my own contributions official.
 - V1-J21: As an administrator, I can configure the installation's name, rules and community link through the [documented configuration mechanism](docs/community.md), with public rules available without signing in.
 
-- V1-J22: As an administrator, I can create, rename, disable, and re-enable tags. Disabled tags remain readable on existing posts, while authors choose which available tags describe their own feedback.
+- V1-J22: As an administrator, I can create, rename, describe, group, disable, and re-enable topics and select supported detail templates. Disabled topics remain readable on existing posts; saved templates retain their meaning.
 
 ## Operate an independent installation
 
@@ -60,3 +60,12 @@ These describe release acceptance, not a claim that every journey is already imp
 Separately verify the configured public name in the header, community link in the footer, and public `/rules` page reached from the footer and contribution forms. Also verify production Discord sign-in, accessibility, the operator retention process and a documented backup restoration. These release checks complement the product walkthrough.
 
 The walkthrough requires no curator, summary, duplicate merge, or Discord bot integration. Removed workflows are listed under "Explicitly deferred" in the requirements and are not first-release acceptance criteria.
+
+## Classification walkthrough
+
+- Submit broad feedback with General game feedback and a chosen intent, leaving all details empty. Neither choice is preselected.
+- Submit a spell adjustment with multiple free-text names and a class combination. Submit suspected breakage with optional diagnostics; positive feedback needs no complaint or remedy.
+- Change topic or intent with populated details. Review the removal explanation and cancel without losing the draft, then confirm and verify no stale hidden fields are saved.
+- Search a named subject and combine topic and intent filters in public and manager lists. Match related topics and results beyond the first page without duplicates.
+- Review service and fair-play guidance and configured private-channel links. All submitted details remain public.
+- Change a topic template while a form is open. The next assignment must show a conflict and retain the draft for explicit review; existing saved posts keep their supported template.

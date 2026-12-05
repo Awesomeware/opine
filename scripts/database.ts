@@ -53,6 +53,10 @@ try {
         if (actual.rows[0]?.name !== confirmation)
           throw new Error('The connected database does not match the confirmation.')
       }
+      // A clean-start schema upgrade may refuse existing prototype posts. Clear only
+      // the confirmed database before migrating, without inserting a newer catalog
+      // into its old schema. The matching application must be stopped by the operator.
+      if (action === 'reset') await resetDatabase(confirmation!, { seedCatalog: false })
       await migrateDatabase()
       if (action === 'seed') {
         const { createdPosts } = await seedExampleData({ localDemo })
@@ -88,7 +92,7 @@ try {
       } else {
         await resetDatabase(confirmation!)
         console.log(
-          'All Opine data removed. Default tags are ready. Sign in again and reassign roles as needed.',
+          'All Opine data removed. Default topics are ready. Sign in again and reassign roles as needed.',
         )
         console.log('Run pnpm db:seed to add example feedback.')
       }

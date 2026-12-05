@@ -8,22 +8,32 @@ import { FeedbackWriteError } from '../common/errors.ts'
 import type { FeedbackTransaction } from '../common/database.ts'
 
 export const defaultFeedbackTags = [
-  { name: 'Gameplay', icon: '🕹️' },
-  { name: 'UI', icon: '💻' },
-  { name: 'Class Specific', icon: '🧙' },
-  { name: 'Combat', icon: '⚔️' },
-  { name: 'Marketplace', icon: '🛍️' },
-  { name: 'Items', icon: '🏹' },
-  { name: 'Zones', icon: '🗺️' },
-  { name: 'Visuals', icon: '👁️' },
-  { name: 'Audio', icon: '🔊' },
-  { name: 'Events', icon: '🎉' },
-  { name: 'Spells/Abilities', icon: '🪄' },
-  { name: 'Quests', icon: '📜' },
-  { name: 'Other', icon: '👉' },
-].map((tag, index) => ({
+  ['Classes and builds', '🧙', 'character', 'classes'],
+  ['Spells and abilities', '🪄', 'character', 'abilities'],
+  ['Items and equipment', '🏹', 'character', 'items'],
+  ['Zones, NPCs, and encounters', '🗺️', 'world', 'encounters'],
+  ['Quests and other content', '📜', 'world', 'quests'],
+  ['Progression and rewards', '📈', 'world', 'progression'],
+  ['Crafting, trading, and economy', '🛠️', 'world', 'economy'],
+  ['Social and group play', '👥', 'world', 'social'],
+  ['Events', '🎉', 'world', 'events'],
+  ['Interface and controls', '💻', 'experience', 'interface'],
+  ['Accessibility', '♿', 'experience', 'accessibility'],
+  ['Performance and stability', '⚡', 'experience', 'performance'],
+  ['Art, audio, and world presentation', '🎨', 'experience', 'presentation'],
+  ['General game feedback', '🎮', 'experience', 'none'],
+  ['Communication and community relations', '💬', 'services', 'communication'],
+  ['Pricing, shop, and value', '🛍️', 'services', 'pricing'],
+  ['Customer service', '🤝', 'services', 'service'],
+  ['Fair play and enforcement', '⚖️', 'services', 'enforcement'],
+].map(([name, icon, group, templateKey], index) => ({
   id: `10000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
-  ...tag,
+  name: name!,
+  icon: icon!,
+  group: group!,
+  templateKey: templateKey!,
+  templateVersion: 1,
+  description: `Feedback about ${name!.toLowerCase()}.`,
 }))
 export function listTags() {
   return getDatabase()
@@ -34,11 +44,11 @@ export function listTags() {
 // Correlated aggregation is part of the post SELECT, preserving a single text/tag snapshot.
 export const postTagsField = sql<
   FeedbackTag[]
->`coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'icon', t.icon, 'isActive', t.is_active, 'version', t.version) order by lower(t.name), t.id) from feedback_post_tag pt join feedback_tag t on t.id = pt.tag_id where pt.post_id = ${feedbackPost.id}), '[]'::jsonb)`
+>`coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'icon', t.icon, 'isActive', t.is_active, 'version', t.version, 'description', t.description, 'group', t."group", 'templateKey', t.template_key, 'templateVersion', t.template_version) order by lower(t.name), t.id) from feedback_post_tag pt join feedback_tag t on t.id = pt.tag_id where pt.post_id = ${feedbackPost.id}), '[]'::jsonb)`
 function rethrowTagConflict(error: unknown): never {
   const cause = error instanceof Error && 'cause' in error ? error.cause : error
   if (cause && typeof cause === 'object' && 'code' in cause && cause.code === '23505') {
-    throw new FeedbackWriteError(409, 'A tag with that name already exists.')
+    throw new FeedbackWriteError(409, 'A topic with that name already exists.')
   }
   throw error
 }
@@ -70,22 +80,24 @@ export async function updateTag(tagId: string, input: TagEditInput, actorId: str
         .from(feedbackTag)
         .where(eq(feedbackTag.id, tagId))
         .for('update')
-      if (!tag) throw new FeedbackWriteError(404, 'Tag not found.')
+      if (!tag) throw new FeedbackWriteError(404, 'Topic not found.')
       if (tag.version !== input.version) {
         throw new FeedbackWriteError(
           409,
-          'This tag has changed. Review the latest version before saving.',
+          'This topic has changed. Review the latest version before saving.',
         )
       }
       const changes = {
         name: input.name,
+        description: input.description,
+        group: input.group,
+        templateKey: input.templateKey,
+        templateVersion: input.templateVersion,
         isActive: input.isActive,
         icon: input.icon === undefined ? tag.icon : input.icon,
       }
       if (
-        tag.name === changes.name &&
-        tag.isActive === changes.isActive &&
-        tag.icon === changes.icon
+        Object.entries(changes).every(([key, value]) => tag[key as keyof typeof changes] === value)
       ) {
         return { id: tag.id, version: tag.version }
       }
@@ -94,9 +106,17 @@ export async function updateTag(tagId: string, input: TagEditInput, actorId: str
         .set({ ...changes, version: tag.version + 1 })
         .where(eq(feedbackTag.id, tagId))
         .returning({ id: feedbackTag.id, version: feedbackTag.version })
-      const changedFields = (['name', 'isActive', 'icon'] as const).filter(
-        (field) => tag[field] !== changes[field],
-      )
+      const changedFields = (
+        [
+          'name',
+          'isActive',
+          'icon',
+          'description',
+          'group',
+          'templateKey',
+          'templateVersion',
+        ] as const
+      ).filter((field) => tag[field] !== changes[field])
       await appendEvent(transaction, {
         type: 'tag.updated',
         actorId,
@@ -128,7 +148,7 @@ export async function replacePostTags(
     ) {
       throw new FeedbackWriteError(
         400,
-        'Choose active tags. Unavailable tags already attached may be kept or removed.',
+        'Choose active topics. Unavailable topics already attached may be kept or removed.',
       )
     }
   }

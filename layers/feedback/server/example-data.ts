@@ -36,7 +36,7 @@ type ExamplePost = {
 }
 const examples: ExamplePost[] = [
   {
-    tagNames: ['UI', 'Items'],
+    tagNames: ['Interface and controls', 'Items and equipment'],
     title: '[Example] Preview all gear effects before committing an upgrade',
     description:
       'Fictional EQ: Legends feedback: with gear upgrades and swappable focus, click and proc effects, I would like to compare the complete result before deciding which item to invest in.',
@@ -70,7 +70,7 @@ const examples: ExamplePost[] = [
     ],
   },
   {
-    tagNames: ['UI', 'Class Specific', 'Spells/Abilities'],
+    tagNames: ['Interface and controls', 'Classes and builds', 'Spells and abilities'],
     title: '[Example] Make ability origins clear in three-class builds',
     description:
       'Fictional EQ: Legends feedback: a character can combine up to three active classes. When planning a build, I would like to quickly understand which class contributes each spell or ability.',
@@ -97,7 +97,7 @@ const examples: ExamplePost[] = [
     ],
   },
   {
-    tagNames: ['Gameplay', 'Combat', 'Events'],
+    tagNames: ['General game feedback', 'Classes and builds', 'Events'],
     title: '[Example] Add an optional preparation checklist for eight-player raids',
     description:
       'Fictional EQ: Legends feedback: with raids of up to eight players and flexible class combinations, our group would like a quick way to coordinate healing, control and other responsibilities before an encounter.',
@@ -120,7 +120,7 @@ const localExamples: ExamplePost[] = [
     title: '[Example] Make group invitations easier to notice',
     description: 'Fictional local demo: group invitations are easy to miss while reading chat.',
     desiredImprovement: 'Keep a pending invitation visible until it is accepted or dismissed.',
-    tagNames: ['UI', 'Gameplay'],
+    tagNames: ['Interface and controls', 'General game feedback'],
     comments: [{ type: 'context', body: 'I missed an invitation while checking my inventory.' }],
     responses: [],
   },
@@ -128,7 +128,7 @@ const localExamples: ExamplePost[] = [
     title: '[Example] Follow up on readable combat messages',
     description: 'Fictional local demo: important combat messages get lost among routine updates.',
     desiredImprovement: 'Allow players to separate important messages from routine combat text.',
-    tagNames: ['UI', 'Combat'],
+    tagNames: ['Interface and controls', 'Classes and builds'],
     comments: [{ type: 'suggestion', body: 'An optional separate message panel could help.' }],
     responses: [{ body: 'Fictional team response: we are reviewing message filters.' }],
     followUp: {
@@ -141,7 +141,7 @@ const localExamples: ExamplePost[] = [
     description:
       'Fictional local demo: this discussion is locked so a manager can try unlocking it.',
     desiredImprovement: 'Show group readiness before entering a raid.',
-    tagNames: ['Gameplay', 'Events'],
+    tagNames: ['General game feedback', 'Events'],
     comments: [
       { type: 'context', body: 'A quick readiness check would help our group coordinate.' },
     ],
@@ -190,12 +190,32 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
     for (const [index, example] of selectedExamples.entries()) {
       const postId = exampleId(index + 1)
       const hoursAgo = 72 - index * 12
+      const preferredIds = defaultFeedbackTags
+        .filter((tag) => example.tagNames.includes(tag.name))
+        .map((tag) => tag.id)
+      const topics = await transaction
+        .select()
+        .from(feedbackTag)
+        .where(and(inArray(feedbackTag.id, preferredIds), eq(feedbackTag.isActive, true)))
+        .orderBy(feedbackTag.id)
+        .for('share')
+      const primary = topics[0]
+      if (!primary) continue
+      const classification = {
+        primaryTopicId: primary.id,
+        relatedTopicIds: topics.slice(1, 3).map((topic) => topic.id),
+        intent: 'adjust' as const,
+        templateKey: primary.templateKey,
+        templateVersion: primary.templateVersion,
+        details: {},
+      }
       const [post] = await transaction
         .insert(feedbackPost)
         .values({
           id: postId,
           authorId: players[index % players.length]!,
           title: example.title,
+          classification,
           description: example.description,
           desiredImprovement: example.desiredImprovement,
           lockedAt: example.locked
@@ -209,20 +229,12 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
       // Treat each post and its participation as one example; never replenish edited data.
       if (!post) continue
       createdPosts++
-      // Only tag newly inserted examples; respect renamed/disabled catalog entries and edits.
-      const tagIds = defaultFeedbackTags
-        .filter((tag) => example.tagNames.includes(tag.name))
-        .map((tag) => tag.id)
-      const tags = await transaction
-        .select({ id: feedbackTag.id })
-        .from(feedbackTag)
-        .where(and(inArray(feedbackTag.id, tagIds), eq(feedbackTag.isActive, true)))
-        .orderBy(feedbackTag.id)
-        .for('share')
-      if (tags.length)
-        await transaction
-          .insert(feedbackPostTag)
-          .values(tags.map((tag) => ({ postId, tagId: tag.id })))
+      await transaction.insert(feedbackPostTag).values(
+        [classification.primaryTopicId, ...classification.relatedTopicIds].map((tagId) => ({
+          postId,
+          tagId,
+        })),
+      )
       await transaction
         .insert(feedbackFollow)
         .values(players.map((userId) => ({ postId, userId, createdAt: at(hoursAgo) })))

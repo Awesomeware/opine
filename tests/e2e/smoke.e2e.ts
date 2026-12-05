@@ -1,3 +1,4 @@
+import { classification } from '../../layers/feedback/tests/fixtures.ts'
 import { expect, test } from '@playwright/test'
 import { testCommunity } from '../helpers/community.ts'
 
@@ -45,7 +46,9 @@ test('installation files configure the community and rules render Markdown safel
   expect(Object.keys(await response.json()).sort()).toEqual([
     'footerDisclaimer',
     'name',
+    'reportUrl',
     'rulesHtml',
+    'supportUrl',
     'url',
   ])
 
@@ -93,7 +96,7 @@ test('feedback rejects oversized fixed and chunked bodies before authentication'
   expect(chunkedStatus).toBe(413)
   const maximum = await request.post('/api/feedback/posts', {
     headers: { 'content-type': 'application/json' },
-    data: `{"title":"${'\\u754c'.repeat(200)}","description":"${'\\u754c'.repeat(10000)}","desiredImprovement":"${'\\u754c'.repeat(5000)}"}`,
+    data: `{"classification":${JSON.stringify(classification())},"title":"${'\\u754c'.repeat(200)}","description":"${'\\u754c'.repeat(10000)}","desiredImprovement":"${'\\u754c'.repeat(5000)}"}`,
   })
   expect(maximum.status()).toBe(401)
 })

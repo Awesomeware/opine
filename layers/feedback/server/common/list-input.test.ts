@@ -17,13 +17,15 @@ test('list requests bound filters and page sizes and reject malformed cursors', 
   assert.deepEqual(
     parseListInput({
       q: ' map ',
-      tags: ' Gameplay ',
+      topics: '10000000-0000-4000-8000-000000000001',
+      intents: 'adjust',
       limit: '2',
       cursor: encode(cursor),
     }),
     {
       q: 'map',
-      tags: ['gameplay'],
+      topics: ['10000000-0000-4000-8000-000000000001'],
+      intents: ['adjust'],
       limit: 2,
       cursor,
     },
@@ -69,45 +71,32 @@ test('discussion filters accept only one declared contribution type and bounded 
     assert.throws(() => parseCommentListInput(query))
 })
 
-test('public and review filters parse one comma-separated tag set', () => {
-  const first = 'gameplay'
-  const second = 'ui'
+test('public and review filters use stable topic IDs, intents, and literal search', () => {
+  const first = '10000000-0000-4000-8000-000000000001'
+  const second = '10000000-0000-4000-8000-000000000002'
   for (const parse of [parseListInput, parseReviewInput]) {
-    assert.deepEqual(parse({ tags: first }).tags, [first])
-    assert.deepEqual(parse({ tags: `${first},${second},${first.toUpperCase()}` }).tags, [
-      first,
-      second,
+    assert.deepEqual(parse({ topics: `${first},${second},${first}` }).topics, [first, second])
+    assert.deepEqual(parse({ intents: 'adjust,broken,adjust', q: ' Spell ' }).intents, [
+      'adjust',
+      'broken',
     ])
-    assert.equal(parse({}).tags, undefined)
-    assert.deepEqual(parse({ tags: ' Gameplay , UI ' }).tags, ['gameplay', 'ui'])
-    assert.deepEqual(parse({ tags: 'user interface' }).tags, ['user interface'])
-    assert.throws(() => parse({ tagIds: first }), /Invalid (feedback|review) filters/)
-    assert.deepEqual(parse({ tags: Array(100).fill(first).join(',') }).tags, [first])
-    for (const tags of [
-      [first],
-      [first, second],
-      [],
+    assert.equal(parse({ q: ' Spell ' }).q, 'Spell')
+    for (const topics of [
+      '',
       null,
       undefined,
-      { id: first },
-      '',
+      [first],
       `${first},`,
-      `,${first}`,
-      `${first},,${second}`,
-      `${first},${'x'.repeat(41)}`,
-      `${first},bad\0tag`,
+      'Gameplay',
       Array(101).fill(first).join(','),
-    ]) {
-      assert.throws(() => parse({ tags }), { message: 'Invalid tags.' })
-    }
-    assert.throws(() => parse({ tagId: first }), /Invalid (feedback|review) filters/)
-    assert.throws(() => parse({ tagId: first, tags: second }), /Invalid (feedback|review) filters/)
+    ])
+      assert.throws(() => parse({ topics }), /Invalid topics/)
+    for (const intents of ['', null, ['adjust'], 'invalid', 'adjust,'])
+      assert.throws(() => parse({ intents }), /Invalid intents/)
+    for (const query of [{ tags: 'Gameplay' }, { tagId: first }, { tagIds: first }])
+      assert.throws(() => parse(query), /Invalid .* filters/)
+    assert.throws(() => parse({ q: 'a\0b' }), /Invalid search/)
   }
-})
-
-test('search and tag validation report separate errors', () => {
-  assert.throws(() => parseListInput({ q: 'a\0b' }), { message: 'Invalid search.' })
-  assert.throws(() => parseListInput({ q: 'map', tags: ',' }), { message: 'Invalid tags.' })
 })
 
 test('review queues default privately and reject old public workflow filters', () => {
@@ -120,7 +109,6 @@ test('review queues default privately and reject old public workflow filters', (
     { status: 'new' },
     { queue: '' },
     { queue: ['reviewed'] },
-    { q: 'map' },
   ]) {
     assert.throws(() => parseReviewInput(query))
   }

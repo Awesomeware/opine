@@ -102,6 +102,8 @@ test('operator backup restores configuration, all records and working identities
       '.env': `BETTER_AUTH_SECRET=${authSecret}\nDATABASE_URL=${databaseUrl}\n`,
       'config/community.json': '{"name":"Restored community","url":"https://example.test"}\n',
       'config/rules.md': '# Our rules\n\nCriticism is welcome.\n',
+      'config/topic-groups.json':
+        '{"character":"Characters","world":"World","experience":"Experience","services":"Services"}\n',
     }
     for (const [path, value] of Object.entries(configuration)) {
       await writeFile(join(installation, path), value)
@@ -135,6 +137,8 @@ test('operator backup restores configuration, all records and working identities
       name: 'Restored community',
       footerDisclaimer: '',
       url: 'https://example.test/',
+      supportUrl: '',
+      reportUrl: '',
       rulesHtml: '<h1>Our rules</h1>\n<p>Criticism is welcome.</p>\n',
     })
     const repeated = await cli('backup', [installation, backup], databaseName)

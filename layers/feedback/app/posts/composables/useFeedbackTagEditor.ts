@@ -15,6 +15,10 @@ export function useFeedbackTagEditor(
   const form = reactive({
     name: props.tag.name,
     icon: props.tag.icon ?? '',
+    description: props.tag.description,
+    group: props.tag.group,
+    templateKey: props.tag.templateKey,
+    templateVersion: props.tag.templateVersion,
     isActive: props.tag.isActive,
     version: props.tag.version,
   })
@@ -38,7 +42,7 @@ export function useFeedbackTagEditor(
     const body = { ...form, name: form.name.trim(), icon: form.icon.trim() || null }
 
     if (!body.name || body.name.length > 40) {
-      message.value = 'Enter a tag name between 1 and 40 characters.'
+      message.value = 'Enter a topic name between 1 and 40 characters.'
       return
     }
 
@@ -52,7 +56,7 @@ export function useFeedbackTagEditor(
       }
 
       Object.assign(form, { ...body, icon: body.icon ?? '', version: saved.version })
-      message.value = 'Tag saved.'
+      message.value = 'Topic saved.'
 
       onSaved()
     } catch (failure) {
@@ -63,7 +67,7 @@ export function useFeedbackTagEditor(
       if (feedbackFailure(failure).status === 409) {
         conflict.value = true
         message.value =
-          'This tag changed or its name is already in use. Load the latest version and review it before saving again.'
+          'This topic changed or its name is already in use. Load the latest version and review it before saving again.'
       } else {
         message.value = feedbackWriteError(failure)
       }
@@ -85,12 +89,12 @@ export function useFeedbackTagEditor(
       if (isCurrent()) {
         latest.value = data.tags.find((tag) => tag.id === props.tag.id) ?? null
         if (!latest.value) {
-          refreshError.value = 'Unable to load the latest tag. Please retry.'
+          refreshError.value = 'Unable to load the latest topic. Please retry.'
         }
       }
     } catch {
       if (isCurrent()) {
-        refreshError.value = 'Unable to load the latest tag. Please retry.'
+        refreshError.value = 'Unable to load the latest topic. Please retry.'
       }
     } finally {
       if (isCurrent()) {

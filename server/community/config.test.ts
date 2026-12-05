@@ -29,7 +29,14 @@ test('installation files expose only public settings and render Markdown structu
     '## Discussion\n\n**Criticism** is welcome.\n\n- Stay relevant\n- [Community](https://example.test)',
   )
   const community = readCommunity(directory)
-  assert.deepEqual(Object.keys(community).sort(), ['footerDisclaimer', 'name', 'rulesHtml', 'url'])
+  assert.deepEqual(Object.keys(community).sort(), [
+    'footerDisclaimer',
+    'name',
+    'reportUrl',
+    'rulesHtml',
+    'supportUrl',
+    'url',
+  ])
   assert.equal(community.name, '1984')
   assert.equal(community.url, 'https://example.test/community')
   assert.equal(community.footerDisclaimer, 'Independent community.')
@@ -73,4 +80,28 @@ test('invalid names, URLs, JSON and missing or empty rules report configuration 
   assert.throws(() => readCommunity(directory), /rules.md/)
   await rm(join(directory, 'rules.md'))
   assert.throws(() => readCommunity(directory), /rules.md/)
+})
+
+test('optional private-channel destinations accept public web links only', async (t) => {
+  const directory = await configuration(t, {
+    name: 'Community',
+    supportUrl: ' https://support.example.test/tickets ',
+    reportUrl: 'https://support.example.test/report',
+  })
+  assert.equal(readCommunity(directory).supportUrl, 'https://support.example.test/tickets')
+  assert.equal(readCommunity(directory).reportUrl, 'https://support.example.test/report')
+  for (const key of ['supportUrl', 'reportUrl']) {
+    for (const value of [
+      'javascript:alert(1)',
+      'https://user:secret@example.test',
+      '/relative',
+      42,
+    ]) {
+      await writeFile(
+        join(directory, 'community.json'),
+        JSON.stringify({ name: 'Community', [key]: value }),
+      )
+      assert.throws(() => readCommunity(directory), /community.json/)
+    }
+  }
 })

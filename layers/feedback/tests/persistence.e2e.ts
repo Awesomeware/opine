@@ -1,3 +1,4 @@
+import { classification } from './fixtures.ts'
 import { expect, test } from '@playwright/test'
 import { eq, inArray } from 'drizzle-orm'
 import { closeDatabase, getDatabase } from '../../../server/db/index.ts'
@@ -29,7 +30,7 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
       content.editedComment,
     )
     await expect(page.locator(`#comment-${saved.commentPublicId}`)).toContainText('Edited')
-    await expect(page.getByText(content.tagName, { exact: true })).toBeVisible()
+    await expect(page.getByText(content.topicName, { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Agree 1$/ })).toBeDisabled()
     await expect(
       page.getByRole('button', { name: 'Sign in with Discord', exact: true }),
@@ -40,11 +41,24 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
     const post = (await postResponse.json()).post
     expect(post).not.toHaveProperty('version')
     expect(post.editedAt).toBeTruthy()
+    expect(post.classification).toEqual(
+      classification({
+        primaryTopicId: saved.tagId,
+        intent: 'broken',
+        templateKey: 'abilities',
+        details: {
+          names: ['Persistent unknown spell'],
+          reproduction: 'Cast twice.',
+          platform: 'Linux',
+        },
+      }),
+    )
     expect(post.tags.map((tag: { id: string }) => tag.id)).toEqual([saved.tagId])
 
     const limited = await request.post('/api/feedback/posts', {
       headers: { ...headers(saved.authorCookie), origin: process.env.BETTER_AUTH_URL! },
       data: {
+        classification: classification(),
         title: 'Another proposal too soon',
         description: content.description,
       },

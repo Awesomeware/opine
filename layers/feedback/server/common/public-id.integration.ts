@@ -84,14 +84,13 @@ test('public ID upgrade preserves content, UUID references and events', async ()
     assert.deepEqual((await database.query('select * from event_log order by id')).rows, events)
 
     const orm = drizzle(database)
-    const [post] = await orm
-      .insert(feedbackPost)
-      .values({
-        authorId: 'public-id-upgrade',
-        title: 'New post',
-        description: 'Generated public ID',
-      })
-      .returning()
+    // Exercise the current ID generator against the historical schema explicitly.
+    const {
+      rows: [post],
+    } = await database.query(
+      'insert into feedback_post (public_id, author_id, title, description) values ($1, $2, $3, $4) returning id, public_id as "publicId"',
+      [feedbackPost.publicId.defaultFn!(), 'public-id-upgrade', 'New post', 'Generated public ID'],
+    )
     assert.ok(post)
     const [comment] = await orm
       .insert(feedbackComment)

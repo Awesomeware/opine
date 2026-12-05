@@ -1,3 +1,4 @@
+import { listReviewQueue } from '../review/queue.ts'
 import { eq } from 'drizzle-orm'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -8,7 +9,7 @@ import {
   applyMigrations,
   withMigrationDatabase,
 } from '../../../../tests/helpers/migration-database.ts'
-import { user, userRole } from '../../../auth/server/schema.ts'
+import { user } from '../../../auth/server/schema.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
 import { feedbackPost, feedbackTag } from '../schema.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
@@ -28,117 +29,185 @@ afterEach(async () => {
 })
 const status = (code: number) => (error: unknown) =>
   error instanceof FeedbackWriteError && error.statusCode === code
-async function setup() {
-  const member = await createMember()
-  const admin = await createMember()
-  await getDatabase().insert(userRole).values({ userId: admin.user.id, role: 'administrator' })
-  const input = {
-    title: 'Tag feedback',
-    description: 'Feedback body',
-    desiredImprovement: null,
-  }
-  return { member, admin, input }
+const metadata = {
+  description: 'A topic',
+  group: 'experience',
+  templateKey: 'none',
+  templateVersion: 1,
 }
-test('migration seeds optional defaults and tag administration enforces names and versions', async () => {
+const content = { title: 'Topic feedback', description: 'Feedback body', desiredImprovement: null }
+function classification(primary = defaultFeedbackTags[13]!, relatedTopicIds: string[] = []) {
+  return {
+    primaryTopicId: primary.id,
+    relatedTopicIds,
+    intent: 'experience' as const,
+    templateKey: primary.templateKey,
+    templateVersion: primary.templateVersion,
+    details: {},
+  }
+}
+test('topic catalog seeds metadata, rejects duplicate names, and retains administrator versions', async () => {
   const tags = await listTags()
-  for (const tag of defaultFeedbackTags)
-    assert.ok(
-      tags.some((row) => row.id === tag.id && row.name === tag.name && row.icon === tag.icon),
-    )
+  assert.equal(tags.length, 18)
+  for (const topic of defaultFeedbackTags)
+    assert.ok(tags.some((row) => row.id === topic.id && row.templateKey === topic.templateKey))
   const admin = await createMember({ roles: ['administrator'] })
-  const created = await createTag({ name: 'New' }, admin.user.id)
-  await assert.rejects(createTag({ name: 'New' }, null), status(409))
-  await assert.rejects(createTag({ name: 'new' }, null), status(409))
-  const unchanged = { name: 'New', isActive: true, version: 1 }
+  const created = await createTag({ ...metadata, name: 'New', icon: '🎮' }, admin.user.id)
+  await assert.rejects(createTag({ ...metadata, name: 'new' }, null), status(409))
+  const unchanged = { ...metadata, name: 'New', isActive: true, version: 1 }
   assert.deepEqual(await updateTag(created.id, unchanged, null), created)
   const updated = await updateTag(
     created.id,
-    { name: 'Renamed', isActive: false, version: 1 },
+    { ...unchanged, name: 'Renamed', icon: null, isActive: false },
     admin.user.id,
   )
   assert.equal(updated.version, 2)
+  await assert.rejects(updateTag(created.id, unchanged, null), status(409))
   const events = await getDatabase().select().from(eventLog)
   assert.equal(events.length, 2)
   assert.ok(events.every((event) => event.actorId === admin.user.id))
-  assert.deepEqual(events.find((event) => event.eventType === 'tag.updated')!.details, {
-    tagId: created.id,
-    version: 2,
-    changedFields: ['name', 'isActive'],
-  })
-  await assert.rejects(updateTag(created.id, unchanged, null), status(409))
 })
-test('optional tag sets save atomically with text, retain disabled assignments, clear explicitly and preserve omission', async () => {
-  const { member, admin, input } = await setup()
-  const ids = defaultFeedbackTags
-    .slice(0, 2)
-    .map((tag) => tag.id)
-    .sort()
-  const empty = await createPost(member.user.id, input)
-  assert.deepEqual((await getPost(empty!.id))!.tags, [])
-  await getDatabase()
-    .update(feedbackPost)
-    .set({ createdAt: new Date(Date.now() - 61_000) })
-    .where(eq(feedbackPost.id, empty!.id))
-  const post = await createPost(member.user.id, { ...input, tagIds: ids })
-  assert.ok(post)
-  assert.equal((await getPost(post.id))!.tags.length, 2)
-  assert.equal((await listPosts()).posts.find((row) => row.id === post.id)!.tags.length, 2)
-  await updateTag(ids[0]!, { name: 'Renamed', isActive: false, version: 1 }, null)
-  assert.equal((await listPosts({ tags: ['renamed'] })).posts[0]?.id, post.id)
-  assert.equal(
-    (await listPosts({ tags: [defaultFeedbackTags[0]!.name.toLowerCase()] })).posts.length,
-    0,
-  )
+test('classification saves atomically, preserves omitted edits, and retains disabled primary assignments', async () => {
+  const member = await createMember()
   const other = await createMember()
-  await assert.rejects(createPost(other.user.id, { ...input, tagIds: [ids[0]!] }), status(400))
-  const edit = {
-    title: input.title,
-    description: input.description,
-    desiredImprovement: null,
-  }
+  const primary = defaultFeedbackTags[0]!
+  const related = defaultFeedbackTags[1]!
+  const selected = classification(primary, [related.id])
+  const post = await createPost(member.user.id, { ...content, classification: selected })
+  assert.equal((await getPost(post.id))!.tags.length, 2)
+  await updateTag(primary.id, { ...primary, name: 'Renamed', isActive: false, version: 1 }, null)
+  assert.equal((await listPosts({ topics: [primary.id] })).posts[0]?.id, post.id)
   assert.equal(
-    (await editPost(member.user.id, post.id, { ...edit, tagIds: ids })).post.editedAt,
+    (await editPost(member.user.id, post.id, { ...content, classification: selected })).post
+      .editedAt,
     null,
   )
-  await editPost(member.user.id, post.id, { ...edit, title: 'Updated' })
-  assert.equal((await getPost(post.id))!.tags.length, 2)
-  await assert.rejects(editPost(admin.user.id, post.id, { ...edit, tagIds: [] }), status(403))
-  const cleared = await editPost(member.user.id, post.id, {
-    ...edit,
-    title: 'Updated',
-    tagIds: [],
-  })
-  assert.deepEqual(cleared.post.tags, [])
-  const stored = await getPost(post.id)
-  assert.deepEqual(stored!.tags, [])
-  assert.ok(stored!.editedAt)
+  await editPost(member.user.id, post.id, { ...content, title: 'Updated' })
+  assert.deepEqual((await getPost(post.id))!.classification, selected)
+  await assert.rejects(
+    createPost(other.user.id, { ...content, classification: selected }),
+    status(400),
+  )
+  await assert.rejects(
+    editPost(other.user.id, post.id, { ...content, classification: classification() }),
+    status(403),
+  )
+  await updateTag(related.id, { ...related, isActive: false, version: 1 }, null)
   await assert.rejects(
     editPost(member.user.id, post.id, {
-      ...edit,
+      ...content,
       title: 'Must roll back',
-      tagIds: [ids[0]!],
+      classification: classification(related),
     }),
     status(400),
   )
   assert.equal((await getPost(post.id))!.title, 'Updated')
+  const replaced = await editPost(member.user.id, post.id, {
+    ...content,
+    classification: classification(),
+  })
+  assert.equal(replaced.post.tags.length, 1)
+  assert.ok(replaced.post.editedAt)
+  const event = (
+    await getDatabase().select().from(eventLog).where(eq(eventLog.eventType, 'post.edited'))
+  ).at(-1)!
+  assert.ok(JSON.stringify(event.details).includes('classification'))
+  assert.ok(!JSON.stringify(event.details).includes('Feedback body'))
 })
-test('tag disabling and assignment serialize without attaching an already disabled tag', async () => {
-  const { member, input } = await setup()
-  const tag = defaultFeedbackTags[0]!
-  const [publication, disabling] = await Promise.allSettled([
-    createPost(member.user.id, { ...input, tagIds: [tag.id] }),
-    updateTag(tag.id, { name: tag.name, isActive: false, version: 1 }, null),
+test('catalog reassignment conflicts for new assignments but stored templates remain editable', async () => {
+  const member = await createMember()
+  const other = await createMember()
+  const primary = defaultFeedbackTags[1]!
+  const selected = { ...classification(primary), details: { names: ['Fireball'] } }
+  const post = await createPost(member.user.id, { ...content, classification: selected })
+  await updateTag(primary.id, { ...primary, templateKey: 'none', isActive: true, version: 1 }, null)
+  await assert.rejects(
+    createPost(other.user.id, { ...content, classification: selected }),
+    (error: unknown) =>
+      status(409)(error) && (error as FeedbackWriteError).code === 'topic_template_changed',
+  )
+  const edited = await editPost(member.user.id, post.id, {
+    ...content,
+    classification: { ...selected, details: { names: ['Icebolt'] } },
+  })
+  assert.equal(edited.post.classification.templateKey, 'abilities')
+  assert.deepEqual(edited.post.classification.details, { names: ['Icebolt'] })
+  await assert.rejects(
+    editPost(member.user.id, post.id, {
+      ...content,
+      classification: { ...selected, templateKey: 'none', details: {} },
+    }),
+    status(409),
+  )
+})
+test('template reassignment racing submission either preserves the displayed template or conflicts atomically', async () => {
+  const member = await createMember()
+  const primary = defaultFeedbackTags[1]!
+  const selected = { ...classification(primary), details: { names: ['Fireball'] } }
+  const [creation, reassignment] = await Promise.allSettled([
+    createPost(member.user.id, { ...content, classification: selected }),
+    updateTag(primary.id, { ...primary, templateKey: 'none', isActive: true, version: 1 }, null),
+  ])
+  assert.equal(reassignment.status, 'fulfilled')
+  const posts = await getDatabase().select().from(feedbackPost)
+  if (creation.status === 'rejected') {
+    assert.ok(status(409)(creation.reason))
+    assert.equal((creation.reason as FeedbackWriteError).code, 'topic_template_changed')
+    assert.equal(posts.length, 0)
+    assert.equal(
+      (await getDatabase().select().from(eventLog).where(eq(eventLog.actorId, member.user.id)))
+        .length,
+      0,
+    )
+  } else {
+    assert.equal(posts.length, 1)
+    const saved = await getPost(creation.value.id)
+    assert.deepEqual(saved!.classification, selected)
+    assert.equal(saved!.tags[0]!.templateKey, 'none')
+    assert.deepEqual(
+      (await editPost(member.user.id, creation.value.id, { ...content, classification: selected }))
+        .post.classification,
+      selected,
+    )
+  }
+})
+
+test('topic disable and assignment serialize', async () => {
+  const member = await createMember()
+  const primary = defaultFeedbackTags[0]!
+  const [creation, disabling] = await Promise.allSettled([
+    createPost(member.user.id, { ...content, classification: classification(primary) }),
+    updateTag(primary.id, { ...primary, isActive: false, version: 1 }, null),
   ])
   assert.equal(disabling.status, 'fulfilled')
-  if (publication.status === 'rejected') assert.ok(status(400)(publication.reason))
-  else assert.equal((await getPost(publication.value!.id))!.tags[0]!.isActive, false)
-  const other = await createMember()
-  await assert.rejects(createPost(other.user.id, { ...input, tagIds: [tag.id] }), status(400))
-  const [disabled] = await getDatabase()
-    .select()
-    .from(feedbackTag)
-    .where(eq(feedbackTag.id, tag.id))
-  assert.equal(disabled!.isActive, false)
+  if (creation.status === 'rejected') assert.ok(status(400)(creation.reason))
+  else assert.equal((await getPost(creation.value.id))!.tags[0]!.isActive, false)
+})
+test('context search and topic/intent filters combine before pagination for public and manager reads', async () => {
+  const member = await createMember()
+  const primary = defaultFeedbackTags[1]!
+  const selected = {
+    ...classification(primary),
+    intent: 'adjust' as const,
+    details: { names: ['Fire%_ball', 'Quote"Slash\\Name'] },
+  }
+  const post = await createPost(member.user.id, { ...content, classification: selected })
+  assert.deepEqual(
+    (await listPosts({ q: 'fire%_ball', topics: [primary.id], intents: ['adjust'] })).posts.map(
+      (row) => row.id,
+    ),
+    [post.id],
+  )
+  assert.equal((await listPosts({ q: 'fire%_ball', intents: ['broken'] })).posts.length, 0)
+  assert.equal((await listPosts({ q: 'fireXXball' })).posts.length, 0)
+  assert.equal((await listPosts({ q: 'Quote"Slash\\Name' })).posts.length, 1)
+  assert.deepEqual(
+    (
+      await listReviewQueue({ q: 'fire%_ball', topics: [primary.id], intents: ['adjust'] })
+    ).posts.map((row) => row.id),
+    [post.id],
+  )
+  assert.equal((await listReviewQueue({ q: 'fire%_ball', intents: ['broken'] })).posts.length, 0)
 })
 
 test('tag migration leaves existing post content and versions untouched with no assigned tags', async () => {
@@ -160,32 +229,8 @@ test('tag migration leaves existing post content and versions untouched with no 
     assert.deepEqual((await isolated.query('select * from feedback_post')).rows, before)
     assert.equal((await isolated.query('select * from feedback_post_tag')).rows.length, 0)
     const tags = (await isolated.query('select id, name, icon from feedback_tag order by id')).rows
-    assert.deepEqual(tags, defaultFeedbackTags)
+    assert.equal(tags.length, 13)
   })
-})
-
-test('icon changes preserve omission, update projections and emit only actual changes', async () => {
-  const { member, input } = await setup()
-  const tag = await createTag({ name: 'Icon tag', icon: '🕹️' }, null)
-  const plain = await createTag({ name: 'Plain tag' }, null)
-  assert.equal((await listTags()).find((row) => row.id === plain.id)!.icon, null)
-  const post = await createPost(member.user.id, { ...input, tagIds: [tag.id] })
-  assert.equal((await getPost(post!.id))!.tags[0]!.icon, '🕹️')
-  assert.equal((await listPosts()).posts.find((row) => row.id === post!.id)!.tags[0]!.icon, '🕹️')
-  const unchanged = { name: 'Icon tag', isActive: true, version: 1 }
-  assert.deepEqual(await updateTag(tag.id, unchanged, null), tag)
-  assert.deepEqual(await updateTag(tag.id, { ...unchanged, icon: '🕹️' }, null), tag)
-  const updated = await updateTag(tag.id, { ...unchanged, icon: '💻' }, null)
-  assert.equal(updated.version, 2)
-  assert.equal((await getPost(post!.id))!.tags[0]!.icon, '💻')
-  await updateTag(tag.id, { ...unchanged, version: 2, icon: null }, null)
-  assert.equal((await getPost(post!.id))!.tags[0]!.icon, null)
-  const events = await getDatabase()
-    .select()
-    .from(eventLog)
-    .where(eq(eventLog.eventType, 'tag.updated'))
-  assert.equal(events.length, 2)
-  assert.ok(events.every((event) => JSON.stringify(event.details.changedFields) === '["icon"]'))
 })
 
 test('icon migration preserves custom names, disabled tags, assignments and naming conflicts', async () => {

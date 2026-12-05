@@ -67,7 +67,11 @@ export async function feedbackResponse<T>(event: H3Event, operation: PromiseLike
   } catch (error) {
     if (error instanceof FeedbackWriteError) {
       if (error.retryAfterSeconds) setResponseHeader(event, 'Retry-After', error.retryAfterSeconds)
-      throw createError({ statusCode: error.statusCode, statusMessage: error.message })
+      throw createError({
+        statusCode: error.statusCode,
+        statusMessage: error.message,
+        data: error.code ? { code: error.code } : undefined,
+      })
     }
     throw error
   }

@@ -21,7 +21,7 @@ The image's **Implemented** label is illustrative; public workflow statuses are 
 
 Use genuine stored content and dates. Initials may identify contributors decoratively, but do not add profile images, fabricated activity counts, popularity scores, curated summaries, related posts, or new statuses. The existing flat discussion, four required contribution types, plain-text editor, and permission model remain unchanged.
 
-Tags are a subsequent approved scope addition: show author-selected tags as quiet labels on feedback rows and the proposal. Keep them visually distinct from response indicators and contribution types. Selection uses optional checkboxes; tag management is an administrator action.
+Classification replaces flat tags: show the primary topic and intent clearly, with secondary related-topic labels and populated contextual details. Keep them distinct from official response indicators and comment contribution types. Require explicit topic/intent choices; contextual details remain optional. Topic management is an administrator action. See [domain rules](../feedback.md#topics-and-intent).
 
 Moderation and community configuration use this same visual system. Remaining deployment and retention checks are tracked in [the implementation checklist](../TODO.md#10-complete-final-deployment-and-retention-checks). A separate mobile experience and interactive branding editor remain outside the current release.
 

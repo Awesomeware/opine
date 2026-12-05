@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
+import FeedbackTopicFields from './FeedbackTopicFields.vue'
 import { useFeedbackTagEditor } from '../composables/useFeedbackTagEditor'
 import type { FeedbackTag } from '../../../shared/posts/contracts'
 
@@ -19,46 +20,26 @@ const {
   reviewed,
 } = useFeedbackTagEditor(props, () => emit('saved'))
 
-const nameInput = ref<HTMLInputElement | null>(null)
+const row = ref<HTMLElement | null>(null)
 
 async function acceptConflict() {
   reviewed()
   await nextTick()
-  nameInput.value?.focus()
+  row.value?.querySelector<HTMLInputElement>('input')?.focus()
 }
 </script>
 <template>
-  <section :aria-label="`${tag.name} tag`" class="tag-row">
+  <section ref="row" :aria-label="`${tag.name} topic`" class="tag-row">
     <p class="tag-name">
       <span v-if="tag.icon" aria-hidden="true">{{ tag.icon }}</span>
       {{ tag.name }}
     </p>
     <form @submit.prevent="save">
-      <div class="field">
-        <label :for="`tag-${tag.id}`">Tag name</label>
-        <input
-          :id="`tag-${tag.id}`"
-          ref="nameInput"
-          :aria-describedby="message ? `tag-${tag.id}-message` : undefined"
-          v-model="form.name"
-          maxlength="40"
-          required
-          :readonly="busy || refreshing || !!refreshError"
-        />
-      </div>
-      <div class="field">
-        <label :for="`tag-${tag.id}-icon`">Tag icon (optional)</label>
-        <input
-          :id="`tag-${tag.id}-icon`"
-          v-model="form.icon"
-          maxlength="16"
-          :aria-describedby="`tag-${tag.id}-icon-help${message ? ` tag-${tag.id}-message` : ''}`"
-          :readonly="busy || refreshing || !!refreshError"
-        />
-        <p :id="`tag-${tag.id}-icon-help`" class="help">
-          Use an emoji, or clear to remove the icon.
-        </p>
-      </div>
+      <FeedbackTopicFields
+        :model-value="form"
+        :disabled="busy || refreshing || !!refreshError"
+        @update:model-value="Object.assign(form, $event)"
+      />
       <label class="available">
         <input
           v-model="form.isActive"
@@ -68,25 +49,30 @@ async function acceptConflict() {
         Available for new selections
       </label>
       <Button type="submit" :busy="busy" :disabled="conflict || refreshing || !!refreshError">
-        Save tag
+        Save topic
       </Button>
     </form>
     <p v-if="message" :id="`tag-${tag.id}-message`" role="status">{{ message }}</p>
     <p v-if="refreshError" role="alert">
       {{ refreshError }}
-      <Button :busy="refreshing" @click="loadLatest">Retry latest tag</Button>
+      <Button :busy="refreshing" @click="loadLatest">Retry latest topic</Button>
     </p>
     <div v-if="conflict">
-      <Button type="button" :busy="refreshing" @click="loadLatest">Load latest tag</Button>
+      <Button type="button" :busy="refreshing" @click="loadLatest">Load latest topic</Button>
       <div v-if="latest">
         <p>
           Latest:
           <span v-if="latest.icon" aria-hidden="true">{{ latest.icon }}</span>
           {{ latest.name }} — {{ latest.isActive ? 'Available' : 'Inactive' }}
         </p>
+        <p>{{ latest.description }}</p>
+        <p>
+          Group: {{ latest.group }} · Fields: {{ latest.templateKey }} (version
+          {{ latest.templateVersion }})
+        </p>
         <p v-if="!latest.icon">No icon.</p>
         <Button type="button" :disabled="refreshing" @click="acceptConflict">
-          I’ve reviewed the latest tag
+          I’ve reviewed the latest topic
         </Button>
       </div>
     </div>

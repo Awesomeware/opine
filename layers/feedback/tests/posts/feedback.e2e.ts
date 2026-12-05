@@ -10,7 +10,7 @@ import {
   feedbackPost,
   feedbackTag,
 } from '../../server/schema.ts'
-import { createTag, createFeedbackPost } from '../fixtures.ts'
+import { classification, createTag, createFeedbackPost } from '../fixtures.ts'
 
 test.afterAll(closeDatabase)
 
@@ -22,6 +22,8 @@ test('a member publishes feedback and shares a public link', async ({
   try {
     await page.context().addCookies([member.cookie])
     await page.goto('/feedback/new')
+    await page.getByRole('radio', { name: 'General game feedback', exact: true }).check()
+    await page.getByRole('radio', { name: 'Share an experience', exact: true }).check()
     await page
       .getByLabel('Title', { exact: true })
       .fill('Getting a group together takes most of my evening')
@@ -39,6 +41,7 @@ test('a member publishes feedback and shares a public link', async ({
       .fill(
         'We spent forty minutes travelling and replacing someone who left.\nI only had ninety minutes to play. <script>window.injected = true</script>',
       )
+    await page.locator('summary').filter({ hasText: 'Suggested improvement (optional)' }).click()
     await page
       .getByLabel('Suggested improvement')
       .fill('Help us find nearby players so we can spend more time adventuring together.')
@@ -114,10 +117,10 @@ test('public browsing combines filters, loads more, and handles empty and missin
       })
     }
     await createFeedbackPost({ authorId: member.user.id, title: 'Unrelated untagged feedback' })
-    await page.goto(`/feedback?tags=${encodeURIComponent(tag.name)}`)
-    await page.locator('summary[aria-label^="Tags:"]').click()
+    await page.goto(`/feedback?topics=${encodeURIComponent(tag.id)}`)
+    await page.locator('summary[aria-label^="Topics:"]').click()
     await expect(page.getByRole('checkbox', { name: tag.name, exact: true })).toBeChecked()
-    await page.locator('summary[aria-label^="Tags:"]').click()
+    await page.locator('summary[aria-label^="Topics:"]').click()
     await expect(page.locator('article.post-row')).toHaveCount(20)
     const more = page.getByRole('button', { name: 'Load more feedback' })
     await more.focus()
@@ -160,6 +163,7 @@ test('submission enforces identity, origin, validation, and rate limits', async 
   const member = await createMember()
   const origin = process.env.BETTER_AUTH_URL!
   const data = {
+    classification: classification(),
     title: 'Clearer combat feedback',
     description: 'Hits need more readable feedback.',
     desiredImprovement: null,
@@ -217,10 +221,7 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
   const member = await createMember({ roles: ['community-manager'] })
   const database = getDatabase()
   const post = await createFeedbackPost({ authorId: member.user.id })
-  const [tag] = await database
-    .insert(feedbackTag)
-    .values({ name: `Temporary ${randomUUID().slice(0, 8)}` })
-    .returning()
+  const tag = await createTag({ name: `Temporary ${randomUUID().slice(0, 8)}` })
   const [comment] = await database
     .insert(feedbackComment)
     .values({
@@ -245,7 +246,7 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
     await page.goto('/feedback/new')
     const title = page.getByLabel('Title', { exact: true })
     const body = page.getByLabel('Feedback', { exact: true })
-    const selectedTag = page.getByRole('checkbox', { name: tag!.name, exact: true })
+    const selectedTag = page.getByRole('radio', { name: tag!.name, exact: true })
     for (const leave of ['reload', 'navigate'] as const) {
       await title.fill('Unsubmitted title')
       await body.fill('Unsubmitted feedback')
@@ -316,10 +317,10 @@ test('public multi-tag filters match either tag and survive history, reload and 
       tagIds: [first.id, second.id],
     })
     await createFeedbackPost({ authorId: member.user.id, title: 'Neither selected tag' })
-    await page.goto(`/feedback?tags=${encodeURIComponent(first.name)}`)
+    await page.goto(`/feedback?topics=${encodeURIComponent(first.id)}`)
     const rows = page.locator('article.post-row')
     await expect(rows).toHaveCount(2)
-    const disclosure = page.locator('summary[aria-label^="Tags:"]')
+    const disclosure = page.locator('summary[aria-label^="Topics:"]')
     await disclosure.focus()
     await disclosure.press('Enter')
     const firstOption = page.getByLabel(first.name, { exact: true })
@@ -330,9 +331,7 @@ test('public multi-tag filters match either tag and survive history, reload and 
     await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
     await expect(rows).toHaveCount(3)
     await expect(page.getByRole('link', { name: 'Both selected tags', exact: true })).toHaveCount(1)
-    expect(new URL(page.url()).searchParams.getAll('tags')).toEqual([
-      `${first.name.toLowerCase()},${second.name.toLowerCase()}`,
-    ])
+    expect(new URL(page.url()).searchParams.getAll('topics')).toEqual([`${first.id},${second.id}`])
     await page.goBack()
     await expect(rows).toHaveCount(2)
     await expect(firstOption).toBeChecked()
@@ -345,13 +344,13 @@ test('public multi-tag filters match either tag and survive history, reload and 
     await disclosure.click()
     await expect(firstOption).toBeChecked()
     await expect(secondOption).toBeChecked()
-    await page.getByRole('button', { name: 'Clear tags', exact: true }).click()
-    await expect(disclosure).toHaveText(/All tags/)
+    await page.getByRole('button', { name: 'Clear topics', exact: true }).click()
+    await expect(disclosure).toHaveText(/All topics/)
     await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
     await expect(
       page.getByRole('link', { name: 'Neither selected tag', exact: true }),
     ).toBeVisible()
-    expect(new URL(page.url()).searchParams.has('tags')).toBe(false)
+    expect(new URL(page.url()).searchParams.has('topics')).toBe(false)
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
     await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, first.id))

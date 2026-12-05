@@ -6,7 +6,6 @@ import { createMember } from '../../../auth/tests/fixtures.ts'
 import {
   feedbackTag,
   feedbackPost,
-  feedbackPostTag,
   feedbackComment,
   feedbackOfficialResponse,
 } from '../../server/schema.ts'
@@ -23,34 +22,29 @@ test('review queue pagination uses applied filters and browser history restores 
   const tagB = await createTag({ name: 'Queue movement' })
   const database = getDatabase()
   try {
-    const posts = await database
-      .insert(feedbackPost)
-      .values(
-        Array.from({ length: 21 }, (_, index) => ({
-          authorId: manager.user.id,
-          title: `Combat queue item ${index + 1}`,
-          description: 'Queue regression fixture',
-          createdAt: new Date(Date.UTC(2020, 0, index + 1)),
-        })),
-      )
-      .returning()
-    await database
-      .insert(feedbackPostTag)
-      .values(posts.map((post) => ({ postId: post.id, tagId: tagA.id })))
-    const other = await createFeedbackPost({
+    for (let index = 0; index < 21; index++) {
+      await createFeedbackPost({
+        authorId: manager.user.id,
+        title: `Combat queue item ${index + 1}`,
+        description: 'Queue regression fixture',
+        createdAt: new Date(Date.UTC(2020, 0, index + 1)),
+        tagIds: [tagA.id],
+      })
+    }
+    await createFeedbackPost({
       authorId: manager.user.id,
       title: 'Movement queue item',
       createdAt: new Date('2020-02-01'),
+      tagIds: [tagB.id],
     })
-    await database.insert(feedbackPostTag).values({ postId: other.id, tagId: tagB.id })
     await page.context().addCookies([manager.cookie])
-    await page.goto(`/feedback/review?tags=${encodeURIComponent(tagA.name)}&queue=unlabelled`)
+    await page.goto(`/feedback/review?topics=${encodeURIComponent(tagA.id)}&queue=unlabelled`)
     const cards = page
       .getByRole('region', { name: 'Unlabelled feedback', exact: true })
       .getByRole('listitem')
     await expect(cards).toHaveCount(20)
     await expect(cards.first()).toContainText('Combat queue item 1')
-    await page.locator('summary[aria-label^="Tags:"]').click()
+    await page.locator('summary[aria-label^="Topics:"]').click()
     await page.getByLabel(tagA.name, { exact: true }).uncheck()
     await page.getByLabel(tagB.name, { exact: true }).check()
     const moreItems = page.getByRole('button', { name: 'Load more review items', exact: true })
@@ -62,11 +56,11 @@ test('review queue pagination uses applied filters and browser history restores 
     await expect(page.getByRole('link', { name: 'Movement queue item', exact: true })).toHaveCount(
       0,
     )
-    expect(new URL(page.url()).searchParams.get('tags')).toBe(tagA.name)
+    expect(new URL(page.url()).searchParams.get('topics')).toBe(tagA.id)
     await page.getByRole('button', { name: 'Apply queue filters', exact: true }).click()
     await expect(cards).toHaveCount(1)
     await expect(cards.first()).toContainText('Movement queue item')
-    expect(new URL(page.url()).searchParams.getAll('tags')).toEqual([tagB.name.toLowerCase()])
+    expect(new URL(page.url()).searchParams.getAll('topics')).toEqual([tagB.id])
     await page.goBack()
     await expect(page.getByLabel(tagA.name, { exact: true })).toBeChecked()
     await expect(page.getByLabel(tagB.name, { exact: true })).not.toBeChecked()
@@ -77,19 +71,17 @@ test('review queue pagination uses applied filters and browser history restores 
     await expect(page.getByLabel(tagA.name, { exact: true })).not.toBeChecked()
     await expect(cards).toHaveCount(1)
     await expect(cards.first()).toContainText('Movement queue item')
-    await page.locator('summary[aria-label^="Tags:"]').click()
+    await page.locator('summary[aria-label^="Topics:"]').click()
     await page.getByLabel(tagA.name, { exact: true }).check()
     await page.getByRole('button', { name: 'Apply queue filters', exact: true }).click()
     await expect(cards).toHaveCount(20)
-    expect(new URL(page.url()).searchParams.getAll('tags')).toEqual([
-      `${tagB.name.toLowerCase()},${tagA.name.toLowerCase()}`,
-    ])
+    expect(new URL(page.url()).searchParams.getAll('topics')).toEqual([`${tagB.id},${tagA.id}`])
     await moreItems.click()
     await expect(cards).toHaveCount(22)
     await expect(cards.last()).toContainText('Movement queue item')
     await page.reload()
     await expect(cards).toHaveCount(20)
-    await page.locator('summary[aria-label^="Tags:"]').click()
+    await page.locator('summary[aria-label^="Topics:"]').click()
     await expect(page.getByLabel(tagA.name, { exact: true })).toBeChecked()
     await expect(page.getByLabel(tagB.name, { exact: true })).toBeChecked()
     await page.context().clearCookies()
@@ -118,13 +110,15 @@ test('review queue reports a missing tag catalog and can retry it independently'
     await page.context().addCookies([manager.cookie])
     await page.route('**/api/feedback/tags', (route) => route.fulfill({ status: 503, json: {} }))
     await page.goto('/feedback/review')
-    await expect(page.getByRole('alert').filter({ hasText: 'Unable to load tags.' })).toBeVisible()
-    await page.locator('summary[aria-label^="Tags:"]').click()
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Unable to load topics.' }),
+    ).toBeVisible()
+    await page.locator('summary[aria-label^="Topics:"]').click()
     await expect(page.getByText('No options available.', { exact: true })).toBeVisible()
-    await page.locator('summary[aria-label^="Tags:"]').press('Escape')
+    await page.locator('summary[aria-label^="Topics:"]').press('Escape')
     await page.unroute('**/api/feedback/tags')
-    await page.getByRole('button', { name: 'Retry tags', exact: true }).click()
-    await page.locator('summary[aria-label^="Tags:"]').click()
+    await page.getByRole('button', { name: 'Retry topics', exact: true }).click()
+    await page.locator('summary[aria-label^="Topics:"]').click()
     await expect(page.getByRole('checkbox', { name: tag.name, exact: true })).toBeEnabled()
     await page.getByRole('checkbox', { name: tag.name, exact: true }).check()
   } finally {
@@ -133,7 +127,7 @@ test('review queue reports a missing tag catalog and can retry it independently'
   }
 })
 
-test('list APIs validate query fields before authorization and accept only comma-separated tag names', async ({
+test('list APIs validate query fields before authorization and accept stable topic identifiers and known intents', async ({
   request,
 }) => {
   const first = '00000000-0000-4000-8000-000000000001'
@@ -164,9 +158,9 @@ test('list APIs validate query fields before authorization and accept only comma
       expect((await request.get(`${endpoint}?${query}`)).status(), query).toBe(400)
     }
   }
-  for (const tags of ['Gameplay', 'Gameplay,Combat']) {
-    expect((await request.get(`/api/feedback/posts?tags=${tags}`)).status()).toBe(200)
-    expect((await request.get(`/api/feedback/review?tags=${tags}`)).status()).toBe(401)
+  for (const query of [`topics=${first}`, `topics=${first}&intents=experience,praise`]) {
+    expect((await request.get(`/api/feedback/posts?${query}`)).status()).toBe(200)
+    expect((await request.get(`/api/feedback/review?${query}`)).status()).toBe(401)
   }
 })
 
@@ -394,7 +388,7 @@ test('managers can label selected queue rows together and filter the result', as
   const headers = { cookie: manager.cookieHeader, origin: process.env.BETTER_AUTH_URL! }
   try {
     await page.context().addCookies([manager.cookie])
-    await page.goto(`/feedback/review?tags=${encodeURIComponent(tag.name)}`)
+    await page.goto(`/feedback/review?topics=${encodeURIComponent(tag.id)}`)
     for (const post of posts)
       await page.getByRole('checkbox', { name: `Select ${post.title}`, exact: true }).check()
     const selection = page.getByRole('group', { name: 'Selection actions', exact: true })
@@ -488,7 +482,7 @@ test('row menus support keyboard review actions and restore focus when a row lea
   }
   try {
     await page.context().addCookies([manager.cookie])
-    await page.goto(`/feedback/review?tags=${encodeURIComponent(tag.name)}&queue=unlabelled`)
+    await page.goto(`/feedback/review?topics=${encodeURIComponent(tag.id)}&queue=unlabelled`)
     const queue = page.getByRole('region', { name: 'Unlabelled feedback', exact: true })
     const actions = page.getByRole('button', { name: `Actions for ${post.title}`, exact: true })
     await actions.focus()
@@ -500,7 +494,7 @@ test('row menus support keyboard review actions and restore focus when a row lea
     await expect(queue).toBeFocused()
     await expect.poll(reviewLabel).toBe('needs_action')
 
-    await page.goto(`/feedback/review?tags=${encodeURIComponent(tag.name)}`)
+    await page.goto(`/feedback/review?topics=${encodeURIComponent(tag.id)}`)
     await actions.focus()
     await actions.press('Enter')
     await page.keyboard.press('ArrowDown')
@@ -539,7 +533,7 @@ test('bulk actions preserve selection after failure and allow clearing a mixed s
   const headers = { cookie: manager.cookieHeader, origin: process.env.BETTER_AUTH_URL! }
   try {
     await page.context().addCookies([manager.cookie])
-    await page.goto(`/feedback/review?tags=${encodeURIComponent(tag.name)}`)
+    await page.goto(`/feedback/review?topics=${encodeURIComponent(tag.id)}`)
     const selection = page.getByRole('group', { name: 'Selection actions', exact: true })
     const selectAll = page.getByRole('checkbox', {
       name: 'Select all shown (up to 100)',

@@ -1,0 +1,36 @@
+import type { FeedbackTag } from '../../../shared/posts/contracts'
+export const classificationTopics: FeedbackTag[] = [
+  {
+    id: '00000000-0000-4000-8000-000000000001',
+    name: 'Spells and abilities',
+    description: 'How your abilities work and feel.',
+    icon: '✨',
+    group: 'character',
+    templateKey: 'abilities',
+    templateVersion: 1,
+    isActive: true,
+    version: 1,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000002',
+    name: 'General game feedback',
+    description: 'Your experience across the game.',
+    icon: null,
+    group: 'experience',
+    templateKey: 'none',
+    templateVersion: 1,
+    isActive: true,
+    version: 1,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000003',
+    name: 'Customer service',
+    description: 'The service process and experience.',
+    icon: null,
+    group: 'services',
+    templateKey: 'service',
+    templateVersion: 1,
+    isActive: true,
+    version: 1,
+  },
+]

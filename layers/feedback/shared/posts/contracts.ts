@@ -1,12 +1,19 @@
+import type { FeedbackClassification } from './classification.ts'
+
 export type FeedbackTag = {
   id: string
   name: string
   icon: string | null
   isActive: boolean
+  description: string
+  group: string
+  templateKey: string
+  templateVersion: number
   version: number
 }
 export type FeedbackPostSummary = {
   tags: FeedbackTag[]
+  classification: FeedbackClassification
   id: string
   publicId: string
   title: string
