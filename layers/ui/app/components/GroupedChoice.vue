@@ -129,7 +129,7 @@ legend {
 h3 {
   font-family: var(--font-body);
   font-size: 0.9rem;
-  color: var(--color-text-muted);
+  color: var(--color-accent);
 }
 .choice {
   display: flex;
@@ -183,5 +183,6 @@ small {
 .search {
   display: grid;
   gap: var(--space-2);
+  margin-bottom: var(--space-4);
 }
 </style>
