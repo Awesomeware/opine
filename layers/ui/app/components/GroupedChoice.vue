@@ -86,11 +86,11 @@ const groups = computed(() => [...new Set(visible.value.map((option) => option.g
     :aria-describedby="error ? `${id}-error` : undefined"
   >
     <legend>{{ label }}</legend>
-    <label v-if="searchable" class="search">
-      Search choices
-      <input v-model="search" type="search" />
-    </label>
     <div :class="{ options: searchable }">
+      <label v-if="searchable" class="search">
+        Search choices
+        <input v-model="search" type="search" />
+      </label>
       <div v-for="(group, index) in groups" :key="group" class="group">
         <h3 v-if="group">
           <button
