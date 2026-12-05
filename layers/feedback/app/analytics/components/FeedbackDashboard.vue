@@ -102,6 +102,16 @@ function date(value: string) {
     timeZone: 'UTC',
   })
 }
+function timestamp(value: string) {
+  return new Date(value).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  })
+}
 function range(start: string, end: string) {
   return `${date(start)} – ${date(new Date(new Date(end).getTime() - 86400000).toISOString())}`
 }
@@ -112,7 +122,7 @@ function change(patch: Partial<AnalyticsFilters>) {
 function clear(intent?: AnalyticsFilters['intent']) {
   rememberFocus()
   emit('change', {
-    weeks: props.filters.weeks,
+    days: props.filters.days,
     period: props.filters.period,
     page: 1,
     ...(intent ? { intent } : {}),
@@ -124,8 +134,8 @@ function selectSubject(type: SubjectType, key: string) {
 function search() {
   change({ q: query.value.trim() || undefined, subject: undefined, subjectType: undefined })
 }
-function weeks(event: Event) {
-  change({ weeks: Number((event.target as HTMLSelectElement).value) as 4 | 8, bucket: undefined })
+function days(event: Event) {
+  change({ days: Number((event.target as HTMLSelectElement).value) as 7 | 30, bucket: undefined })
 }
 function intent(event: Event) {
   change({
@@ -153,11 +163,14 @@ function intentLabel(value: string) {
       </div>
       <div class="date-control">
         <label for="dashboard-range">Reporting period</label>
-        <select id="dashboard-range" :value="filters.weeks" @change="weeks">
-          <option :value="8">Last 8 complete weeks</option>
-          <option :value="4">Last 4 complete weeks</option>
+        <select id="dashboard-range" :value="filters.days" @change="days">
+          <option :value="7">Last 7 days</option>
+          <option :value="30">Last month</option>
         </select>
-        <p v-if="data" class="range-summary">{{ range(data.range.start, data.range.end) }} · UTC</p>
+        <p class="range-help">Rolling {{ filters.days }} days, ending now.</p>
+        <p v-if="data" class="range-summary">
+          {{ timestamp(data.range.start) }} – {{ timestamp(data.range.end) }} UTC
+        </p>
       </div>
     </div>
     <Notice v-if="error" role="alert">
@@ -238,9 +251,10 @@ function intentLabel(value: string) {
           {{
             filters.period === 'month'
               ? 'Months cover only the dates within the selected range; edge months may be partial.'
-              : 'Complete Monday–Sunday weeks, in UTC.'
+              : 'Weeks start Monday, in UTC.'
           }}
-          The current incomplete week is excluded. Counts reflect the current version of each post.
+          Partial bars cover only the selected window. Counts reflect the current version of each
+          post.
         </p>
       </section>
     </template>
@@ -462,6 +476,7 @@ h2 {
   color: var(--color-text-muted);
   margin-bottom: 4px;
 }
+.range-help,
 .range-summary {
   font-size: 13px;
   text-align: right;
@@ -713,6 +728,7 @@ h2 {
     align-items: start;
     flex-direction: column;
   }
+  .range-help,
   .range-summary {
     text-align: left;
   }

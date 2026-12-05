@@ -8,35 +8,35 @@ const now = new Date('2026-12-05T23:59:59Z')
 test('dashboard input defaults and exact subjects are normalized without interpreting text search', () => {
   assert.deepEqual(validateAnalyticsInput({}, now), {
     success: true,
-    data: { weeks: 8, period: 'week', page: 1 },
+    data: { days: 30, period: 'week', page: 1 },
   })
   assert.deepEqual(
     validateAnalyticsInput(
       {
         subjectType: 'ability',
         subject: '  HARM\t\n\u00a0Touch ',
-        weeks: '4',
+        days: '7',
         period: 'month',
         page: '99',
-        bucket: '2026-11-02',
+        bucket: '2026-11-28',
       },
       now,
     ),
     {
       success: true,
       data: {
-        weeks: 4,
+        days: 7,
         period: 'month',
         page: 99,
         subjectType: 'ability',
         subject: 'harm touch',
-        bucket: '2026-11-02',
+        bucket: '2026-11-28',
       },
     },
   )
   assert.deepEqual(validateAnalyticsInput({ q: '  Druid_%  ', intent: 'suggest' }, now), {
     success: true,
-    data: { weeks: 8, period: 'week', page: 1, q: 'Druid_%', intent: 'suggest' },
+    data: { days: 30, period: 'week', page: 1, q: 'Druid_%', intent: 'suggest' },
   })
   assert.equal(normalizeSubject('　Druid\u202f / Warrior　'), 'druid / warrior')
 })
@@ -46,7 +46,7 @@ test('dashboard input rejects ambiguous, repeated, malformed and obsolete filter
     null,
     [],
     { private: 'true' },
-    { weeks: '12' },
+    { days: '8' },
     { period: 'year' },
     { page: '0' },
     { page: '1.5' },
@@ -62,36 +62,56 @@ test('dashboard input rejects ambiguous, repeated, malformed and obsolete filter
     { intent: 'resolved' },
     { bucket: '2026-12-01' },
     { bucket: '2026-10-06' },
-    { weeks: '4', bucket: '2026-10-05' },
+    { days: '7', bucket: '2026-10-05' },
     { period: 'month', bucket: '2026-10-01' },
   ])
     assert.equal(validateAnalyticsInput(query, now).success, false, JSON.stringify(query))
 })
 
-test('complete UTC weeks exclude the current week and monthly buckets clip their boundaries', () => {
-  const weekly = analyticsPeriods(8, 'week', now)
-  assert.deepEqual(weekly.range, { start: '2026-10-05', end: '2026-11-30' })
-  assert.equal(weekly.buckets.length, 8)
-  assert.equal(weekly.buckets[7]!.end, '2026-11-30')
-  assert.ok(weekly.buckets.every((bucket) => !bucket.partial && bucket.count === 0))
-  const monthly = analyticsPeriods(8, 'month', now)
+test('rolling ranges cover exactly 7 or 30 days ending now and clip UTC calendar buckets', () => {
+  const instant = new Date('2026-12-05T12:34:56.789Z')
+  for (const days of [7, 30] as const) {
+    for (const period of ['week', 'month'] as const) {
+      const result = analyticsPeriods(days, period, instant)
+      assert.equal(result.range.end, instant.toISOString())
+      assert.equal(instant.getTime() - new Date(result.range.start).getTime(), days * 86_400_000)
+      assert.equal(result.buckets[0]!.partial, true)
+      assert.equal(result.buckets.at(-1)!.partial, true)
+      assert.equal(result.buckets.at(-1)!.end, '2026-12-06')
+    }
+  }
   assert.deepEqual(
-    monthly.buckets.map(({ start, end, partial }) => ({ start, end, partial })),
+    analyticsPeriods(7, 'week', instant).buckets.map(({ start, end, partial }) => ({
+      start,
+      end,
+      partial,
+    })),
     [
-      { start: '2026-10-05', end: '2026-11-01', partial: true },
-      { start: '2026-11-01', end: '2026-11-30', partial: true },
+      { start: '2026-11-28', end: '2026-11-30', partial: true },
+      { start: '2026-11-30', end: '2026-12-06', partial: true },
     ],
   )
-  assert.deepEqual(analyticsPeriods(4, 'week', new Date('2027-01-04T00:00:00Z')).range, {
-    start: '2026-12-07',
-    end: '2027-01-04',
-  })
-  assert.deepEqual(analyticsPeriods(4, 'week', new Date('2027-01-03T23:59:59.999Z')).range, {
-    start: '2026-11-30',
-    end: '2026-12-28',
-  })
-  assert.equal(
-    analyticsPeriods(8, 'month', new Date('2026-12-07T00:00:00Z')).buckets[1]!.partial,
-    false,
+  assert.deepEqual(
+    analyticsPeriods(30, 'month', instant).buckets.map(({ start, end, partial }) => ({
+      start,
+      end,
+      partial,
+    })),
+    [
+      { start: '2026-11-05', end: '2026-12-01', partial: true },
+      { start: '2026-12-01', end: '2026-12-06', partial: true },
+    ],
   )
+  const monday = analyticsPeriods(7, 'week', new Date('2027-01-04T00:00:00Z'))
+  assert.deepEqual(monday.range, {
+    start: '2026-12-28T00:00:00.000Z',
+    end: '2027-01-04T00:00:00.000Z',
+  })
+  assert.equal(monday.buckets.length, 1)
+  assert.equal(monday.buckets[0]!.partial, false)
+  const leap = analyticsPeriods(30, 'month', new Date('2028-03-01T00:00:00Z'))
+  assert.equal(leap.range.start, '2028-01-31T00:00:00.000Z')
+  assert.equal(leap.buckets[1]!.partial, false)
+  assert.equal(validateAnalyticsInput({ days: '7', bucket: '2026-11-30' }, instant).success, true)
+  assert.equal(validateAnalyticsInput({ weeks: '8' }, instant).success, false)
 })

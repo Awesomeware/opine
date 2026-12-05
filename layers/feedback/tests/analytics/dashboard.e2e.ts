@@ -20,7 +20,7 @@ test('analytics validates before authorization and admits either privileged role
   request,
 }) => {
   const endpoint = '/api/feedback/analytics'
-  for (const query of ['weeks=3', 'weeks=4&weeks=8', 'unexpected=true', 'page=0']) {
+  for (const query of ['days=3', 'days=7&days=30', 'weeks=8', 'unexpected=true', 'page=0']) {
     expect((await request.get(`${endpoint}?${query}`)).status(), query).toBe(400)
   }
   expect((await request.get(endpoint)).status()).toBe(401)
@@ -166,6 +166,46 @@ test('dashboard drills into named subjects, broader search, periods and pages wi
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, manager.user.id))
     await manager.cleanup()
+  }
+})
+
+test('dashboard offers rolling seven-day and thirty-day ranges including recent posts', async ({
+  page,
+}) => {
+  const administrator = await createMember({ roles: ['administrator'] })
+  const now = Date.now()
+  try {
+    const recent = await createFeedbackPost({
+      authorId: administrator.user.id,
+      title: 'Rolling range current report',
+      createdAt: new Date(now - 60_000),
+    })
+    const older = await createFeedbackPost({
+      authorId: administrator.user.id,
+      title: 'Rolling range ten-day report',
+      createdAt: new Date(now - 10 * 86_400_000),
+    })
+    await page.context().addCookies([administrator.cookie])
+    await page.goto('/feedback/dashboard?q=Rolling%20range')
+    const period = page.getByLabel('Reporting period', { exact: true })
+    await expect(period).toHaveValue('30')
+    await expect(period.locator('option')).toHaveText(['Last 7 days', 'Last month'])
+    await expect(page.getByText('2 matching posts', { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: recent.title, exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: older.title, exact: true })).toBeVisible()
+    await period.selectOption('7')
+    await expect.poll(() => new URL(page.url()).searchParams.get('days')).toBe('7')
+    await expect(page.getByText('1 matching posts', { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: recent.title, exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: older.title, exact: true })).toHaveCount(0)
+    await page.reload()
+    await expect(period).toHaveValue('7')
+    await expect(page.getByText('1 matching posts', { exact: true })).toBeVisible()
+    await period.selectOption('30')
+    await expect(page.getByText('2 matching posts', { exact: true })).toBeVisible()
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, administrator.user.id))
+    await administrator.cleanup()
   }
 })
 

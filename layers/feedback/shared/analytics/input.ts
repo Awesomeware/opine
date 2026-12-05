@@ -16,7 +16,7 @@ export function validateAnalyticsInput(
   now = new Date(),
 ): Validation<AnalyticsFilters> {
   const value = fields(query, [
-    'weeks',
+    'days',
     'period',
     'subjectType',
     'subject',
@@ -33,15 +33,16 @@ export function validateAnalyticsInput(
   if (Object.values(value).some((entry) => typeof entry !== 'string')) {
     return invalid('Dashboard filters must each have a single value.')
   }
-  const weeks = value.weeks ?? '8'
+  const days = value.days ?? '30'
   const period = value.period ?? 'week'
-  if (weeks !== '4' && weeks !== '8') return invalid('Choose four or eight complete weeks.')
+  if (days !== '7' && days !== '30')
+    return invalid('Choose the last 7 days or last month (30 days).')
   if (period !== 'week' && period !== 'month') return invalid('Choose weekly or monthly reports.')
   const page = value.page ?? '1'
   if (typeof page !== 'string' || !/^[1-9]\d{0,8}$/.test(page)) {
     return invalid('Invalid results page.')
   }
-  const data: AnalyticsFilters = { weeks: weeks === '4' ? 4 : 8, period, page: Number(page) }
+  const data: AnalyticsFilters = { days: days === '7' ? 7 : 30, period, page: Number(page) }
   for (const key of ['q', 'subject'] as const) {
     const entry = value[key]
     if (typeof entry === 'string') {
@@ -65,7 +66,7 @@ export function validateAnalyticsInput(
     data.intent = intent.value
   }
   if (value.bucket !== undefined) {
-    const bucket = analyticsPeriods(data.weeks, data.period, now).buckets.find(
+    const bucket = analyticsPeriods(data.days, data.period, now).buckets.find(
       (entry) => entry.start === value.bucket,
     )
     if (!bucket)

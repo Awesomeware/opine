@@ -43,7 +43,7 @@ export async function getFeedbackAnalytics(
   filters: AnalyticsFilters,
   now = new Date(),
 ): Promise<FeedbackAnalytics> {
-  const { range, buckets } = analyticsPeriods(filters.weeks, filters.period, now)
+  const { range, buckets } = analyticsPeriods(filters.days, filters.period, now)
   const bucket = filters.bucket
     ? buckets.find((entry) => entry.start === filters.bucket)
     : undefined
@@ -53,8 +53,8 @@ export async function getFeedbackAnalytics(
       'This period is outside the selected date range. Clear the period filter.',
     )
   }
-  const rangeStart = new Date(`${range.start}T00:00:00.000Z`)
-  const rangeEnd = new Date(`${range.end}T00:00:00.000Z`)
+  const rangeStart = new Date(range.start)
+  const rangeEnd = new Date(range.end)
   const scoped = sql`with scoped as (
     select id, classification, created_at from ${feedbackPost}
     where archived_at is null and created_at >= ${rangeStart.toISOString()}::timestamptz

@@ -4,7 +4,7 @@ import type { FeedbackPostSummary } from '../posts/contracts.ts'
 export const subjectTypes = ['zone', 'item', 'class', 'ability'] as const
 export type SubjectType = (typeof subjectTypes)[number]
 export type AnalyticsFilters = {
-  weeks: 4 | 8
+  days: 7 | 30
   period: 'week' | 'month'
   subjectType?: SubjectType
   subject?: string
@@ -34,4 +34,4 @@ export type FeedbackAnalytics = {
   buckets: AnalyticsBucket[]
   results: { posts: FeedbackPostSummary[]; total: number; page: number; pageSize: number }
 }
-export const defaultAnalyticsFilters: AnalyticsFilters = { weeks: 8, period: 'week', page: 1 }
+export const defaultAnalyticsFilters: AnalyticsFilters = { days: 30, period: 'week', page: 1 }

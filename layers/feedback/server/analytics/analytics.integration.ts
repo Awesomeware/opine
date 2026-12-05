@@ -128,7 +128,11 @@ test('named subjects use explicit fields, normalized distinct posts and the same
 
 test('UTC range boundaries, monthly clipping, zero buckets and pagination stay count-consistent', async () => {
   const make = await fixtures()
-  for (const date of ['2026-10-04T23:59:59.999Z', '2026-11-30T00:00:00Z']) {
+  for (const date of [
+    '2026-11-05T11:59:59.999Z',
+    '2026-12-05T12:00:00Z',
+    '2026-12-05T12:00:00.001Z',
+  ]) {
     await make({ intent: 'broken' }, { createdAt: new Date(date) })
   }
   for (let index = 0; index < 12; index++) {
@@ -137,15 +141,19 @@ test('UTC range boundaries, monthly clipping, zero buckets and pagination stay c
       {
         createdAt: new Date(
           index === 0
-            ? '2026-10-05T00:00:00Z'
+            ? '2026-11-05T12:00:00Z'
             : index === 1
-              ? '2026-11-29T23:59:59.999Z'
-              : '2026-11-01T00:00:00Z',
+              ? '2026-12-05T11:59:59.999Z'
+              : '2026-11-15T00:00:00Z',
         ),
       },
     )
   }
   const first = await getFeedbackAnalytics(filters, now)
+  assert.deepEqual(first.range, {
+    start: '2026-11-05T12:00:00.000Z',
+    end: '2026-12-05T12:00:00.000Z',
+  })
   assert.equal(first.totals.posts, 12)
   assert.equal(first.results.posts.length, 10)
   assert.equal(first.results.total, 12)
@@ -163,7 +171,8 @@ test('UTC range boundaries, monthly clipping, zero buckets and pagination stay c
       summary.buckets.reduce((sum, bucket) => sum + bucket.count, 0),
       12,
     )
-    assert.ok(summary.buckets.some((bucket) => bucket.partial === (period === 'month')))
+    assert.equal(summary.buckets.at(-1)!.partial, true)
+    assert.equal(summary.buckets.at(-1)!.count, 1)
     for (const bucket of summary.buckets) {
       const matching = await getFeedbackAnalytics(
         { ...filters, period, bucket: bucket.start, intent: 'broken' },
@@ -172,12 +181,49 @@ test('UTC range boundaries, monthly clipping, zero buckets and pagination stay c
       assert.equal(matching.results.total, bucket.count)
     }
   }
+  const recent = await getFeedbackAnalytics({ ...filters, days: 7 }, now)
+  assert.equal(recent.totals.posts, 1)
+  assert.equal(recent.results.total, 1)
   const empty = await getFeedbackAnalytics({ ...filters, q: 'does not exist', page: 50 }, now)
   assert.deepEqual(empty.results, { total: 0, page: 1, pageSize: 10, posts: [] })
   await assert.rejects(
     getFeedbackAnalytics({ ...filters, bucket: '2026-10-01' }, now),
     /outside the selected date range/,
   )
+})
+
+test('last seven days uses exact instants and includes current-week reports', async () => {
+  const make = await fixtures()
+  for (const date of [
+    '2026-11-28T11:59:59.999Z',
+    '2026-11-28T12:00:00Z',
+    '2026-12-05T11:59:59.999Z',
+    '2026-12-05T12:00:00Z',
+  ]) {
+    await make({ intent: 'broken' }, { createdAt: new Date(date) })
+  }
+  const recent = await getFeedbackAnalytics({ ...filters, days: 7 }, now)
+  assert.deepEqual(recent.range, {
+    start: '2026-11-28T12:00:00.000Z',
+    end: '2026-12-05T12:00:00.000Z',
+  })
+  assert.deepEqual(recent.totals, { posts: 2, bugs: 2, named: 0 })
+  assert.equal(recent.results.total, 2)
+  assert.deepEqual(
+    recent.buckets.map(({ count, partial }) => ({ count, partial })),
+    [
+      { count: 1, partial: true },
+      { count: 1, partial: true },
+    ],
+  )
+  for (const bucket of recent.buckets) {
+    const matching = await getFeedbackAnalytics(
+      { ...filters, days: 7, bucket: bucket.start, intent: 'broken' },
+      now,
+    )
+    assert.equal(matching.results.total, bucket.count)
+  }
+  assert.equal((await getFeedbackAnalytics({ ...filters, days: 30 }, now)).totals.posts, 3)
 })
 
 test('edits update historical membership; literal search includes supported old context without guessing subjects', async () => {
@@ -227,8 +273,8 @@ test('the existing newest-post index supports the bounded analytics date range',
     // Tiny fixtures favor a sequential scan; this checks index applicability, not production cost.
     await db.execute(sql`set local enable_seqscan = off`)
     const plan = await db.execute(sql`explain select id from feedback_post
-      where archived_at is null and created_at >= '2026-10-05T00:00:00Z'::timestamptz
-      and created_at < '2026-11-30T00:00:00Z'::timestamptz`)
+      where archived_at is null and created_at >= '2026-11-05T12:00:00Z'::timestamptz
+      and created_at < '2026-12-05T12:00:00Z'::timestamptz`)
     assert.match(JSON.stringify(plan.rows), /feedback_post_newest_idx/)
   })
 })

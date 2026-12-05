@@ -5,31 +5,39 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10)
 const shortDate = (date: Date) =>
   date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
-/** End dates are exclusive; periods cover complete Monday–Sunday UTC weeks. */
+/** Rolling instants bound the query; calendar bucket dates are clipped by that same range. */
 export function analyticsPeriods(
-  weeks: AnalyticsFilters['weeks'],
+  days: AnalyticsFilters['days'],
   period: AnalyticsFilters['period'],
   now = new Date(),
 ) {
-  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
-  end.setUTCDate(end.getUTCDate() - ((end.getUTCDay() + 6) % 7))
-  const start = new Date(end.getTime() - weeks * 7 * day)
+  const start = new Date(now.getTime() - days * day)
   const buckets: AnalyticsBucket[] = []
   let cursor = start
-  while (cursor < end) {
+  while (cursor < now) {
+    const calendarStart = new Date(
+      Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), cursor.getUTCDate()),
+    )
+    if (period === 'week') {
+      calendarStart.setUTCDate(calendarStart.getUTCDate() - ((calendarStart.getUTCDay() + 6) % 7))
+    } else {
+      calendarStart.setUTCDate(1)
+    }
     const naturalEnd =
       period === 'week'
-        ? new Date(cursor.getTime() + 7 * day)
-        : new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1))
-    const bucketEnd = naturalEnd > end ? end : naturalEnd
+        ? new Date(calendarStart.getTime() + 7 * day)
+        : new Date(Date.UTC(calendarStart.getUTCFullYear(), calendarStart.getUTCMonth() + 1, 1))
+    const end = naturalEnd > now ? now : naturalEnd
+    // Date-only bucket bounds encompass their days; SQL also applies exact range instants.
+    const endDay = new Date(Math.ceil(end.getTime() / day) * day)
     buckets.push({
       start: isoDate(cursor),
-      end: isoDate(bucketEnd),
-      label: `${shortDate(cursor)}–${shortDate(new Date(bucketEnd.getTime() - day))}`,
+      end: isoDate(endDay),
+      label: `${shortDate(cursor)}–${shortDate(new Date(end.getTime() - 1))}`,
       count: 0,
-      partial: period === 'month' && (cursor.getUTCDate() !== 1 || bucketEnd < naturalEnd),
+      partial: cursor > calendarStart || end < naturalEnd,
     })
-    cursor = bucketEnd
+    cursor = end
   }
-  return { range: { start: isoDate(start), end: isoDate(end) }, buckets }
+  return { range: { start: start.toISOString(), end: now.toISOString() }, buckets }
 }

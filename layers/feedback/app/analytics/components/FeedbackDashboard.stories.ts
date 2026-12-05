@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { computed, ref } from 'vue'
+import { analyticsPeriods } from '../../../shared/analytics/periods'
 import FeedbackDashboard from './FeedbackDashboard.vue'
 import type {
   AnalyticsFilters,
@@ -83,7 +84,7 @@ const scenarios: {
 ]
 const records = Array.from({ length: 48 }, (_, index) => {
   const scenario = scenarios[index % scenarios.length]!
-  const createdAt = new Date(Date.UTC(2026, 9, 5 + index)).toISOString()
+  const createdAt = new Date(Date.UTC(2026, 9, 25) + index * 14 * 60 * 60 * 1000).toISOString()
   const post: FeedbackPostSummary = {
     id: `post-${index}`,
     publicId: `example${index}`,
@@ -118,8 +119,10 @@ const records = Array.from({ length: 48 }, (_, index) => {
   return { post, type: scenario.type, name: scenario.name, key: scenario.name.toLowerCase() }
 })
 function fixture(filters: AnalyticsFilters): FeedbackAnalytics {
-  const end = '2026-11-30'
-  const start = filters.weeks === 8 ? '2026-10-05' : '2026-11-02'
+  const {
+    range: { start, end },
+    buckets,
+  } = analyticsPeriods(filters.days, filters.period, new Date('2026-11-22T12:00:00Z'))
   const scoped = records.filter(
     (record) => record.post.createdAt >= start && record.post.createdAt < end,
   )
@@ -137,34 +140,13 @@ function fixture(filters: AnalyticsFilters): FeedbackAnalytics {
       subject.bugs++
     }
   }
-  const buckets: FeedbackAnalytics['buckets'] = []
-  let cursor = start
-  while (cursor < end) {
-    const next = new Date(cursor)
-    if (filters.period === 'week') {
-      next.setUTCDate(next.getUTCDate() + 7)
-    } else {
-      next.setUTCMonth(next.getUTCMonth() + 1, 1)
-    }
-    const bucketEnd = [next.toISOString().slice(0, 10), end].sort()[0]!
-    const label = new Date(cursor).toLocaleDateString('en-US', {
-      month: 'short',
-      ...(filters.period === 'week' ? { day: 'numeric' as const } : {}),
-      timeZone: 'UTC',
-    })
-    buckets.push({
-      start: cursor,
-      end: bucketEnd,
-      label,
-      count: scoped.filter(
-        (record) =>
-          record.post.createdAt >= cursor &&
-          record.post.createdAt < bucketEnd &&
-          record.post.classification.intent === 'broken',
-      ).length,
-      partial: filters.period === 'month' && (cursor.endsWith('05') || bucketEnd === end),
-    })
-    cursor = bucketEnd
+  for (const bucket of buckets) {
+    bucket.count = scoped.filter(
+      (record) =>
+        record.post.createdAt >= bucket.start &&
+        record.post.createdAt < bucket.end &&
+        record.post.classification.intent === 'broken',
+    ).length
   }
   const selected = buckets.find((bucket) => bucket.start === filters.bucket)
   const matches = scoped
@@ -200,7 +182,7 @@ function fixture(filters: AnalyticsFilters): FeedbackAnalytics {
     },
   }
 }
-const defaults: AnalyticsFilters = { weeks: 8, period: 'week', page: 1 }
+const defaults: AnalyticsFilters = { days: 30, period: 'week', page: 1 }
 const meta = {
   title: 'Feedback/Dashboard',
   component: FeedbackDashboard,
