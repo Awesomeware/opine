@@ -6,7 +6,11 @@ import type {
   AnalyticsSubject,
   FeedbackAnalytics,
 } from '../../shared/analytics/contracts.ts'
-import { subjectWhitespacePattern } from '../../shared/analytics/input.ts'
+import {
+  subjectWhitespacePattern,
+  subjectDelimiterPattern,
+} from '../../shared/analytics/subject-names.ts'
+import { subjectGroups } from '../../shared/analytics/subject-config.ts'
 import { analyticsPeriods } from '../../shared/analytics/periods.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 import { matchesSearch, publicPostFields } from '../posts/queries.ts'
@@ -14,28 +18,29 @@ import { feedbackPost } from '../schema.ts'
 
 const pageSize = 10
 
-/** Only approved template/field pairs represent typed subjects. Never infer them from prose. */
+/** Configured source fields and one splitter serve both rankings and exact drilldowns. */
 function subjectRows(classification: SQL) {
+  const mappings = subjectGroups.flatMap((group) =>
+    group.sources.map(
+      (source) => sql`(${group.id}, ${source.template}, ${source.version}::int, ${source.field})`,
+    ),
+  )
   return sql`(
     select distinct kind as type, lower(name) as key, name
     from (
       select kind, btrim(regexp_replace(part, ${subjectWhitespacePattern}, ' ', 'g')) as name
-      from (values
-        ('zone', case when ${classification}->>'templateKey' in ('encounters', 'quests')
-          then jsonb_build_array(${classification}->'details'->'zone') else '[]'::jsonb end),
-        ('item', case when ${classification}->>'templateKey' = 'items'
-          and jsonb_typeof(${classification}->'details'->'names') = 'array'
-          then ${classification}->'details'->'names' else '[]'::jsonb end),
-        ('ability', case when ${classification}->>'templateKey' = 'abilities'
-          and jsonb_typeof(${classification}->'details'->'names') = 'array'
-          then ${classification}->'details'->'names' else '[]'::jsonb end),
-        ('class', case when ${classification}->>'templateKey' in ('classes', 'abilities', 'items')
-          then jsonb_build_array(${classification}->'details'->'classes') else '[]'::jsonb end)
-      ) as fields(kind, names)
-      cross join lateral jsonb_array_elements_text(names) as entries(value)
-      cross join lateral unnest(case when kind = 'class' then string_to_array(entries.value, '/') else array[entries.value] end) as parts(part)
+      from (values ${sql.join(mappings, sql`, `)}) as fields(kind, template, version, field)
+      cross join lateral jsonb_array_elements(
+        case when jsonb_typeof(${classification}->'details'->fields.field) = 'array'
+          then ${classification}->'details'->fields.field
+          else jsonb_build_array(${classification}->'details'->fields.field) end
+      ) as entries(value)
+      cross join lateral regexp_split_to_table(entries.value #>> '{}', ${subjectDelimiterPattern}) as parts(part)
+      where ${classification}->>'templateKey' = fields.template
+        and ${classification}->>'templateVersion' = fields.version::text
+        and jsonb_typeof(entries.value) = 'string'
     ) normalized
-    where name <> '' and ${classification}->>'templateVersion' = '1'
+    where name <> ''
   )`
 }
 

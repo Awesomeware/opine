@@ -8,6 +8,8 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 
 ## Feedback dashboard
 
+- [x] Configure dashboard subject groups through [public JSON configuration](community.md#dashboard-subject-groups), with shared delimiter parsing for counts and exploration.
+
 - [x] Implement the approved [dashboard target](design/README.md#feedback-dashboard-target): role-gated analytics, exact named-subject counts, UTC bug trends, URL-backed exploration and shared Storybook components. Domain behavior is documented in [feedback](feedback.md#feedback-dashboard).
 
 ## Feedback classification — implemented locally

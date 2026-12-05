@@ -72,3 +72,33 @@ Keep installation environment files out of source control and include configurat
 ## Topic display groups
 
 `config/topic-groups.json` supplies display labels for the four stable group IDs (`character`, `world`, `experience`, `services`). Keep these IDs and nonempty string labels; customize the labels for your installation, then rebuild the application and Storybook. Both surfaces import the same browser-safe configuration. Topic administration assigns topics to these groups; it does not create arbitrary groups or fields.
+
+## Dashboard subject groups
+
+Edit [`config/feedback-analytics.json`](../config/feedback-analytics.json) to change the dashboard’s subject categories, their labels and which stored topic details contribute to them. This file is public and bundled into both the application and Storybook. Unlike `community.json`, changing it requires rebuilding the app and restarting the server (or restarting development servers), then reloading browser pages. Nuxt and Storybook validate it when loading their build configuration.
+
+For example, a category can use the class field from several detail templates:
+
+```json
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "class",
+      "label": "Classes",
+      "singular": "class",
+      "sources": [
+        { "template": "classes", "version": 1, "field": "classes" },
+        { "template": "abilities", "version": 1, "field": "classes" },
+        { "template": "items", "version": 1, "field": "classes" }
+      ]
+    }
+  ]
+}
+```
+
+The checked-in configuration also includes zones, items and abilities. Keep IDs stable for shared URLs. IDs use lowercase letters, digits and hyphens, start with a letter, contain at most 32 characters and cannot be `all`. Labels contain 1–40 characters. Provide 1–20 groups, each with 1–20 unique source mappings. Sources must reference an existing version of a code-owned detail template and a text or names field; unknown fields, duplicate IDs, unsupported versions and unknown configuration keys fail validation. New categories can reuse supported fields without adding code; adding entirely new detail templates is still an application change.
+
+Every source splits names on `/`, `-`, comma and semicolon. Leading/trailing whitespace is trimmed, repeated internal whitespace is collapsed and case is ignored when grouping. Whitespace alone never splits a name. Thus `Druid / Shadow Knight; Warrior` produces three names; `Harm Touch` remains one. Repeated names count only once per post and category. Delimiters cannot currently be escaped, so a literal hyphenated name is split too. There is no whitespace-splitting mode or configurable regular expression.
+
+These rules apply to dashboard projections only. Stored feedback remains unchanged, and broad text search still searches the original text. Changing a mapping can change historical counts. See [dashboard domain rules](feedback.md#feedback-dashboard).

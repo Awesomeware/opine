@@ -38,3 +38,5 @@ The approved [interactive dashboard](dashboard-mockup.html) and [desktop preview
 Subject rows and chart bars filter the explorer; overview counts remain scoped only by the global date range. Search and exact named-subject matching are distinct. Production result titles link to existing feedback pages instead of the artifact’s preview dialog. Loading, error, empty and access states follow [dashboard domain rules](../feedback.md#feedback-dashboard). Reusable components must be the same components demonstrated in Storybook.
 
 The reporting selector is **Last 7 days | Last month**; Last month means a rolling 30 days (default). Both end at the current instant and include recent feedback. Label clipped weekly/monthly bars partial. This approved refinement supersedes the older complete-week selector and sample dates in the static preview.
+
+Subject tabs and labels come from [dashboard group configuration](../community.md#dashboard-subject-groups). The mock’s game-specific labels illustrate the shipped configuration. Names split on `/`, `-`, comma and semicolon; whitespace alone preserves multi-word names.

@@ -3,13 +3,8 @@ import { feedbackIntents } from '../posts/classification.ts'
 import { subjectTypes, type AnalyticsFilters } from './contracts.ts'
 import { analyticsPeriods } from './periods.ts'
 
-// Use the same whitespace alphabet in JavaScript and PostgreSQL.
-export const subjectWhitespacePattern =
-  '[\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+'
-
-export function normalizeSubject(value: string) {
-  return value.replace(new RegExp(subjectWhitespacePattern, 'g'), ' ').trim().toLowerCase()
-}
+import { splitSubjectNames } from './subject-names.ts'
+export { normalizeSubject } from './subject-names.ts'
 
 export function validateAnalyticsInput(
   query: unknown,
@@ -48,8 +43,13 @@ export function validateAnalyticsInput(
     if (typeof entry === 'string') {
       if (entry.length > 200 || entry.includes('\0'))
         return invalid('Use at most 200 characters without null characters.')
-      const text = key === 'subject' ? normalizeSubject(entry) : entry.trim()
-      if (text) data[key] = text
+      if (key === 'subject') {
+        const names = splitSubjectNames(entry)
+        if (names.length !== 1) return invalid('Choose exactly one named subject.')
+        data.subject = names[0]
+      } else if (entry.trim()) {
+        data.q = entry.trim()
+      }
     }
   }
   if (value.subjectType !== undefined) {

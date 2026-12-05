@@ -86,11 +86,12 @@ test('named subjects use explicit fields, normalized distinct posts and the same
     [
       { type: 'class', key: 'druid', posts: 3, bugs: 1 },
       { type: 'zone', key: 'plane of hate', posts: 2, bugs: 1 },
+      { type: 'ability', key: 'ability', posts: 1, bugs: 1 },
       { type: 'ability', key: 'harm touch', posts: 1, bugs: 1 },
       { type: 'item', key: 'harm touch', posts: 1, bugs: 0 },
       { type: 'ability', key: 'rampage', posts: 1, bugs: 1 },
       { type: 'class', key: 'shadowknight', posts: 1, bugs: 1 },
-      { type: 'ability', key: 'slash/ability', posts: 1, bugs: 1 },
+      { type: 'ability', key: 'slash', posts: 1, bugs: 1 },
       { type: 'class', key: 'warrior', posts: 1, bugs: 0 },
     ],
   )
@@ -123,6 +124,51 @@ test('named subjects use explicit fields, normalized distinct posts and the same
     'token',
   ]) {
     assert.ok(!output.includes(privateKey), privateKey)
+  }
+})
+
+test('all configured groups split punctuation without splitting whitespace or counting duplicate names twice', async () => {
+  const make = await fixtures()
+  const post = await make({
+    templateKey: 'abilities',
+    intent: 'broken',
+    details: {
+      names: ['Harm Touch / Rampage-Thrash, Harm\u00a0Touch;Rampage', 'THRASH', ' / ; '],
+      classes: 'Shadow Knight / Druid-Druid, Warrior;SHADOW\u202fKNIGHT',
+    },
+  })
+  await make({
+    templateKey: 'items',
+    intent: 'question',
+    details: { names: ['Harm Touch; Checkmate/Checkmate'], classes: 'Shadow Knight' },
+  })
+  const result = await getFeedbackAnalytics(filters, now)
+  assert.deepEqual(result.totals, { posts: 2, bugs: 1, named: 2 })
+  const keys = result.subjects.map(({ type, key }) => `${type}:${key}`).sort()
+  assert.deepEqual(keys, [
+    'ability:harm touch',
+    'ability:rampage',
+    'ability:thrash',
+    'class:druid',
+    'class:shadow knight',
+    'class:warrior',
+    'item:checkmate',
+    'item:harm touch',
+  ])
+  for (const subject of result.subjects) {
+    const matching = await getFeedbackAnalytics(
+      { ...filters, subjectType: subject.type, subject: subject.key },
+      now,
+    )
+    assert.equal(subject.posts, subject.key === 'shadow knight' ? 2 : 1)
+    assert.equal(matching.results.total, subject.posts)
+    assert.equal(matching.results.posts.length, subject.posts)
+    if (subject.type === 'ability') assert.equal(matching.results.posts[0]!.id, post.id)
+    const bugs = await getFeedbackAnalytics(
+      { ...filters, subjectType: subject.type, subject: subject.key, intent: 'broken' },
+      now,
+    )
+    assert.equal(bugs.results.total, subject.bugs)
   }
 })
 

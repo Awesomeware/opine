@@ -87,3 +87,5 @@ For product scope and deferred work, see [requirements](../../requirements.md) a
 ## Analytics
 
 The dashboard belongs to `app/analytics/`, with the route in `app/pages/feedback/dashboard.vue`. Its container owns URL state and request lifetimes; `FeedbackDashboard.vue` is presentation shared with Storybook. Browser-safe filter/response contracts and date/input validation live in `shared/analytics/`. `server/analytics/` owns snapshot-consistent aggregation and public result pagination, exposed through `server/api/feedback/analytics.get.ts`. This endpoint permits community managers or administrators without exposing private review data. See [dashboard rules](../../docs/feedback.md#feedback-dashboard) and the [approved visual target](../../docs/design/README.md#feedback-dashboard-target).
+
+Subject groups are configured in `config/feedback-analytics.json`, validated by `shared/analytics/subject-config.ts` and bundled into Nuxt and Storybook. `subject-names.ts` owns the shared delimiter/whitespace rules used by exact-name validation and SQL grouping. See [operator configuration](../../docs/community.md#dashboard-subject-groups).

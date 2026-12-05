@@ -9,6 +9,7 @@ import type {
   FeedbackAnalytics,
   SubjectType,
 } from '../../../shared/analytics/contracts'
+import { subjectGroups, subjectLabel } from '../../../shared/analytics/subject-config'
 import { feedbackIntents } from '../../../shared/posts/classification'
 
 const props = defineProps<{
@@ -25,11 +26,8 @@ const clearButton = ref<InstanceType<typeof Button> | null>(null)
 const resultsHeading = ref<HTMLElement | null>(null)
 const tabs = [
   { key: 'all', label: 'All' },
-  { key: 'zone', label: 'Zones' },
-  { key: 'item', label: 'Items' },
-  { key: 'class', label: 'Classes' },
-  { key: 'ability', label: 'Abilities' },
-] as const
+  ...subjectGroups.map((group) => ({ key: group.id, label: group.label })),
+]
 const subjects = computed(
   () =>
     props.data?.subjects.filter((subject) => tab.value === 'all' || subject.type === tab.value) ??
@@ -207,7 +205,7 @@ function intentLabel(value: string) {
           label="Posts with a named subject"
           :value="data.totals.named"
           :total="data.totals.posts"
-          note="A zone, item, class or ability in the details"
+          note="From the configured topic detail fields"
         />
       </div>
       <section class="trend panel" aria-labelledby="trend-heading">
@@ -284,13 +282,13 @@ function intentLabel(value: string) {
           type="button"
           class="subject-row"
           :data-analytics-focus="`subject:${subject.type}:${subject.key}`"
-          :aria-label="`${subject.name}, ${subject.type}, ${subject.posts} posts, ${subject.bugs} bugs`"
+          :aria-label="`${subject.name}, ${subjectLabel(subject.type)}, ${subject.posts} posts, ${subject.bugs} bugs`"
           :aria-pressed="filters.subjectType === subject.type && filters.subject === subject.key"
           @click="selectSubject(subject.type, subject.key)"
         >
           <span>
             <strong>{{ subject.name }}</strong>
-            <span class="subject-type">{{ subject.type }}</span>
+            <span class="subject-type">{{ subjectLabel(subject.type) }}</span>
           </span>
           <span class="num">{{ subject.posts }}</span>
           <span class="num">{{ subject.bugs }}</span>
@@ -299,8 +297,9 @@ function intentLabel(value: string) {
         <details class="subject-help">
           <summary>How are these counted?</summary>
           <p>
-            Names come from the zone, item, class and ability fields. Case and extra whitespace are
-            ignored. Each post counts once per subject; aliases are not merged. A post may name
+            Names come from the configured topic detail fields. Slash (/), hyphen (-), comma and
+            semicolon separate names. Whitespace alone never splits a name; case and extra spaces
+            are ignored. Each post counts once per subject; aliases are not merged. A post may name
             several subjects, so these rows do not add up to the total.
           </p>
           <p v-if="data">
@@ -323,7 +322,7 @@ function intentLabel(value: string) {
               id="dashboard-search"
               v-model="query"
               type="search"
-              placeholder="Try Druid, Harm Touch, Nek Castle…"
+              placeholder="Search titles, feedback and details…"
               maxlength="200"
               aria-describedby="dashboard-search-help"
             />
@@ -358,10 +357,11 @@ function intentLabel(value: string) {
             v-if="filters.subject"
             type="button"
             class="chip"
-            :aria-label="`Remove ${filters.subjectType}: ${selectedSubject?.name ?? filters.subject}`"
+            :aria-label="`Remove ${subjectLabel(filters.subjectType)}: ${selectedSubject?.name ?? filters.subject}`"
             @click="remove({ subject: undefined, subjectType: undefined })"
           >
-            {{ filters.subjectType }}: {{ selectedSubject?.name ?? filters.subject }} ×
+            {{ subjectLabel(filters.subjectType) }}:
+            {{ selectedSubject?.name ?? filters.subject }} ×
           </button>
           <button
             v-if="filters.q"
@@ -407,7 +407,7 @@ function intentLabel(value: string) {
             <p v-if="filters.subject || filters.q" class="match">
               {{
                 filters.subject
-                  ? `Named ${filters.subjectType}: ${selectedSubject?.name ?? filters.subject}`
+                  ? `Named ${subjectLabel(filters.subjectType)}: ${selectedSubject?.name ?? filters.subject}`
                   : `Text match: ${filters.q}`
               }}
             </p>

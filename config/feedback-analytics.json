@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "zone",
+      "label": "Zones",
+      "singular": "zone",
+      "sources": [
+        { "template": "encounters", "version": 1, "field": "zone" },
+        { "template": "quests", "version": 1, "field": "zone" }
+      ]
+    },
+    {
+      "id": "item",
+      "label": "Items",
+      "singular": "item",
+      "sources": [{ "template": "items", "version": 1, "field": "names" }]
+    },
+    {
+      "id": "class",
+      "label": "Classes",
+      "singular": "class",
+      "sources": [
+        { "template": "classes", "version": 1, "field": "classes" },
+        { "template": "abilities", "version": 1, "field": "classes" },
+        { "template": "items", "version": 1, "field": "classes" }
+      ]
+    },
+    {
+      "id": "ability",
+      "label": "Abilities",
+      "singular": "ability",
+      "sources": [{ "template": "abilities", "version": 1, "field": "names" }]
+    }
+  ]
+}

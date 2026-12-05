@@ -1,8 +1,8 @@
 import type { FeedbackIntent } from '../posts/classification.ts'
 import type { FeedbackPostSummary } from '../posts/contracts.ts'
 
-export const subjectTypes = ['zone', 'item', 'class', 'ability'] as const
-export type SubjectType = (typeof subjectTypes)[number]
+export { subjectTypes } from './subject-config.ts'
+export type SubjectType = string
 export type AnalyticsFilters = {
   days: 7 | 30
   period: 'week' | 'month'

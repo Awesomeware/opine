@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import './shared/analytics/subject-config.ts'
 
 export default defineNuxtConfig({
   components: [

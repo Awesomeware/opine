@@ -58,6 +58,10 @@ test('dashboard input rejects ambiguous, repeated, malformed and obsolete filter
     { subjectType: 'zone' },
     { subject: 'PoH' },
     { subjectType: 'npc', subject: 'PoH' },
+    ...['Druid/Warrior', 'Druid-Warrior', 'Druid,Warrior', 'Druid;Warrior'].map((subject) => ({
+      subjectType: 'class',
+      subject,
+    })),
     { subjectType: 'zone', subject: 'PoH', q: 'PoH' },
     { intent: 'resolved' },
     { bucket: '2026-12-01' },
