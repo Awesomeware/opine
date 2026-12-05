@@ -89,18 +89,18 @@ test('stored templates retain their privacy notice and survive returning to the 
   await expect(
     page.getByText('Describe the support process and experience', { exact: false }),
   ).toBeVisible()
-  await expect(page.getByLabel('Service channel (optional)')).toHaveValue('Email')
+  await expect(page.getByLabel('Service channel (optional)')).toHaveCount(0)
   await page.getByRole('button', { name: 'Game experience', exact: true }).click()
   await page.getByRole('radio', { name: 'General game feedback', exact: true }).click()
   await page.getByRole('button', { name: 'Discard affected details' }).click()
   await page.getByRole('radio', { name: 'Customer service', exact: true }).check()
-  await expect(page.getByLabel('Service channel (optional)')).toBeVisible()
+  await expect(page.getByLabel('Service channel (optional)')).toHaveCount(0)
   await expect(
     page.getByText('Describe the support process and experience', { exact: false }),
   ).toBeVisible()
 })
 
-test('all contextual templates render through the production form at narrow widths', async ({
+test('all topics show only essential context through the production form at narrow widths', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 })
@@ -112,11 +112,51 @@ test('all contextual templates render through the production form at narrow widt
     await expect(group).toHaveAttribute('aria-expanded', 'false')
     await group.click()
   }
-  const choices = topics.getByRole('radio')
-  await expect(choices).toHaveCount(18)
-  for (const choice of await choices.all()) {
+  const expectedFields: Record<string, { text?: string[]; names?: string }> = {
+    'No extra details': {},
+    'Classes and builds': { text: ['Class or class combination'] },
+    'Spells and abilities': { names: 'Spell or ability names' },
+    'Items and equipment': { names: 'Item names' },
+    'Zones, NPCs, and encounters': { text: ['Zone'], names: 'NPC, enemy, or encounter names' },
+    'Quests and other content': { text: ['Zone'], names: 'Quest or content names' },
+    'Progression and rewards': {},
+    'Crafting, trading, and economy': { names: 'Craft, item, or currency' },
+    'Social and group play': {},
+    Events: { names: 'Event names' },
+    'Interface and controls': { text: ['Screen, window, or action'] },
+    Accessibility: { text: ['Affected feature'] },
+    'Performance and stability': {},
+    'Art, audio, and world presentation': { names: 'Asset, location, or content names' },
+    'Communication and community relations': { text: ['Public reference link'] },
+    'Pricing, shop, and value': { text: ['Product or offer'] },
+    'Customer service': {},
+    'Fair play and enforcement': { text: ['Public policy link'] },
+  }
+  await expect(topics.getByRole('radio')).toHaveCount(Object.keys(expectedFields).length)
+  await page.getByRole('radio', { name: 'Something seems broken', exact: true }).check()
+  for (const [topic, fields] of Object.entries(expectedFields)) {
+    const choice = topics.getByRole('radio', { name: topic, exact: true })
     await choice.check()
     await expect(choice).toBeChecked()
+    for (const label of fields.text ?? []) {
+      await expect(
+        page.getByRole('textbox', { name: `${label} (optional)`, exact: true }),
+      ).toBeVisible()
+    }
+    if (fields.names) {
+      await page
+        .getByRole('button', { name: `Add ${fields.names.toLowerCase()}`, exact: true })
+        .click()
+      await expect(
+        page.getByRole('textbox', { name: `${fields.names} 1`, exact: true }),
+      ).toBeVisible()
+    }
+    await expect(page.getByRole('textbox')).toHaveCount(
+      1 + (fields.text?.length ?? 0) + Number(Boolean(fields.names)),
+    )
+    await expect(page.getByRole('combobox')).toHaveCount(0)
+    await expect(page.locator('details')).toHaveCount(0)
+    await expect(page.getByText('Add more details (optional)', { exact: true })).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
   await page.getByRole('searchbox').fill('Spells')
@@ -171,13 +211,4 @@ test('scrollable choices keep a visible stationary bottom border', async ({ page
   })
   await expect(page.getByRole('radio', { name: 'Destination 20', exact: true })).toBeInViewport()
   expect(await frame.boundingBox()).toEqual(before)
-})
-
-test('classes and builds no longer asks for play context', async ({ page }) => {
-  await page.goto(story('feedback-classificationform--all-templates'))
-  await page.getByRole('button', { name: 'Character and combat', exact: true }).click()
-  await page.getByRole('radio', { name: 'Classes and builds', exact: true }).check()
-  await expect(page.getByLabel('Class or class combination (optional)')).toBeVisible()
-  await expect(page.getByLabel('Level range (optional)')).toBeVisible()
-  await expect(page.getByLabel('Play context (optional)')).toHaveCount(0)
 })

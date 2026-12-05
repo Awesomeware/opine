@@ -44,6 +44,26 @@ const fields = computed(() => [
   ...(template.value?.fields ?? []),
   ...(model.value.intent === 'broken' ? bugDetailFields : []),
 ])
+// Keep identifiers in the form; explanations belong in the main feedback text.
+// Stored fields remain available for compatibility checks when editing older posts.
+const formFieldKeys: Record<string, string[]> = {
+  classes: ['classes'],
+  abilities: ['names'],
+  items: ['names'],
+  encounters: ['zone', 'names'],
+  quests: ['names', 'zone'],
+  economy: ['names'],
+  events: ['names'],
+  interface: ['feature'],
+  accessibility: ['feature'],
+  presentation: ['names'],
+  communication: ['reference'],
+  pricing: ['product'],
+  enforcement: ['reference'],
+}
+const visibleFields = computed(() =>
+  fields.value.filter((field) => formFieldKeys[model.value.templateKey]?.includes(field.key)),
+)
 const topicOptions = computed(() =>
   props.topics
     .filter(
@@ -194,53 +214,30 @@ function setDetail(key: string, value: string | string[]) {
       details are public; use the game's private reporting channel for individual reports.
       <a v-if="reportUrl" :href="reportUrl">Report privately</a>
     </p>
-    <template v-for="expanded in [false, true]" :key="String(expanded)">
-      <component
-        :is="expanded ? 'details' : 'div'"
-        v-if="fields.some((field) => !!field.expanded === expanded)"
-        class="specifics"
-      >
-        <summary v-if="expanded">Add more details (optional)</summary>
-        <template
-          v-for="field in fields.filter((value) => !!value.expanded === expanded)"
-          :key="field.key"
-        >
-          <TextEntries
-            v-if="field.kind === 'names'"
-            :label="field.label"
-            :model-value="
-              Array.isArray(model.details[field.key]) ? (model.details[field.key] as string[]) : []
-            "
+    <div v-if="visibleFields.length" class="specifics">
+      <template v-for="field in visibleFields" :key="field.key">
+        <TextEntries
+          v-if="field.kind === 'names'"
+          :label="field.label"
+          :model-value="
+            Array.isArray(model.details[field.key]) ? (model.details[field.key] as string[]) : []
+          "
+          :maxlength="field.maxLength"
+          :disabled="disabled || !!pending"
+          @update:model-value="setDetail(field.key, $event)"
+        />
+        <div v-else class="field">
+          <label :for="`${id}-${field.key}`">{{ field.label }} (optional)</label>
+          <input
+            :id="`${id}-${field.key}`"
+            :value="model.details[field.key] ?? ''"
             :maxlength="field.maxLength"
             :disabled="disabled || !!pending"
-            @update:model-value="setDetail(field.key, $event)"
+            @input="setDetail(field.key, ($event.target as HTMLInputElement).value)"
           />
-          <div v-else class="field">
-            <label :for="`${id}-${field.key}`">{{ field.label }} (optional)</label>
-            <select
-              v-if="field.kind === 'choice'"
-              :id="`${id}-${field.key}`"
-              :value="model.details[field.key] ?? ''"
-              :disabled="disabled || !!pending"
-              @change="setDetail(field.key, ($event.target as HTMLSelectElement).value)"
-            >
-              <option value="">Not specified</option>
-              <option v-for="option in field.options" :key="option" :value="option">
-                {{ option }}
-              </option>
-            </select>
-            <input
-              v-else
-              :id="`${id}-${field.key}`"
-              :value="model.details[field.key] ?? ''"
-              :maxlength="field.maxLength"
-              :disabled="disabled || !!pending"
-              @input="setDetail(field.key, ($event.target as HTMLInputElement).value)"
-            />
-          </div>
-        </template>
-      </component>
-    </template>
+        </div>
+      </template>
+    </div>
     <slot />
   </div>
 </template>
@@ -253,11 +250,6 @@ function setDetail(key: string, value: string | string[]) {
 .field {
   display: grid;
   gap: var(--space-2);
-}
-summary {
-  cursor: pointer;
-  font-weight: var(--font-weight-bold);
-  margin-bottom: var(--space-3);
 }
 .discard {
   padding: var(--space-4);

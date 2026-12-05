@@ -138,23 +138,10 @@ test('keyboard classification preserves drafts until affected details are explic
     await page
       .getByLabel('Feedback', { exact: true })
       .fill('I expected a visible cast; instead the effect was invisible.')
-    const more = page.getByText('Add more details (optional)', { exact: true })
-    await more.focus()
-    await more.press('Enter')
-    await expect(more).toBeFocused()
-    await page
-      .getByLabel('Brief reproduction steps (optional)', { exact: true })
-      .fill('Cast twice while moving.')
-    await intent.getByRole('radio', { name: 'Share an experience', exact: true }).click()
-    await page.getByRole('button', { name: 'Keep current classification', exact: true }).click()
-    await expect(broken).toBeChecked()
+    await expect(page.getByText('Add more details (optional)', { exact: true })).toHaveCount(0)
+    await expect(page.getByLabel('Rank or version (optional)', { exact: true })).toHaveCount(0)
     await expect(
-      page.getByLabel('Brief reproduction steps (optional)', { exact: true }),
-    ).toHaveValue('Cast twice while moving.')
-    await intent.getByRole('radio', { name: 'Share an experience', exact: true }).click()
-    await page.getByRole('button', { name: 'Discard affected details', exact: true }).click()
-    await expect(
-      page.getByLabel('Brief reproduction steps (optional)', { exact: true }),
+      page.getByLabel('Class or class combination (optional)', { exact: true }),
     ).toHaveCount(0)
     await topics.getByLabel('Search choices', { exact: true }).fill('General')
     await topics.getByRole('radio', { name: 'General game feedback', exact: true }).click()
@@ -165,6 +152,12 @@ test('keyboard classification preserves drafts until affected details are explic
     await topics.getByRole('radio', { name: 'General game feedback', exact: true }).click()
     await page.getByRole('button', { name: 'Discard affected details', exact: true }).click()
     await expect(page.getByLabel('Spell or ability names 1', { exact: true })).toHaveCount(0)
+    await expect(page.getByText('Add more details (optional)', { exact: true })).toHaveCount(0)
+    await intent.getByRole('radio', { name: 'Share an experience', exact: true }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(
+      intent.getByRole('radio', { name: 'Share an experience', exact: true }),
+    ).toBeChecked()
     await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
       'A spell occasionally misses its visual cue',
     )
