@@ -2,6 +2,7 @@
 import FeedbackNavigation from '../layers/feedback/app/components/FeedbackNavigation.vue'
 import AuthControls from '../layers/auth/app/components/AuthControls.vue'
 import { useCommunity } from './composables/useCommunity'
+import KunarkBanner from './components/KunarkBanner.vue'
 
 const { data: community, error: communityError, refresh: refreshCommunity } = useCommunity()
 const route = useRoute()
@@ -21,6 +22,7 @@ watch(
   <div class="site-shell">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <NuxtRouteAnnouncer />
+    <KunarkBanner />
     <header class="site-header">
       <div class="identity">
         <NuxtLink class="brand" to="/feedback" aria-label="Opine home">

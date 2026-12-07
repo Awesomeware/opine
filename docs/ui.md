@@ -22,6 +22,13 @@ Storybook uses `@storybook/vue3-vite`. This is sufficient for ordinary Vue prese
 
 ## Ownership
 
+The temporary `app/components/KunarkBanner.vue` sits above the site header on all
+pages. It counts down to December 8, 2026 at 06:00 PST (14:00 UTC), displays
+“Maybe?” during the estimated five-hour downtime, then “Definitely! Probably?”
+from 11:00 PST (19:00 UTC). It uses the visitor's clock and does not check server
+availability. Remove its import and mount in `app/app.vue`, component, story, and
+dedicated UI test when the event banner is no longer wanted.
+
 ```text
 layers/ui/
   nuxt.config.ts
