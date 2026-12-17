@@ -47,7 +47,15 @@ async function saved(comment: FeedbackComment) {
       </span>
       <time :datetime="comment.createdAt" :title="new Date(comment.createdAt).toLocaleString()">
         {{
-          new Date(comment.createdAt).toLocaleDateString(undefined, {
+          new Date(comment.createdAt).toLocaleTimeString('en-GB', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+          })
+        }}
+        @
+        {{
+          new Date(comment.createdAt).toLocaleDateString('en-GB', {
             month: 'short',
             day: 'numeric',
           })

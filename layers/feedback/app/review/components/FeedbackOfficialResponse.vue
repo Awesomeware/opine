@@ -28,8 +28,21 @@ const responseHref = computed(
     <p class="response-byline">
       <strong>{{ response.author.name }}</strong>
       ·
-      <time :datetime="response.createdAt">
-        {{ new Date(response.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' }) }}
+      <time :datetime="response.createdAt" :title="new Date(response.createdAt).toLocaleString()">
+        {{
+          new Date(response.createdAt).toLocaleTimeString('en-GB', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+          })
+        }}
+        @
+        {{
+          new Date(response.createdAt).toLocaleDateString('en-GB', {
+            day: 'numeric',
+            month: 'short',
+          })
+        }}
       </time>
     </p>
     <FeedbackText :text="response.body" />
