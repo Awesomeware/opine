@@ -28,6 +28,9 @@ must maintain readable text, controls and status indicators.
 
 ## Access and roles
 
+The public About page is linked from the main navigation and explains Opine's purpose,
+the opinion and Discussion model, and how official responses support feedback review.
+
 - V1-F01: Visitors shall be able to browse, search, and read public feedback, comments, and official responses without signing in.
 - V1-F02: Members shall sign in before posting, commenting, reacting to feedback, or following feedback. Discord shall be the only enabled sign-in method in v1. Public contributions shall identify members by a display name.
 - V1-F03: Support member, community manager, and administrator roles. An account may hold multiple roles; privileged accounts retain ordinary member capabilities.

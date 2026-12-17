@@ -1,16 +1,23 @@
 # Implementation checklist
 
+- [x] Add a public About page in the main navigation explaining the feedback, opinion,
+      Discussion and official-response model.
+
 - [x] Add independent light/dark palettes and a cookie-backed System / Light / Dark preference. Verified both palettes, contrast, pre-app initialization, blocked cookies, persistence, keyboard controls and responsive layouts locally. See [theme foundations](ui.md#theme-foundations).
 
 - [x] Apply the [copper/aquamarine theme and icon palette](design/README.md#copper-aquamarine-palette-and-icon-intent), with readable contrast and desktop/narrow verification. See [local evidence](release-acceptance.md#copper-aquamarine-refinement--2026-12-17).
 
 - [x] Independent paginated Official responses above Community feedback, with compact multi-select opinion filters and chronological mixed-type opinions. Verified locally, including response links, keyboard pagination, empty filters and publication recovery.
 
-## Opinions and Discussion — implemented locally
+## Opinions and Discussion — deployed
 
 - [x] One editable opinion per non-author member, separate Discussion open to the author, and distinct official response history. Opinion types are Same experience, Context or example, Different view, and Suggestion. See [participation rules](feedback.md).
 - [x] Verify authorization, concurrent submissions, feed separation, editing, keyboard journeys, failure recovery, direct links, and restart persistence locally. Analytics and back-office expansion remain out of scope.
-- [ ] Apply the [prototype cutover](migrations.md#opinions-and-discussion-prototype-cutover) and verify the target installation when deployment is authorized. No development or hosted data was reset for this change.
+- [x] Apply the [prototype cutover](migrations.md#opinions-and-discussion-prototype-cutover).
+      Production was explicitly reset and reseeded on 2026-12-17 with revision `6449d44`.
+      CI passed on rerun after one component-test timeout. Hosted readiness, public reads,
+      participation counts and anonymous denial on the review endpoint passed; seven posts,
+      eleven opinions and four Discussion comments were verified before reopening traffic.
 
 First milestone complete: **a player signs in with Discord, submits feedback, and shares a public link that works after a restart.**
 

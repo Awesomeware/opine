@@ -58,6 +58,20 @@ test('public navigation exposes landmarks and moves keyboard focus into the dest
   await expect(page.getByRole('main')).toHaveCSS('outline-style', 'none')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Community rules')
   await expect(page.getByRole('group', { name: 'Account' })).toBeVisible()
+
+  const about = page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', {
+    name: 'About',
+    exact: true,
+  })
+  await activate(about)
+  await expect(page).toHaveURL('/about')
+  await expect(page).toHaveTitle('About Opine')
+  await expect(about).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('main')).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('About Opine')
+  await activate(page.getByRole('link', { name: 'Explore community feedback' }))
+  await expect(page).toHaveURL('/feedback')
+  await expect(page.getByRole('main')).toBeFocused()
 })
 
 test('invalid submission describes the field error, focuses its summary and retains other input', async ({

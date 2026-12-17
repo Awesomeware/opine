@@ -22,6 +22,7 @@ const { owner, manager, administrator } = useFeedbackNavigation()
     >
       Community feedback
     </NuxtLink>
+    <NuxtLink to="/about">About</NuxtLink>
     <NuxtLink v-if="owner" to="/feedback/notifications">Notifications</NuxtLink>
     <NuxtLink v-if="manager" to="/feedback/review">Review queue</NuxtLink>
     <NuxtLink v-if="manager || administrator" to="/feedback/dashboard">Dashboard</NuxtLink>
