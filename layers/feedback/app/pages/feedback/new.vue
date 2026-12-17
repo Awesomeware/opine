@@ -61,14 +61,13 @@ async function publish() {
       Sign-in was cancelled or could not be completed. You can try again.
     </p>
     <p v-if="session.isPending" role="status">Checking your session…</p>
-    <div v-else-if="session.error" class="panel empty-state">
+    <div v-else-if="session.error" class="panel submission-gate">
       <h2>Unable to check your session</h2>
       <p>Retry to continue posting.</p>
       <Button type="button" :busy="busy" @click="retrySession">Retry posting session</Button>
     </div>
-    <div v-else-if="!session.data" class="panel empty-state">
-      <h2>Share feedback for the game</h2>
-      <p>Sign in with Discord to share feedback.</p>
+    <div v-else-if="!session.data" class="panel submission-gate">
+      <p>Sign in with Discord to share your feedback.</p>
       <Button variant="primary" type="button" :busy="busy" @click="signIn">
         Sign in with Discord to post
       </Button>
@@ -147,3 +146,24 @@ async function publish() {
     </form>
   </main>
 </template>
+
+<style scoped>
+.submission-gate {
+  max-width: 660px;
+  padding: var(--space-6);
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+.submission-gate h2,
+.submission-gate p {
+  margin: 0;
+}
+
+@media (max-width: 650px) {
+  .submission-gate {
+    padding: var(--space-5);
+  }
+}
+</style>
