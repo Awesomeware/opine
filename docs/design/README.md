@@ -1,27 +1,33 @@
 # Visual direction
 
-The approved [mockup](feedback-direction.png) is the visual reference for the feedback list and discussion. It defines the layout and identity; the forest palette below supersedes the older colors in all mockups. The mockups remain layout references. The image was generated with the built-in image tool and refined to show the approved logo; its text and controls are illustrative rather than an exact product specification.
+The approved [mockup](feedback-direction.png) is the visual reference for the feedback list and discussion. It defines the layout and identity; the copper/aquamarine palette below supersedes the older colors in all mockups. The mockups remain layout references. The image was generated with the built-in image tool and refined to show the approved logo; its text and controls are illustrative rather than an exact product specification.
 
 ## Design rules
 
-- Use an O-shaped gold ring surrounding a pine tree, followed by lowercase **pine**. The complete mark reads **Opine**. Implement the mark as SVG, with an accessible name, rather than embedding the raster mockup.
-- The browser favicon in `public/favicon.svg` uses the O-and-tree mark on pine green, without the wordmark. Keep its geometry and colors aligned with `Brand.vue` and the UI tokens; Nuxt's root config declares the icon.
-- Use dark pine-green surfaces and warm ivory text. Fresh needle green is the primary color for actions, links and selection; resin gold is the secondary color for the logo ring and keyboard focus. The tree itself is needle green. Cool teal marks explicitly labelled official communication. Use self-hosted Source Sans 3 for body text and controls, with Source Serif 4 for headings and the wordmark. Give titles and selected filters bold weight, authors semibold weight, and supporting metadata normal weight. Avoid repeated gradient cards, oversized introductory headings, and decoration that makes unrelated content look equivalent.
+- Use an O-shaped warm copper-gold ring surrounding a pine tree, followed by lowercase **pine**. The complete mark reads **Opine**. Implement the mark as SVG, with an accessible name, rather than embedding the raster mockup.
+- The browser favicon in `public/favicon.svg` uses the O-and-tree mark on dark neutral gray, without the wordmark. Keep its geometry and colors aligned with `Brand.vue` and the UI tokens; Nuxt's root config declares the icon.
+- Use dark neutral surfaces and warm ivory text. Terracotta is the primary action color; aquamarine is the secondary color for links and selection. Pale copper-gold defines the logo ring and keyboard focus, with an aquamarine tree. Label official communication explicitly on a restrained blue-gray surface. Ordinary topic and intent badges are neutral gray. Use self-hosted Source Sans 3 for body text and controls, with Source Serif 4 for headings and the wordmark. Give titles and selected filters bold weight, authors semibold weight, and supporting metadata normal weight. Avoid repeated gradient cards, oversized introductory headings, and decoration that makes unrelated content look equivalent.
 - Give the list a compact heading and search/filter toolbar. Feedback entries are rows with separators, a readable title and excerpt, quiet author/date metadata, and a consistent Official response indicator. Preserve newest-first ordering, explicit filter application, pagination, and loading/error/empty states.
 - Present the author's proposal as open reading text. Place response and follow controls in a supporting desktop column. Place the complete paginated Official responses history after management controls, directly above Community feedback, using labelled dark teal surfaces and accent rules. Community filters never hide responses.
 - Use flat contribution entries, a small identifying symbol and explicit type label, and clear type badges. Use a single Opinions/Discussion navigation row. Place compact native opinion-type checkboxes beside the Community feedback heading, wrapping on small screens. Each space is chronological; selection and keyboard focus remain visible.
 - Keep Agree and Disagree neutral and secondary, with separate labelled counts. Use quiet Copy link and edit actions. Give following and adding a typed contribution more emphasis.
 - Keep response publication available to community managers through compact disclosure controls. Preserve authorization, validation, clear handling of uncertain responses, conflict review, and explicit publication. Form state follows [UI conventions](../ui.md#vue-component-readability).
 
-## Forest palette and icon intent
+## Copper aquamarine palette and icon intent
 
-| Role                      | Color                  | Intent                                                             |
-| ------------------------- | ---------------------- | ------------------------------------------------------------------ |
-| Page / raised surface     | `#10231e` / `#19352c`  | Deep pine shades keep long feedback calm and readable.             |
-| Primary                   | `#a3d99e`              | Fresh needles: links, primary actions, selected controls.          |
-| Secondary                 | `#f0cb78`              | Warm resin: logo ring, focus outlines and private review emphasis. |
-| Reading / supporting text | `#f4f3e8` / `#bbccc1`  | Warm ivory and light sage; supporting text remains readable.       |
-| Official communication    | `#8eddd1` on `#173c36` | Cool teal, always accompanied by an explicit label.                |
+Adapt [Figma scheme #14, Copper aquamarine dream](https://www.figma.com/resource-library/website-color-schemes/) for a dark reading interface. Keep most of the page neutral; use the warm/cool pairing to distinguish primary actions from navigation. Do not spread the brand hue across backgrounds, badges and every control.
+
+| Role                      | Color                  | Intent                                                            |
+| ------------------------- | ---------------------- | ----------------------------------------------------------------- |
+| Page / raised surface     | `#191c1e` / `#24292c`  | Near-neutral dark gray; content stays dominant.                   |
+| Primary action            | `#d6794d`              | Terracotta buttons with dark readable labels.                     |
+| Secondary / links         | `#91bdc3`              | A lighter aquamarine adaptation for readable links and selection. |
+| Brand ring / focus        | `#dcaa89`              | Pale copper-gold; focus remains distinct from selection.          |
+| Reading / supporting text | `#f5f0e9` / `#c1beb8`  | Ivory and neutral warm gray.                                      |
+| Topic / intent badges     | `#e3dfda` on `#34383b` | Quiet neutral labels, without green fills.                        |
+| Official communication    | `#a3c8cc` on `#25383e` | Cool accents, always accompanied by an explicit label.            |
+
+The original scheme’s deep blue-green `#30525c` and aquamarine `#4c848d` inform the cool side; lighter and darker adaptations serve text and surface contrast. The palette’s terracotta `#d6794d` and pale copper `#dcaa89` remain exact source colors. Primary actions have warm fills; secondary buttons remain neutral and outlined. Readability and the warm/cool visual hierarchy are separate checks.
 
 Icons are small illustrations within this restrained palette. Opinions and suggestions use a lit yellow bulb; Context uses a burgundy book with a light rose outline; Same experience uses a sage speech bubble; Discussion uses blue overlapping bubbles; Different view uses lavender scales. Dark bulb/book fills are decorative, with high-contrast outlines. Utility symbols and both thumbs remain neutral so a contrasting opinion never looks like an error. Topic emoji retain their natural colors. Never use icon hue alone to communicate type, selection or status.
 
@@ -49,7 +55,7 @@ Use deterministic stories for visual states and representative long content. Ver
 
 ## Feedback dashboard target
 
-The approved [interactive dashboard](dashboard-mockup.html) and [desktop preview](dashboard-mockup.png) are the canonical visual and interaction target for `/feedback/dashboard`. Keep its compact three-metric overview, full-width bug trend, and two-column named-subject ranking / feedback explorer. Preserve the layout, readable separators and stacked narrow arrangement; apply the current forest palette and green emphasis instead of the artifact’s older charcoal/gold colors. The artifact uses illustrative data; the application uses actual stored posts.
+The approved [interactive dashboard](dashboard-mockup.html) and [desktop preview](dashboard-mockup.png) are the canonical visual and interaction target for `/feedback/dashboard`. Keep its compact three-metric overview, full-width bug trend, and two-column named-subject ranking / feedback explorer. Preserve the layout, readable separators and stacked narrow arrangement; apply the current copper/aquamarine palette instead of the artifact’s older charcoal/gold colors. The artifact uses illustrative data; the application uses actual stored posts.
 
 Subject rows and chart bars filter the explorer; overview counts remain scoped only by the global date range. Search and exact named-subject matching are distinct. Production result titles link to existing feedback pages instead of the artifact’s preview dialog. Loading, error, empty and access states follow [dashboard domain rules](../feedback.md#feedback-dashboard). Reusable components must be the same components demonstrated in Storybook.
 

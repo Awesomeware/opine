@@ -591,9 +591,11 @@ test('illustrated icons keep colored fills while primary action icons inherit re
   expect(colors.stroke).toBe(colors.text)
 })
 
-test('forest theme reflows on desktop and narrow screens', async ({ page }, testInfo) => {
+test('copper aquamarine theme reflows on desktop and narrow screens', async ({
+  page,
+}, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto(story('ui-theme--forest'))
+  await page.goto(story('ui-theme--copper-aquamarine'))
   await expect(page.locator('.ui-brand')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   for (const [name, width, height] of [
@@ -604,6 +606,9 @@ test('forest theme reflows on desktop and narrow screens', async ({ page }, test
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
-    await page.screenshot({ path: testInfo.outputPath(`forest-theme-${name}.png`), fullPage: true })
+    await page.screenshot({
+      path: testInfo.outputPath(`copper-aquamarine-${name}.png`),
+      fullPage: true,
+    })
   }
 })

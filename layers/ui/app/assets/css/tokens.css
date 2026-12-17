@@ -5,38 +5,39 @@
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
-  /* Forest foundations: needle green actions, resin gold brand/focus, teal team voice. */
-  --color-primary: #a3d99e;
-  --color-secondary: #f0cb78;
-  --color-text: #f4f3e8;
-  --color-text-muted: #bbccc1;
-  --color-background: #10231e;
-  --color-surface: #19352c;
-  --color-border: #3d5e4d;
-  --color-accent: var(--color-primary);
-  --color-selected-background: #254632;
+  /* Scheme 14: neutral reading surfaces, warm actions, cool navigation accents. */
+  --color-primary: #d6794d;
+  --color-secondary: #91bdc3;
+  --color-brand: #dcaa89;
+  --color-text: #f5f0e9;
+  --color-text-muted: #c1beb8;
+  --color-background: #191c1e;
+  --color-surface: #24292c;
+  --color-border: #464e52;
+  --color-accent: var(--color-secondary);
+  --color-selected-background: #263c43;
   --color-error-border: #f0948c;
   --color-error: #ffbbb4;
-  --color-focus: var(--color-secondary);
-  --color-control: #122a23;
-  --color-control-hover: #29493d;
-  --color-control-border: #829d8b;
+  --color-focus: var(--color-brand);
+  --color-control: #1d2225;
+  --color-control-hover: #30373b;
+  --color-control-border: #8d999e;
   --color-action-start: var(--color-primary);
   --color-action-end: var(--color-primary);
   --color-action-border: var(--color-primary);
-  --color-action-hover: #c1e9b5;
-  --color-on-action: #10251b;
-  --color-badge-text: #e0ebdf;
-  --color-badge-background: #2c493a;
+  --color-action-hover: #e59168;
+  --color-on-action: #21150f;
+  --color-badge-text: #e3dfda;
+  --color-badge-background: #34383b;
   --color-badge-border: transparent;
-  --color-review-text: var(--color-secondary);
-  --color-review-background: var(--color-selected-background);
-  --color-planned-text: var(--color-secondary);
-  --color-planned-background: var(--color-selected-background);
-  --color-official: #8eddd1;
-  --color-official-background: #173c36;
-  --color-notice-background: #393322;
-  --color-notice-border: #bd9e64;
+  --color-review-text: var(--color-brand);
+  --color-review-background: #3c302a;
+  --color-planned-text: var(--color-brand);
+  --color-planned-background: var(--color-review-background);
+  --color-official: #a3c8cc;
+  --color-official-background: #25383e;
+  --color-notice-background: #332d27;
+  --color-notice-border: #bd967a;
 
   /* Illustrative accents, never the only indication of type or state. */
   --color-icon-lightbulb: #f4d477;
@@ -56,7 +57,7 @@
   --radius-small: 3px;
   --radius-panel: 4px;
   /* Transitional aliases for feature styles awaiting their own migration. */
-  --gold: var(--color-secondary);
+  --gold: var(--color-brand);
   --muted: var(--color-text-muted);
   --border: var(--color-border);
   --panel: var(--color-surface);

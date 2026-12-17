@@ -93,8 +93,9 @@ These checks used an existing authorized session. They do not establish a fresh 
 
 ## Forest theme — 2026-12-17
 
-The default theme now uses pine-green surfaces, needle-green primary actions,
-resin-gold brand/focus accents and warm ivory text. The [visual direction](design/README.md#forest-palette-and-icon-intent)
+This earlier palette was superseded by the copper/aquamarine refinement below.
+It used pine-green surfaces, needle-green primary actions,
+resin-gold brand/focus accents and warm ivory text. The [visual direction](design/README.md#copper-aquamarine-palette-and-icon-intent)
 owns the palette and icon rules; older screenshots and contrast tables above are
 historical. Source Sans 3 and Source Serif 4 remain self-hosted.
 
@@ -115,3 +116,21 @@ the complete rerun passed all 70 application, demo-login and restart journeys.
 Production and Storybook builds passed. Independent design and implementation
 reviews found no remaining actionable issues. No hosted deployment, live data change or
 repeat of the earlier supplementary axe audit is implied.
+
+## Copper aquamarine refinement — 2026-12-17
+
+The approved adaptation of Figma scheme #14 replaces the green page and badge
+fills with neutral dark gray. Terracotta primary actions contrast with aquamarine
+links/selection; outlined secondary buttons stay neutral. The logo and favicon
+share a pale copper-gold ring and aquamarine tree. Existing illustrated icon
+colors and self-hosted fonts remain. [Visual direction](design/README.md#copper-aquamarine-palette-and-icon-intent)
+owns the palette and roles.
+
+Lint, formatting, application and Storybook typechecks/builds, 52 component checks
+and all 70 application/demo/restart journeys passed. The formatting check initially
+flagged the renamed screenshot test; formatting it resolved that check. Rendered
+desktop and 375px previews and a populated application queue were inspected.
+Computed contrast includes body/page 15.11:1, muted/hover 6.53:1, links/hover 5.92:1,
+primary-button text 5.68:1 and control-border/hover 4.14:1. These verify readability;
+visual hierarchy is also assessed in the rendered page. No server behavior, data,
+or deployment changed.

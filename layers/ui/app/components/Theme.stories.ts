@@ -8,7 +8,7 @@ import Notice from './Notice.vue'
 const meta = { title: 'UI/Theme' } satisfies Meta
 export default meta
 
-export const Forest: StoryObj<typeof meta> = {
+export const CopperAquamarine: StoryObj<typeof meta> = {
   render: () => ({
     components: { Brand, Button, Badge, Icon, Notice },
     template: `

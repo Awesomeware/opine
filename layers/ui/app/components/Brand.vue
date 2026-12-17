@@ -28,10 +28,10 @@
 svg {
   width: 35px;
   height: 40px;
-  color: var(--color-secondary);
+  color: var(--color-brand);
   margin-right: 1px;
 }
 path {
-  fill: var(--color-primary);
+  fill: var(--color-secondary);
 }
 </style>

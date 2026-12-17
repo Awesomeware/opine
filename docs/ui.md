@@ -91,10 +91,11 @@ Set shared colors, font families and weights in `layers/ui/app/assets/css/tokens
 components consume these semantic roles through scoped styles. `base.css` applies
 them to document headings, native controls, links, buttons and keyboard focus.
 
-- `--color-primary` is fresh needle green; `--color-accent` and action tokens derive from it for links, primary actions and selected filter underlines. `--color-selected-background` supplies a green selection tint.
-- `--color-secondary` is warm resin gold for the logo ring, keyboard focus and private review emphasis. The logo tree uses primary green.
-- `--color-official` is cool teal, paired with `--color-official-background` for labelled official response headings and accents. Keep ordinary reactions neutral.
-- Background, surface and control tokens provide dark pine-green surfaces. Use text/muted-text tokens for readable hierarchy, and control-border/focus tokens for interactive boundaries. Exact palette values and design intent live in [visual direction](design/README.md#forest-palette-and-icon-intent).
+- `--color-primary` is terracotta, used by primary-action tokens. Primary button hover remains warm.
+- `--color-secondary` is readable aquamarine; `--color-accent` derives from it for links and selected controls. Selection uses a restrained blue-gray tint.
+- `--color-brand` is pale copper-gold for the logo ring, keyboard focus and private review emphasis. The logo tree uses secondary aquamarine.
+- `--color-official` and its background provide a labelled cool treatment for team responses. Keep ordinary reactions neutral.
+- Background, surface, controls and ordinary badges use neutral dark grays. Use text/muted-text tokens for readable hierarchy, and control-border/focus tokens for interactive boundaries. Exact palette values and design intent live in [visual direction](design/README.md#copper-aquamarine-palette-and-icon-intent).
 - `--font-body` uses Source Sans 3; `--font-heading` uses Source Serif 4. Normal, semibold and bold weight tokens provide hierarchy without adding unrelated colors. Variable upright and italic WOFF2 files and their licenses live in [the fonts directory](../layers/ui/app/assets/fonts/README.md). Both builds bundle these local assets; no font service or runtime download dependency is needed.
 
 Use semantic tokens instead of copying palette values into components. The standalone
