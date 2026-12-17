@@ -312,12 +312,12 @@ test('semantic theme colors retain readable text and distinguish controls and fo
       ['planned-text', 'planned-background', 4.5],
     ]
     const surfaces = ['background', 'surface', 'control', 'control-hover']
+    // Badges use their dedicated foreground/background pair, checked above.
     const readingSurfaces = [
       ...surfaces,
       'selected-background',
       'official-background',
       'notice-background',
-      'badge-background',
     ]
     for (const background of readingSurfaces) {
       pairs.push(
@@ -611,4 +611,19 @@ test('copper aquamarine theme reflows on desktop and narrow screens', async ({
       fullPage: true,
     })
   }
+})
+
+test('inline filters keep choices visible when selecting and clearing with the keyboard', async ({
+  page,
+}) => {
+  await page.goto(story('ui-multiselectfilter--inline'))
+  const choice = page.getByRole('checkbox', { name: 'Gameplay', exact: true })
+  await expect(choice).toBeVisible()
+  await choice.focus()
+  await choice.press('Space')
+  await expect(choice).toBeChecked()
+  await page.getByRole('button', { name: 'Clear tags' }).click()
+  await expect(choice).not.toBeChecked()
+  await expect(choice).toBeFocused()
+  await expect(choice).toBeVisible()
 })

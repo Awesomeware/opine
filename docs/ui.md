@@ -87,15 +87,34 @@ Scoped styles prevent a component's selectors from leaking outward, but global C
 
 ## Theme foundations
 
-Set shared colors, font families and weights in `layers/ui/app/assets/css/tokens.css`;
-components consume these semantic roles through scoped styles. `base.css` applies
-them to document headings, native controls, links, buttons and keyboard focus.
+Colors live in two complete, independent palettes:
+`layers/ui/app/assets/css/themes/light.css` and `themes/dark.css`. Each defines all
+of its own `--light-color-*` or `--dark-color-*` values; aliases may refer only to
+that same palette. Neither palette inherits from the other. Shared `tokens.css`
+maps semantic `--color-*` roles to the active palette using CSS `light-dark()` and
+owns common font families, weights, spacing and radii. Components consume the
+semantic roles through scoped styles; `base.css` applies document defaults.
 
-- `--color-primary` is terracotta, used by primary-action tokens. Primary button hover remains warm.
+The header's Appearance selector offers System (default), Light and Dark. CSS
+`color-scheme` follows device changes in System mode and styles native controls.
+Explicit choices override the device. `opine-appearance` stores only the enum in a
+host-only, one-year cookie (`Path=/`, `SameSite=Lax`, `Secure` on HTTPS). It is
+JavaScript-readable because this is a client-rendered SPA; no account or database
+setting is involved. `public/appearance.js` runs synchronously in the head to apply
+the validated cookie before app startup; missing, invalid or blocked cookies use
+System. `AppearanceControl` applies subsequent selections even when cookie writes
+are blocked. No cross-tab synchronization is promised.
+
+`AppearanceSelect` is the runtime-independent native select; the root application
+owns persistence. Storybook's Appearance toolbar previews either palette. Browser
+checks cover both themes' contrast, complete token sets and independent overrides,
+as well as cookie persistence, system changes, keyboard selection and pre-app setup.
+
+- `--color-primary` is orange in dark mode and a deeper orange in light mode. Primary-action tokens supply contrasting labels, borders and hover colors for each palette.
 - `--color-secondary` is readable aquamarine; `--color-accent` derives from it for links and selected controls. Selection uses a restrained blue-gray tint.
-- `--color-brand` is pale copper-gold for the logo ring, keyboard focus and private review emphasis. The logo tree uses its own `--color-brand-tree` green, independent of navigation accents.
+- `--color-brand` makes the dark logo ring match primary actions; dark keyboard focus and private review emphasis retain pale copper-gold. Light mode uses deep olive for these roles. The logo tree uses its own `--color-brand-tree` green, independent of navigation accents.
 - `--color-official` and its background provide a labelled cool treatment for team responses. Keep ordinary reactions neutral.
-- Background, surface, controls and ordinary badges use neutral dark grays. Use text/muted-text tokens for readable hierarchy, and control-border/focus tokens for interactive boundaries. Exact palette values and design intent live in [visual direction](design/README.md#copper-aquamarine-palette-and-icon-intent).
+- Dark backgrounds, panels and controls use neutral grays; ordinary badges use deep pine. Use text/muted-text tokens for readable hierarchy, and control-border/focus tokens for interactive boundaries. Exact palette values and design intent live in [visual direction](design/README.md#copper-aquamarine-palette-and-icon-intent).
 - `--font-body` uses Source Sans 3; `--font-heading` uses Source Serif 4. Normal, semibold and bold weight tokens provide hierarchy without adding unrelated colors. Variable upright and italic WOFF2 files and their licenses live in [the fonts directory](../layers/ui/app/assets/fonts/README.md). Both builds bundle these local assets; no font service or runtime download dependency is needed.
 
 Use semantic tokens instead of copying palette values into components. The standalone
@@ -112,6 +131,8 @@ Buttons, status badges, and notices now use `Button`, `Badge`, and `Notice` in t
 The [approved visual direction](design/README.md) now drives the shared theme, application shell, feedback list, and discussion. `Brand` owns the SVG wordmark; `Icon` provides the small decorative symbols used by actions and contribution types. `Button` supports primary, quiet, and underline-style filter variants; filter buttons retain `aria-pressed` rather than claiming tab semantics. `FeedbackResponseIndicator` presents the public Official response link without exposing internal review state.
 
 `FilterToolbar` is a native form shared by the public feed and manager queue. Its default slot holds `.field` wrappers (`.field--wide` for search), with `actions` and optional `help` slots. It owns padding and responsive layout, prevents native navigation, and emits `submit`; callers own control labels, values and applying filters. `FeedbackReviewFilters` supplies the domain-specific label filters and sorting controls without API or authentication dependencies. Both have interactive stories.
+
+The public feed and header share a 1440px desktop shell. At 1100px and wider, the feed places filters in a 280px left sidebar; below that they sit above results, with a collapsible Filters button on phones. Feed descriptions remain bounded to 85ch. `FilterToolbar` supports this sidebar layout, and `MultiSelectFilter` supports inline checkbox groups without popovers. Manager filters keep their compact presentation.
 
 `MultiSelectFilter` supplies the compact topic and intent filters in both lists. `FeedbackDiscoveryFilters` composes those controls with text search for public and manager lists. A native disclosure contains labeled checkboxes, a selection count, matching help and a clear action. Escape and clearing close it and restore focus to its summary; moving focus or clicking outside dismisses it. Selection remains a draft until the enclosing toolbar is applied; an empty selection means all topics, and multiple selections match any selected topic. Disabled catalogs prevent new selections while preserving the clear action. Stories cover multiple, empty, unavailable and unknown selections.
 

@@ -1,4 +1,8 @@
+@import './themes/light.css';
+@import './themes/dark.css';
+
 :root {
+  color-scheme: light dark;
   --font-body: 'Source Sans 3', Arial, Helvetica, sans-serif;
   --font-heading: 'Source Serif 4', Georgia, 'Times New Roman', serif;
   --font-weight-normal: 400;
@@ -6,48 +10,96 @@
   --font-weight-bold: 700;
 
   /* Scheme 14: neutral reading surfaces, warm actions, cool navigation accents. */
-  --color-primary: #d6794d;
-  --color-secondary: #91bdc3;
-  --color-brand: #dcaa89;
-  --color-brand-tree: #79b878;
-  --color-text: #f5f0e9;
-  --color-text-muted: #c1beb8;
-  --color-background: #191c1e;
-  --color-surface: #24292c;
-  --color-border: #464e52;
-  --color-accent: var(--color-secondary);
-  --color-selected-background: #263c43;
-  --color-error-border: #f0948c;
-  --color-error: #ffbbb4;
-  --color-focus: var(--color-brand);
-  --color-control: #1d2225;
-  --color-control-hover: #30373b;
-  --color-control-border: #8d999e;
-  --color-action-start: var(--color-primary);
-  --color-action-end: var(--color-primary);
-  --color-action-border: var(--color-primary);
-  --color-action-hover: #e59168;
-  --color-on-action: #21150f;
-  --color-badge-text: #e3dfda;
-  --color-badge-background: #34383b;
-  --color-badge-border: transparent;
-  --color-review-text: var(--color-brand);
-  --color-review-background: #3c302a;
-  --color-planned-text: var(--color-brand);
-  --color-planned-background: var(--color-review-background);
-  --color-official: #74d6cc;
-  --color-official-background: #25383e;
-  --color-notice-background: #332d27;
-  --color-notice-border: #bd967a;
+  --color-primary: light-dark(var(--light-color-primary), var(--dark-color-primary));
+  --color-secondary: light-dark(var(--light-color-secondary), var(--dark-color-secondary));
+  --color-brand: light-dark(var(--light-color-brand), var(--dark-color-brand));
+  --color-brand-tree: light-dark(var(--light-color-brand-tree), var(--dark-color-brand-tree));
+  --color-text: light-dark(var(--light-color-text), var(--dark-color-text));
+  --color-text-muted: light-dark(var(--light-color-text-muted), var(--dark-color-text-muted));
+  --color-background: light-dark(var(--light-color-background), var(--dark-color-background));
+  --color-surface: light-dark(var(--light-color-surface), var(--dark-color-surface));
+  --color-border: light-dark(var(--light-color-border), var(--dark-color-border));
+  --color-accent: light-dark(var(--light-color-accent), var(--dark-color-accent));
+  --color-selected-background: light-dark(
+    var(--light-color-selected-background),
+    var(--dark-color-selected-background)
+  );
+  --color-error-border: light-dark(var(--light-color-error-border), var(--dark-color-error-border));
+  --color-error: light-dark(var(--light-color-error), var(--dark-color-error));
+  --color-focus: light-dark(var(--light-color-focus), var(--dark-color-focus));
+  --color-control: light-dark(var(--light-color-control), var(--dark-color-control));
+  --color-control-hover: light-dark(
+    var(--light-color-control-hover),
+    var(--dark-color-control-hover)
+  );
+  --color-control-border: light-dark(
+    var(--light-color-control-border),
+    var(--dark-color-control-border)
+  );
+  --color-action-start: light-dark(var(--light-color-action-start), var(--dark-color-action-start));
+  --color-action-end: light-dark(var(--light-color-action-end), var(--dark-color-action-end));
+  --color-action-border: light-dark(
+    var(--light-color-action-border),
+    var(--dark-color-action-border)
+  );
+  --color-action-hover: light-dark(var(--light-color-action-hover), var(--dark-color-action-hover));
+  --color-on-action: light-dark(var(--light-color-on-action), var(--dark-color-on-action));
+  --color-badge-text: light-dark(var(--light-color-badge-text), var(--dark-color-badge-text));
+  --color-badge-background: light-dark(
+    var(--light-color-badge-background),
+    var(--dark-color-badge-background)
+  );
+  --color-badge-border: light-dark(var(--light-color-badge-border), var(--dark-color-badge-border));
+  --color-review-text: light-dark(var(--light-color-review-text), var(--dark-color-review-text));
+  --color-review-background: light-dark(
+    var(--light-color-review-background),
+    var(--dark-color-review-background)
+  );
+  --color-planned-text: light-dark(var(--light-color-planned-text), var(--dark-color-planned-text));
+  --color-planned-background: light-dark(
+    var(--light-color-planned-background),
+    var(--dark-color-planned-background)
+  );
+  --color-official: light-dark(var(--light-color-official), var(--dark-color-official));
+  --color-official-background: light-dark(
+    var(--light-color-official-background),
+    var(--dark-color-official-background)
+  );
+  --color-notice-background: light-dark(
+    var(--light-color-notice-background),
+    var(--dark-color-notice-background)
+  );
+  --color-notice-border: light-dark(
+    var(--light-color-notice-border),
+    var(--dark-color-notice-border)
+  );
 
   /* Illustrative accents, never the only indication of type or state. */
-  --color-icon-lightbulb: #f4d477;
-  --color-icon-lightbulb-fill: #675326;
-  --color-icon-book: #e6a4b4;
-  --color-icon-book-cover: #633344;
-  --color-icon-experience: #b0d5a5;
-  --color-icon-discussion: #9dc9ed;
-  --color-icon-perspective: #c7b5ee;
+  --color-icon-lightbulb: light-dark(
+    var(--light-color-icon-lightbulb),
+    var(--dark-color-icon-lightbulb)
+  );
+  --color-icon-lightbulb-fill: light-dark(
+    var(--light-color-icon-lightbulb-fill),
+    var(--dark-color-icon-lightbulb-fill)
+  );
+  --color-icon-book: light-dark(var(--light-color-icon-book), var(--dark-color-icon-book));
+  --color-icon-book-cover: light-dark(
+    var(--light-color-icon-book-cover),
+    var(--dark-color-icon-book-cover)
+  );
+  --color-icon-experience: light-dark(
+    var(--light-color-icon-experience),
+    var(--dark-color-icon-experience)
+  );
+  --color-icon-discussion: light-dark(
+    var(--light-color-icon-discussion),
+    var(--dark-color-icon-discussion)
+  );
+  --color-icon-perspective: light-dark(
+    var(--light-color-icon-perspective),
+    var(--dark-color-icon-perspective)
+  );
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -62,4 +114,12 @@
   --muted: var(--color-text-muted);
   --border: var(--color-border);
   --panel: var(--color-surface);
+}
+
+:root[data-appearance='light'] {
+  color-scheme: light;
+}
+
+:root[data-appearance='dark'] {
+  color-scheme: dark;
 }

@@ -19,6 +19,13 @@ Implementation status and the agreed sequence live in [the implementation checkl
 - V1-S05: Community managers handle official responses and basic moderation in v1. Administrators manage access and installation settings. There is no separate curator or volunteer moderator role in this version.
 - V1-S06: Fit alongside the community's existing Discord through Discord sign-in and ordinary links. Discord bots, automatic cross-posting, and migration of existing conversations are not required.
 
+## Appearance
+
+Visitors and members can choose System, Light or Dark appearance without signing in.
+System is the default and follows the device preference. The browser remembers an
+explicit selection across visits. Each palette is independently customizable and
+must maintain readable text, controls and status indicators.
+
 ## Access and roles
 
 - V1-F01: Visitors shall be able to browse, search, and read public feedback, comments, and official responses without signing in.

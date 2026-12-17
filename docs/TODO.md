@@ -1,5 +1,7 @@
 # Implementation checklist
 
+- [x] Add independent light/dark palettes and a cookie-backed System / Light / Dark preference. Verified both palettes, contrast, pre-app initialization, blocked cookies, persistence, keyboard controls and responsive layouts locally. See [theme foundations](ui.md#theme-foundations).
+
 - [x] Apply the [copper/aquamarine theme and icon palette](design/README.md#copper-aquamarine-palette-and-icon-intent), with readable contrast and desktop/narrow verification. See [local evidence](release-acceptance.md#copper-aquamarine-refinement--2026-12-17).
 
 - [x] Independent paginated Official responses above Community feedback, with compact multi-select opinion filters and chronological mixed-type opinions. Verified locally, including response links, keyboard pagination, empty filters and publication recovery.

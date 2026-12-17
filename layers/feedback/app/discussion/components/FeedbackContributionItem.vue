@@ -40,30 +40,36 @@ async function saved(comment: FeedbackComment) {
       <span class="author-initial" aria-hidden="true">
         {{ comment.author.name.trim().slice(0, 1).toUpperCase() }}
       </span>
-      <strong>{{ comment.author.name }}</strong>
-      <span class="contribution-label">
-        <FeedbackContributionIcon v-if="comment.type" :type="comment.type" />
-        {{ comment.type === 'discussion' ? 'Discussion' : contributionLabels[comment.type] }}
-      </span>
-      <time :datetime="comment.createdAt" :title="new Date(comment.createdAt).toLocaleString()">
-        {{
-          new Date(comment.createdAt).toLocaleTimeString('en-GB', {
-            hour: '2-digit',
-            minute: '2-digit',
-            hourCycle: 'h23',
-          })
-        }}
-        @
-        {{
-          new Date(comment.createdAt).toLocaleDateString('en-GB', {
-            month: 'short',
-            day: 'numeric',
-          })
-        }}
-      </time>
-      <span v-if="comment.editedAt" :title="new Date(comment.editedAt).toLocaleString()">
-        Edited
-      </span>
+      <div class="author-details">
+        <div class="author-heading">
+          <strong>{{ comment.author.name }}</strong>
+          <span v-if="comment.type !== 'discussion'" class="contribution-label">
+            <FeedbackContributionIcon v-if="comment.type" :type="comment.type" />
+            {{ contributionLabels[comment.type] }}
+          </span>
+        </div>
+        <div class="comment-timestamp">
+          <time :datetime="comment.createdAt" :title="new Date(comment.createdAt).toLocaleString()">
+            {{
+              new Date(comment.createdAt).toLocaleTimeString('en-GB', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hourCycle: 'h23',
+              })
+            }}
+            @
+            {{
+              new Date(comment.createdAt).toLocaleDateString('en-GB', {
+                month: 'short',
+                day: 'numeric',
+              })
+            }}
+          </time>
+          <span v-if="comment.editedAt" :title="new Date(comment.editedAt).toLocaleString()">
+            Edited
+          </span>
+        </div>
+      </div>
     </header>
     <FeedbackCommentEditor
       v-if="editing && owner"
@@ -118,8 +124,17 @@ async function saved(comment: FeedbackComment) {
   color: var(--color-text);
   font-weight: var(--font-weight-semibold);
 }
-.comment-header time {
-  margin-left: auto;
+.author-details {
+  min-width: 0;
+}
+.author-heading,
+.comment-timestamp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.comment-timestamp {
   color: var(--color-text-muted);
   font-size: 0.75rem;
 }

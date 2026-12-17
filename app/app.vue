@@ -29,7 +29,10 @@ watch(
         <span v-if="community" class="community-name">{{ community.name }}</span>
       </div>
       <FeedbackNavigation />
-      <AuthControls />
+      <div class="header-controls">
+        <AppearanceControl />
+        <AuthControls />
+      </div>
     </header>
     <NuxtPage />
     <footer class="site-footer">
@@ -57,11 +60,20 @@ watch(
   display: flex;
   align-items: center;
   gap: 40px;
-  max-width: 1180px;
+  max-width: 1440px;
   min-height: 76px;
   margin: auto;
   padding: 0 28px;
   border-bottom: 1px solid var(--color-border);
+}
+.header-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-left: auto;
+  min-width: 0;
 }
 .brand {
   display: inline-flex;
@@ -82,7 +94,7 @@ watch(
   overflow-wrap: anywhere;
 }
 .site-footer {
-  max-width: 1124px;
+  max-width: 1384px;
   margin: 0 auto;
   text-align: center;
   color: var(--color-text-muted);
@@ -119,6 +131,10 @@ watch(
     flex-wrap: wrap;
     gap: 12px 20px;
     padding: 12px 20px 0;
+  }
+  .header-controls {
+    gap: 8px;
+    flex: 1 1 220px;
   }
   .site-header :deep(nav) {
     order: 3;

@@ -94,6 +94,7 @@ h2 :slotted(a:focus-visible) {
   text-decoration: underline;
 }
 .row-excerpt {
+  max-width: 85ch;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

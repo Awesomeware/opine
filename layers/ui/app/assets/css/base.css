@@ -32,7 +32,6 @@
 
 /* Document defaults shared by the application and isolated component stories. */
 :root {
-  color-scheme: dark;
   font-family: var(--font-body);
   color: var(--color-text);
   background: var(--color-background);
@@ -171,6 +170,7 @@ textarea {
   cursor: wait;
 }
 .ui-button-primary {
+  border-radius: 6px;
   background: var(--color-action-start);
   border-color: var(--color-action-border);
   color: var(--color-on-action);

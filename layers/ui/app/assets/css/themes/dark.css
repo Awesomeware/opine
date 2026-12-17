@@ -1,0 +1,43 @@
+/* Complete dark palette. Aliases refer only to this palette. */
+:root {
+  --dark-color-primary: #d6794d;
+  --dark-color-secondary: #91bdc3;
+  --dark-color-brand: #d6794d;
+  --dark-color-brand-tree: #79b878;
+  --dark-color-text: #f5f0e9;
+  --dark-color-text-muted: #c1beb8;
+  --dark-color-background: #191c1e;
+  --dark-color-surface: #24292c;
+  --dark-color-border: #464e52;
+  --dark-color-accent: var(--dark-color-secondary);
+  --dark-color-selected-background: #263c43;
+  --dark-color-error-border: #f0948c;
+  --dark-color-error: #ffbbb4;
+  --dark-color-focus: #dcaa89;
+  --dark-color-control: #1d2225;
+  --dark-color-control-hover: #30373b;
+  --dark-color-control-border: #8d999e;
+  --dark-color-action-start: var(--dark-color-primary);
+  --dark-color-action-end: var(--dark-color-primary);
+  --dark-color-action-border: var(--dark-color-primary);
+  --dark-color-action-hover: #e59168;
+  --dark-color-on-action: #21150f;
+  --dark-color-badge-text: #e3dfda;
+  --dark-color-badge-background: #1c4018;
+  --dark-color-badge-border: transparent;
+  --dark-color-review-text: #dcaa89;
+  --dark-color-review-background: #3c302a;
+  --dark-color-planned-text: var(--dark-color-review-text);
+  --dark-color-planned-background: var(--dark-color-review-background);
+  --dark-color-official: #74d6cc;
+  --dark-color-official-background: #25383e;
+  --dark-color-notice-background: #332d27;
+  --dark-color-notice-border: #bd967a;
+  --dark-color-icon-lightbulb: #f4d477;
+  --dark-color-icon-lightbulb-fill: #675326;
+  --dark-color-icon-book: #e6a4b4;
+  --dark-color-icon-book-cover: #633344;
+  --dark-color-icon-experience: #b0d5a5;
+  --dark-color-icon-discussion: #9dc9ed;
+  --dark-color-icon-perspective: #c7b5ee;
+}

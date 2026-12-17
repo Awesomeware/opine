@@ -117,9 +117,7 @@ test('public browsing combines filters, loads more, and handles empty and missin
     }
     await createFeedbackPost({ authorId: member.user.id, title: 'Unrelated untagged feedback' })
     await page.goto(`/feedback?topics=${encodeURIComponent(tag.id)}`)
-    await page.locator('summary[aria-label^="Topics:"]').click()
     await expect(page.getByRole('checkbox', { name: tag.name, exact: true })).toBeChecked()
-    await page.locator('summary[aria-label^="Topics:"]').click()
     await expect(page.locator('article.post-row')).toHaveCount(20)
     const more = page.getByRole('button', { name: 'Load more feedback' })
     await more.focus()
@@ -144,6 +142,7 @@ test('public browsing combines filters, loads more, and handles empty and missin
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
+    await page.getByRole('button', { name: /^Filters/ }).click()
     await page.getByLabel('Search feedback').fill('no matching experience')
     await page.getByRole('button', { name: 'Apply filters' }).click()
     await expect(page.getByRole('heading', { name: 'No feedback found' })).toBeVisible()
@@ -323,9 +322,6 @@ test('public multi-tag filters match either tag and survive history, reload and 
     await page.goto(`/feedback?topics=${encodeURIComponent(first.id)}`)
     const rows = page.locator('article.post-row')
     await expect(rows).toHaveCount(2)
-    const disclosure = page.locator('summary[aria-label^="Topics:"]')
-    await disclosure.focus()
-    await disclosure.press('Enter')
     const firstOption = page.getByLabel(first.name, { exact: true })
     const secondOption = page.getByLabel(second.name, { exact: true })
     await secondOption.focus()
@@ -344,11 +340,11 @@ test('public multi-tag filters match either tag and survive history, reload and 
     await expect(secondOption).toBeChecked()
     await page.reload()
     await expect(rows).toHaveCount(3)
-    await disclosure.click()
     await expect(firstOption).toBeChecked()
     await expect(secondOption).toBeChecked()
     await page.getByRole('button', { name: 'Clear topics', exact: true }).click()
-    await expect(disclosure).toHaveText(/All topics/)
+    await expect(firstOption).not.toBeChecked()
+    await expect(secondOption).not.toBeChecked()
     await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
     await expect(
       page.getByRole('link', { name: 'Neither selected tag', exact: true }),
@@ -416,4 +412,41 @@ test('public resource links reject internal UUIDs', async ({ page, request }) =>
     await database.delete(feedbackPost).where(eq(feedbackPost.id, post.id))
     await member.cleanup()
   }
+})
+
+test('feed uses a desktop sidebar and preserves filters through the mobile disclosure', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.goto('/feedback')
+  const filters = page.getByRole('search', { name: 'Filter feedback' })
+  const results = page.getByRole('region', { name: 'Feedback results' })
+  await expect(filters).toBeVisible()
+  const sidebarBox = await filters.boundingBox()
+  const resultsBox = await results.boundingBox()
+  expect(sidebarBox!.width).toBe(280)
+  expect(resultsBox!.x).toBeGreaterThan(sidebarBox!.x + sidebarBox!.width)
+  expect((await page.getByRole('main').boundingBox())!.width).toBe(1440)
+  await page.screenshot({ path: testInfo.outputPath('feed-desktop.png'), fullPage: true })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const toggle = page.getByRole('button', { name: /^Filters/ })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(filters).not.toBeVisible()
+  await toggle.focus()
+  await toggle.press('Enter')
+  await expect(filters).toBeVisible()
+  const search = page.getByLabel('Search feedback')
+  await search.fill('remember this draft')
+  await toggle.click()
+  await expect(filters).not.toBeVisible()
+  await toggle.press('Space')
+  await expect(search).toHaveValue('remember this draft')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  await page.screenshot({ path: testInfo.outputPath('feed-mobile-filters.png'), fullPage: true })
+
+  await page.setViewportSize({ width: 900, height: 1000 })
+  await expect(filters).toBeVisible()
+  expect((await results.boundingBox())!.y).toBeGreaterThan((await filters.boundingBox())!.y)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(900)
 })

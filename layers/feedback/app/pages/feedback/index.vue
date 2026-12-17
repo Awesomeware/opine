@@ -13,6 +13,7 @@ import type {
 
 useHead({ title: 'Community feedback · Opine' })
 
+const filtersExpanded = ref(false)
 const route = useRoute()
 const query = computed(() => ({
   q: typeof route.query.q === 'string' ? route.query.q : '',
@@ -128,53 +129,82 @@ async function loadMore() {
       </div>
       <NuxtLink class="ui-button ui-button-primary" to="/feedback/new">Share feedback</NuxtLink>
     </div>
-    <FilterToolbar class="filters" role="search" @submit="applyFilters">
-      <FeedbackDiscoveryFilters
-        v-model:search="filters.q"
-        v-model:topics="filters.topics"
-        v-model:intents="filters.intents"
-        :available-topics="tags?.tags ?? []"
-        :unavailable="!!tagsError"
-      />
-      <template #actions>
-        <Button type="submit">Apply filters</Button>
-      </template>
-    </FilterToolbar>
-    <p v-if="tagsError" role="alert">Topics could not be loaded. You can still search feedback.</p>
-    <p class="list-caption">Newest feedback first</p>
-    <p v-if="pending" role="status">Loading feedback…</p>
-    <Notice v-else-if="error" as="div" role="alert">
-      <p>Unable to load feedback. Please try again.</p>
-      <Button type="button" @click="refresh()">Retry</Button>
-    </Notice>
-    <template v-else>
-      <div v-if="!posts.length" class="panel empty-state">
-        <h2>No feedback found</h2>
-        <p>Try another search or share your own feedback.</p>
-        <NuxtLink to="/feedback/new">Share feedback</NuxtLink>
-      </div>
-      <ol v-else ref="items" class="feedback-list">
-        <li v-for="post in posts" :key="post.id" tabindex="-1">
-          <FeedbackPostRow :post="post">
-            <template #title>
-              <NuxtLink :to="`/feedback/${post.publicId}`">{{ post.title }}</NuxtLink>
-            </template>
-          </FeedbackPostRow>
-        </li>
-      </ol>
-      <p v-if="moreError" role="alert">{{ moreError }}</p>
-      <div v-if="nextCursor" class="load-more">
-        <Button type="button" :busy="loadingMore" @click="loadMore">
-          {{ loadingMore ? 'Loading…' : 'Load more feedback' }}
+    <div class="feed-layout">
+      <aside class="feed-filters" aria-label="Feedback filters">
+        <Button
+          class="filter-toggle"
+          :aria-expanded="filtersExpanded"
+          aria-controls="feed-filter-panel"
+          @click="filtersExpanded = !filtersExpanded"
+        >
+          Filters{{
+            filters.topics.length + filters.intents.length
+              ? ` (${filters.topics.length + filters.intents.length})`
+              : ''
+          }}
         </Button>
-      </div>
-    </template>
+        <div id="feed-filter-panel" :class="{ 'filters-collapsed': !filtersExpanded }">
+          <FilterToolbar
+            class="filters"
+            sidebar
+            role="search"
+            aria-label="Filter feedback"
+            @submit="applyFilters"
+          >
+            <FeedbackDiscoveryFilters
+              v-model:search="filters.q"
+              v-model:topics="filters.topics"
+              v-model:intents="filters.intents"
+              :available-topics="tags?.tags ?? []"
+              :unavailable="!!tagsError"
+              inline
+            />
+            <template #actions>
+              <Button type="submit" variant="primary">Apply filters</Button>
+            </template>
+          </FilterToolbar>
+          <p v-if="tagsError" role="alert">
+            Topics could not be loaded. You can still search feedback.
+          </p>
+        </div>
+      </aside>
+      <section class="feed-results" aria-label="Feedback results">
+        <p class="list-caption">Newest feedback first</p>
+        <p v-if="pending" role="status">Loading feedback…</p>
+        <Notice v-else-if="error" as="div" role="alert">
+          <p>Unable to load feedback. Please try again.</p>
+          <Button type="button" @click="refresh()">Retry</Button>
+        </Notice>
+        <template v-else>
+          <div v-if="!posts.length" class="panel empty-state">
+            <h2>No feedback found</h2>
+            <p>Try another search or share your own feedback.</p>
+            <NuxtLink to="/feedback/new">Share feedback</NuxtLink>
+          </div>
+          <ol v-else ref="items" class="feedback-list">
+            <li v-for="post in posts" :key="post.id" tabindex="-1">
+              <FeedbackPostRow :post="post">
+                <template #title>
+                  <NuxtLink :to="`/feedback/${post.publicId}`">{{ post.title }}</NuxtLink>
+                </template>
+              </FeedbackPostRow>
+            </li>
+          </ol>
+          <p v-if="moreError" role="alert">{{ moreError }}</p>
+          <div v-if="nextCursor" class="load-more">
+            <Button type="button" :busy="loadingMore" @click="loadMore">
+              {{ loadingMore ? 'Loading…' : 'Load more feedback' }}
+            </Button>
+          </div>
+        </template>
+      </section>
+    </div>
   </main>
 </template>
 
 <style scoped>
 .content-column {
-  max-width: 1040px;
+  max-width: 1440px;
   padding-top: 34px;
 }
 .page-heading {
@@ -185,13 +215,39 @@ h1 {
   margin: 0;
   font-size: clamp(1.7rem, 3vw, 2.15rem);
 }
-.filters {
-  margin-bottom: 20px;
+.feed-layout {
+  display: grid;
+  gap: 28px;
+}
+.feed-filters,
+.feed-results {
+  min-width: 0;
+}
+.filter-toggle {
+  display: none;
+}
+@media (min-width: 1100px) {
+  .feed-layout {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 36px;
+    align-items: start;
+  }
+}
+@media (max-width: 650px) {
+  .filter-toggle {
+    display: inline-flex;
+  }
+  #feed-filter-panel {
+    margin-top: 12px;
+  }
+  .filters-collapsed {
+    display: none;
+  }
 }
 .list-caption {
   color: var(--color-text-muted);
   font-size: 0.75rem;
-  margin-bottom: 8px;
+  margin: 0 0 8px;
 }
 .feedback-list {
   list-style: none;

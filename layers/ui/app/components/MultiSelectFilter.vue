@@ -8,6 +8,7 @@ const props = defineProps<{
   emptyLabel: string
   clearLabel: string
   help: string
+  inline?: boolean
   disabled?: boolean
 }>()
 const model = defineModel<string[]>({ required: true })
@@ -28,6 +29,10 @@ function close() {
   }
 }
 function clear() {
+  // Inline clear actions disappear when empty; keep keyboard focus in the group.
+  if (props.inline) {
+    disclosure.value?.querySelector('input')?.focus()
+  }
   model.value = []
   close()
 }
@@ -58,10 +63,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="multi-select-filter">
-    <span :id="`${id}-label`" class="filter-label">{{ label }}</span>
-    <details ref="disclosure" @keydown.esc.prevent.stop="close">
-      <summary ref="summary" :aria-label="`${label}: ${selection}`">
+  <div class="multi-select-filter" :class="{ 'multi-select-filter--inline': inline }">
+    <span v-if="!inline" :id="`${id}-label`" class="filter-label">{{ label }}</span>
+    <component :is="inline ? 'div' : 'details'" ref="disclosure" @keydown.esc.prevent.stop="close">
+      <summary v-if="!inline" ref="summary" :aria-label="`${label}: ${selection}`">
         <span>{{ selection }}</span>
       </summary>
       <!-- Keep label pointer focus inside until native activation focuses its checkbox. -->
@@ -88,9 +93,11 @@ onBeforeUnmount(() => {
             No options available.
           </p>
         </fieldset>
-        <Button :disabled="!model.length" @click="clear">{{ clearLabel }}</Button>
+        <Button v-if="!inline || model.length" :disabled="!model.length" @click="clear">
+          {{ clearLabel }}
+        </Button>
       </div>
-    </details>
+    </component>
   </div>
 </template>
 
@@ -133,6 +140,31 @@ summary span {
   border-radius: var(--radius-panel);
   background: var(--color-surface);
   box-shadow: 0 8px 24px #0005;
+}
+.multi-select-filter--inline .filter-options {
+  position: static;
+  width: auto;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.multi-select-filter--inline .choices {
+  max-height: 200px;
+  gap: 0;
+  margin-top: 8px;
+  scrollbar-gutter: stable;
+  border-block: 1px solid var(--color-border);
+}
+.multi-select-filter--inline .choices label {
+  padding: 4px 0;
+}
+.multi-select-filter--inline .field-help {
+  margin: 0;
+}
+.multi-select-filter--inline fieldset {
+  margin-bottom: 0;
 }
 fieldset {
   border: 0;

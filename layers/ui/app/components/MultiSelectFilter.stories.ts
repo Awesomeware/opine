@@ -34,3 +34,5 @@ export const MultipleSelected: Story = { args: { modelValue: ['gameplay', 'ui'] 
 export const Unavailable: Story = { args: { disabled: true, modelValue: ['gameplay'] } }
 export const Empty: Story = { args: { options: [] } }
 export const UnknownSelection: Story = { args: { modelValue: ['removed'] } }
+
+export const Inline: Story = { args: { inline: true } }

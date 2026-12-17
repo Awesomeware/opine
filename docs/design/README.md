@@ -15,25 +15,40 @@ The approved [mockup](feedback-direction.png) is the visual reference for the fe
 
 ## Copper aquamarine palette and icon intent
 
-Adapt [Figma scheme #14, Copper aquamarine dream](https://www.figma.com/resource-library/website-color-schemes/) for a dark reading interface. Keep most of the page neutral; use the warm/cool pairing to distinguish primary actions from navigation. Do not spread the brand hue across backgrounds, badges and every control.
+Adapt [Figma scheme #14, Copper aquamarine dream](https://www.figma.com/resource-library/website-color-schemes/) for a dark reading interface. Keep most of the page neutral. The dark theme uses orange primary actions and a matching logo ring, with deep pine ordinary badges; panels and the filter sidebar remain neutral gray. Copper-gold focus and aquamarine navigation retain distinct roles.
 
 | Role                      | Color                  | Intent                                                            |
 | ------------------------- | ---------------------- | ----------------------------------------------------------------- |
 | Page / raised surface     | `#191c1e` / `#24292c`  | Near-neutral dark gray; content stays dominant.                   |
-| Primary action            | `#d6794d`              | Terracotta buttons with dark readable labels.                     |
+| Primary action            | `#d6794d`              | Orange buttons with dark labels and matching borders.             |
 | Secondary / links         | `#91bdc3`              | A lighter aquamarine adaptation for readable links and selection. |
-| Brand ring / focus        | `#dcaa89`              | Pale copper-gold; focus remains distinct from selection.          |
+| Brand ring / focus        | `#d6794d` / `#dcaa89`  | Ring matches primary actions; keyboard focus stays copper-gold.   |
 | Reading / supporting text | `#f5f0e9` / `#c1beb8`  | Ivory and neutral warm gray.                                      |
-| Topic / intent badges     | `#e3dfda` on `#34383b` | Quiet neutral labels, without green fills.                        |
+| Topic / intent badges     | `#e3dfda` on `#1c4018` | Deep pine accents with readable light labels.                     |
 | Official communication    | `#74d6cc` on `#25383e` | Brighter teal accents, always accompanied by an explicit label.   |
 
-The original scheme’s deep blue-green `#30525c` and aquamarine `#4c848d` inform the cool side; lighter and darker adaptations serve text and surface contrast. The palette’s terracotta `#d6794d` and pale copper `#dcaa89` remain exact source colors. Primary actions have warm fills; secondary buttons remain neutral and outlined. Readability and the warm/cool visual hierarchy are separate checks.
+The original scheme’s deep blue-green `#30525c` and aquamarine `#4c848d` inform the cool side; lighter and darker adaptations serve text and surface contrast. Pale copper `#dcaa89` remains the dark theme’s focus and private review color. Orange `#d6794d` fills primary actions and the logo ring, with hover `#e59168`; badges use deep pine `#1c4018`. Share feedback and Apply filters both use the primary action treatment, with softly rounded corners and no contrasting outline. Secondary buttons remain neutral and outlined. Readability and the warm/cool visual hierarchy are separate checks.
 
 Icons are small illustrations within this restrained palette. Opinions and suggestions use a lit yellow bulb; Context uses a burgundy book with a light rose outline; Same experience uses a sage speech bubble; Discussion uses blue overlapping bubbles; Different view uses lavender scales. Dark bulb/book fills are decorative, with high-contrast outlines. Utility symbols and both thumbs remain neutral so a contrasting opinion never looks like an error. Topic emoji retain their natural colors. Never use icon hue alone to communicate type, selection or status.
 
 Keep Source Sans 3 at normal weight for reading, semibold for labels and authors, and bold for titles and selection. Source Serif 4 distinguishes section headings and the wordmark. Keep body line height at 1.5 and multiline input at 1.65; use lighter text rather than thin font weights for secondary hierarchy. Fonts remain self-hosted.
 
 The shared [theme story](../../layers/ui/app/components/Theme.stories.ts) shows typography, actions, icons and form states using production components. Tokens are defined in [tokens.css](../../layers/ui/app/assets/css/tokens.css); contrast checks use their computed values rather than a duplicated palette.
+
+## Light and dark appearance
+
+Both modes retain the copper/aquamarine identity and illustrated icon meanings.
+Dark uses the palette above. Light adapts [Sanzo Wada combination 229](https://sanzo-wada.dmbk.io/combination/229):
+Neutral Gray `#b5d1cc` for the page, a lighter `#cadeda` sidebar, and Deep Slate Olive
+`#172713` text and badges. Its primary actions use the approved warmer orange
+`#b35a24` with ivory labels; border `#b05923` is nearly identical while keeping the
+control edge readable. Official response labels use blue `#244f80` on `#e0eafa`,
+clearly distinct from ordinary olive badges.
+Icon outlines and fills are tuned separately for each background. Exact values
+are owned by [light.css](../../layers/ui/app/assets/css/themes/light.css) and
+[dark.css](../../layers/ui/app/assets/css/themes/dark.css); neither inherits colors
+from the other. Typography and spacing are shared. See [theme foundations](../ui.md#theme-foundations)
+for customization, persistence and verification.
 
 ## Scope and practical adaptations
 

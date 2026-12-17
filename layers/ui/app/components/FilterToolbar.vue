@@ -1,9 +1,15 @@
 <script setup lang="ts">
+defineProps<{ sidebar?: boolean }>()
+
 const emit = defineEmits<{ submit: [event: SubmitEvent] }>()
 </script>
 
 <template>
-  <form class="filter-toolbar" @submit.prevent="emit('submit', $event)">
+  <form
+    class="filter-toolbar"
+    :class="{ 'filter-toolbar--sidebar': sidebar }"
+    @submit.prevent="emit('submit', $event)"
+  >
     <div class="filter-toolbar-controls">
       <slot />
       <div v-if="$slots.actions" class="filter-toolbar-actions">
@@ -29,6 +35,9 @@ const emit = defineEmits<{ submit: [event: SubmitEvent] }>()
   align-items: end;
   gap: 16px;
 }
+.filter-toolbar--sidebar .filter-toolbar-controls {
+  align-items: start;
+}
 :slotted(.field) {
   flex: 1 1 160px;
   min-width: 0;
@@ -48,6 +57,13 @@ const emit = defineEmits<{ submit: [event: SubmitEvent] }>()
   margin-top: 12px;
   color: var(--color-text-muted);
   font-size: 0.85rem;
+}
+@media (min-width: 1100px) {
+  .filter-toolbar--sidebar .filter-toolbar-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
 }
 @media (max-width: 650px) {
   :slotted(.field--wide) {

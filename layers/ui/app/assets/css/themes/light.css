@@ -1,0 +1,43 @@
+/* Complete light palette. Aliases refer only to this palette. */
+:root {
+  --light-color-primary: #b35a24;
+  --light-color-secondary: #172713;
+  --light-color-brand: #172713;
+  --light-color-brand-tree: #397341;
+  --light-color-text: #172713;
+  --light-color-text-muted: #405449;
+  --light-color-background: #b5d1cc;
+  --light-color-surface: #cadeda;
+  --light-color-border: #819e94;
+  --light-color-accent: var(--light-color-secondary);
+  --light-color-selected-background: #e4eff0;
+  --light-color-error-border: #a53229;
+  --light-color-error: #a12420;
+  --light-color-focus: var(--light-color-brand);
+  --light-color-control: #dfebe8;
+  --light-color-control-hover: #d3e2dd;
+  --light-color-control-border: #506b5c;
+  --light-color-action-start: var(--light-color-primary);
+  --light-color-action-end: var(--light-color-primary);
+  --light-color-action-border: #b05923;
+  --light-color-action-hover: #a34e1c;
+  --light-color-on-action: #fff9f0;
+  --light-color-badge-text: #edf3e8;
+  --light-color-badge-background: #172713;
+  --light-color-badge-border: #172713;
+  --light-color-review-text: var(--light-color-brand);
+  --light-color-review-background: #f4e7db;
+  --light-color-planned-text: var(--light-color-brand);
+  --light-color-planned-background: var(--light-color-review-background);
+  --light-color-official: #244f80;
+  --light-color-official-background: #e0eafa;
+  --light-color-notice-background: #f6ebdd;
+  --light-color-notice-border: #97714e;
+  --light-color-icon-lightbulb: #806013;
+  --light-color-icon-lightbulb-fill: #ffe29a;
+  --light-color-icon-book: #8e3650;
+  --light-color-icon-book-cover: #f4cad4;
+  --light-color-icon-experience: #466c3a;
+  --light-color-icon-discussion: #356788;
+  --light-color-icon-perspective: #69518e;
+}

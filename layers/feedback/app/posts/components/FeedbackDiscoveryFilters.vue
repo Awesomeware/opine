@@ -4,7 +4,7 @@ import MultiSelectFilter from '../../../../ui/app/components/MultiSelectFilter.v
 import { feedbackIntents } from '../../../shared/posts/classification'
 import type { FeedbackTag } from '../../../shared/posts/contracts'
 
-defineProps<{ availableTopics: FeedbackTag[]; unavailable?: boolean }>()
+defineProps<{ availableTopics: FeedbackTag[]; unavailable?: boolean; inline?: boolean }>()
 const search = defineModel<string>('search', { required: true })
 const topics = defineModel<string[]>('topics', { required: true })
 const intents = defineModel<string[]>('intents', { required: true })
@@ -19,6 +19,7 @@ const id = useId()
   <MultiSelectFilter
     v-model="topics"
     class="field"
+    :inline="inline"
     label="Topics"
     empty-label="All topics"
     clear-label="Clear topics"
@@ -29,6 +30,7 @@ const id = useId()
   <MultiSelectFilter
     v-model="intents"
     class="field"
+    :inline="inline"
     label="Intent"
     empty-label="All intents"
     clear-label="Clear intents"
