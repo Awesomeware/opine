@@ -32,6 +32,6 @@ svg {
   margin-right: 1px;
 }
 path {
-  fill: var(--color-secondary);
+  fill: var(--color-brand-tree);
 }
 </style>

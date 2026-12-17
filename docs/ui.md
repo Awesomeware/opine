@@ -93,7 +93,7 @@ them to document headings, native controls, links, buttons and keyboard focus.
 
 - `--color-primary` is terracotta, used by primary-action tokens. Primary button hover remains warm.
 - `--color-secondary` is readable aquamarine; `--color-accent` derives from it for links and selected controls. Selection uses a restrained blue-gray tint.
-- `--color-brand` is pale copper-gold for the logo ring, keyboard focus and private review emphasis. The logo tree uses secondary aquamarine.
+- `--color-brand` is pale copper-gold for the logo ring, keyboard focus and private review emphasis. The logo tree uses its own `--color-brand-tree` green, independent of navigation accents.
 - `--color-official` and its background provide a labelled cool treatment for team responses. Keep ordinary reactions neutral.
 - Background, surface, controls and ordinary badges use neutral dark grays. Use text/muted-text tokens for readable hierarchy, and control-border/focus tokens for interactive boundaries. Exact palette values and design intent live in [visual direction](design/README.md#copper-aquamarine-palette-and-icon-intent).
 - `--font-body` uses Source Sans 3; `--font-heading` uses Source Serif 4. Normal, semibold and bold weight tokens provide hierarchy without adding unrelated colors. Variable upright and italic WOFF2 files and their licenses live in [the fonts directory](../layers/ui/app/assets/fonts/README.md). Both builds bundle these local assets; no font service or runtime download dependency is needed.

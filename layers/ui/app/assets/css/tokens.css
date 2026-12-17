@@ -9,6 +9,7 @@
   --color-primary: #d6794d;
   --color-secondary: #91bdc3;
   --color-brand: #dcaa89;
+  --color-brand-tree: #79b878;
   --color-text: #f5f0e9;
   --color-text-muted: #c1beb8;
   --color-background: #191c1e;
@@ -34,7 +35,7 @@
   --color-review-background: #3c302a;
   --color-planned-text: var(--color-brand);
   --color-planned-background: var(--color-review-background);
-  --color-official: #a3c8cc;
+  --color-official: #74d6cc;
   --color-official-background: #25383e;
   --color-notice-background: #332d27;
   --color-notice-border: #bd967a;
