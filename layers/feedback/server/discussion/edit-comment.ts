@@ -32,12 +32,25 @@ export async function editComment(
     if (comment.body === input.body && comment.type === type) {
       return { comment: (await getComment(postId, commentId, actorId, transaction))! }
     }
+    const now = new Date()
+    if (comment.type !== 'discussion') {
+      // Check after locking the row so concurrent edits cannot bypass the cooldown.
+      const availableAt = (comment.editedAt ?? comment.createdAt).getTime() + 10 * 60 * 1000
+      const retryAfterSeconds = Math.ceil((availableAt - now.getTime()) / 1000)
+      if (retryAfterSeconds > 0) {
+        throw new FeedbackWriteError(
+          429,
+          'Opinions can be edited once every 10 minutes. Please wait before saving again.',
+          retryAfterSeconds,
+        )
+      }
+    }
     await transaction
       .update(feedbackComment)
       .set({
         body: input.body,
         type,
-        editedAt: new Date(),
+        editedAt: now,
       })
       .where(where)
 

@@ -79,11 +79,59 @@ test('one editable opinion stays separate from author Discussion, with keyboard 
         })
       ).status(),
     ).toBe(409)
-    await page.getByRole('button', { name: 'Edit opinion', exact: true }).click()
-    await page.getByLabel('Edit opinion', { exact: true }).fill('An updated experience')
+    const [opinion] = await getDatabase()
+      .select()
+      .from(feedbackComment)
+      .where(eq(feedbackComment.authorId, member.user.id))
+    const opinionPath = `${base}/${opinion!.publicId}`
+    const editOpinion = page.getByRole('button', { name: 'Edit opinion', exact: true })
+    await editOpinion.click()
+    const opinionBody = page.getByLabel('Edit opinion', { exact: true })
+    await opinionBody.fill('An updated experience')
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText(
+      'Opinions can be edited once every 10 minutes. Please wait before saving again.',
+    )
+    await expect(opinionBody).toHaveValue('An updated experience')
+    const throttledEdit = await request.patch(opinionPath, {
+      headers: headers(member.cookieHeader),
+      data: { body: 'Too soon after posting' },
+    })
+    expect(throttledEdit.status()).toBe(429)
+    const retryAfter = Number(throttledEdit.headers()['retry-after'])
+    expect(retryAfter).toBeGreaterThan(0)
+    expect(retryAfter).toBeLessThanOrEqual(600)
+    await getDatabase()
+      .update(feedbackComment)
+      .set({ createdAt: new Date(Date.now() - 11 * 60 * 1000) })
+      .where(eq(feedbackComment.id, opinion!.id))
     await page.getByRole('radio', { name: 'Different view', exact: true }).check()
     await page.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(page.locator('article.comment')).toContainText('An updated experience')
+    await page.reload()
+    await editOpinion.click()
+    await opinionBody.fill('An updated experience after waiting')
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText(
+      'Opinions can be edited once every 10 minutes. Please wait before saving again.',
+    )
+    await expect(opinionBody).toHaveValue('An updated experience after waiting')
+    expect(
+      (
+        await request.patch(opinionPath, {
+          headers: headers(member.cookieHeader),
+          data: { body: 'Too soon after editing' },
+        })
+      ).status(),
+    ).toBe(429)
+    await getDatabase()
+      .update(feedbackComment)
+      .set({ editedAt: new Date(Date.now() - 11 * 60 * 1000) })
+      .where(eq(feedbackComment.id, opinion!.id))
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+    await expect(page.locator('article.comment')).toContainText(
+      'An updated experience after waiting',
+    )
     await page.getByRole('button', { name: 'Suggestions', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Your opinion', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Edit opinion', exact: true })).toBeVisible()
@@ -91,7 +139,9 @@ test('one editable opinion stays separate from author Discussion, with keyboard 
     await tab.focus()
     await tab.press('Enter')
     await expect(page.getByText('Author clarification', { exact: true })).toBeVisible()
-    await expect(page.getByText('An updated experience', { exact: true })).toHaveCount(0)
+    await expect(
+      page.getByText('An updated experience after waiting', { exact: true }),
+    ).toHaveCount(0)
     await page.getByLabel('Add a comment', { exact: true }).fill('Could you clarify this?')
     await page.getByRole('button', { name: 'Submit comment', exact: true }).click()
     await expect(page.getByText('Could you clarify this?', { exact: true })).toBeVisible()

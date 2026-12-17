@@ -66,6 +66,10 @@ export function useCommentEditor(comment: FeedbackComment) {
       message.value = Object.keys(fieldErrors.value).length
         ? 'Please check the highlighted fields.'
         : feedbackWriteError(error)
+      if (failure.status === 429 && comment.type !== 'discussion') {
+        message.value =
+          'Opinions can be edited once every 10 minutes. Please wait before saving again.'
+      }
       expired.value = failure.status === 401
       return false
     } finally {

@@ -123,7 +123,7 @@ test('comment edits enforce ownership and return saved content without retaining
   const { author, commenter, post } = await discussion()
   const created = await createComment(commenter.user.id, post.id, {
     body: 'Original comment',
-    type: 'context',
+    type: 'discussion',
   })
   const unchanged = { body: 'Original comment' }
   await assert.rejects(editComment(author.user.id, post.id, created.id, unchanged), status(403))

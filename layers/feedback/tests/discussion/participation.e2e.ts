@@ -558,6 +558,7 @@ test('a rejected comment type is rendered once with one accessible error identif
       authorId: member.user.id,
       body: 'An existing contribution',
       type: 'context',
+      createdAt: new Date(Date.now() - 11 * 60 * 1000),
     })
     .returning()
   const endpoint = `/api/feedback/posts/${post.publicId}/comments/${comment!.publicId}`
@@ -596,11 +597,11 @@ test('confirmed post and comment edits remain usable when subsequent reads fail'
   const { author, post, base, cleanup } = await participation()
   const [comment] = await getDatabase()
     .insert(feedbackComment)
-    .values({ postId: post.id, authorId: author.user.id, body: 'Before edit', type: 'context' })
+    .values({ postId: post.id, authorId: author.user.id, body: 'Before edit', type: 'discussion' })
     .returning()
   try {
     await page.context().addCookies([author.cookie])
-    await page.goto(`/feedback/${post.publicId}`)
+    await page.goto(`/feedback/${post.publicId}?contribution=discussion`)
     await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
     await page.route(`**${base}`, (route) =>
       route.request().method() === 'GET'
@@ -616,18 +617,18 @@ test('confirmed post and comment edits remain usable when subsequent reads fail'
     await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Confirmed saved title')
     await page.getByRole('button', { name: 'Cancel edit', exact: true }).click()
     const card = page.locator(`#comment-${comment!.publicId}`)
-    await card.getByRole('button', { name: 'Edit opinion', exact: true }).click()
+    await card.getByRole('button', { name: 'Edit comment', exact: true }).click()
     await page.route(`**${base}/comments**`, (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({ status: 503, json: {} })
         : route.continue(),
     )
     await page.route(`**${base}/discussion**`, (route) => route.fulfill({ status: 503, json: {} }))
-    await card.getByLabel('Edit opinion', { exact: true }).fill('Confirmed saved comment')
+    await card.getByLabel('Edit comment', { exact: true }).fill('Confirmed saved comment')
     await card.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(card).toContainText('Confirmed saved comment')
-    await card.getByRole('button', { name: 'Edit opinion', exact: true }).click()
-    await expect(card.getByLabel('Edit opinion', { exact: true })).toHaveValue(
+    await card.getByRole('button', { name: 'Edit comment', exact: true }).click()
+    await expect(card.getByLabel('Edit comment', { exact: true })).toHaveValue(
       'Confirmed saved comment',
     )
   } finally {

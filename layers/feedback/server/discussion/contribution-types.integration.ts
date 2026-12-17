@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { after, afterEach, test } from 'node:test'
+import { eq } from 'drizzle-orm'
 import { eventLog } from '../../../../server/events/schema.ts'
 import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
 import {
@@ -127,6 +128,10 @@ test('opinion types can change but edits cannot move between Opinions and Discus
     body: 'A useful alternative',
     type: 'context',
   })
+  await getDatabase()
+    .update(feedbackComment)
+    .set({ createdAt: new Date(Date.now() - 600_000) })
+    .where(eq(feedbackComment.id, opinion.id))
   const edited = await editComment(member.user.id, post.id, opinion.id, {
     body: 'A useful alternative',
     type: 'suggestion',
@@ -153,6 +158,62 @@ test('opinion types can change but edits cannot move between Opinions and Discus
     (await editComment(author.user.id, post.id, comment.id, { body: 'Clarified question' })).comment
       .type,
     'discussion',
+  )
+})
+
+test('opinion edits wait ten minutes from publication and serialize subsequent changes', async () => {
+  const { member, post } = await discussion()
+  const opinion = await createComment(member.user.id, post.id, {
+    body: 'Original',
+    type: 'context',
+  })
+  const unchanged = await editComment(member.user.id, post.id, opinion.id, { body: 'Original' })
+  assert.equal(unchanged.comment.editedAt, null)
+  const cooldown = (error: unknown) => {
+    assert.ok(error instanceof FeedbackWriteError)
+    assert.equal(error.statusCode, 429)
+    assert.ok(error.retryAfterSeconds! > 0 && error.retryAfterSeconds! <= 600)
+    return true
+  }
+  await assert.rejects(
+    editComment(member.user.id, post.id, opinion.id, { body: 'Too soon' }),
+    cooldown,
+  )
+  await assert.rejects(
+    editComment(member.user.id, post.id, opinion.id, { body: 'Original', type: 'suggestion' }),
+    cooldown,
+  )
+  assert.equal((await getComment(post.id, opinion.id))?.body, 'Original')
+  assert.equal(
+    (await getDatabase().select().from(eventLog)).filter(
+      (event) => event.eventType === 'comment.edited',
+    ).length,
+    0,
+  )
+  await getDatabase()
+    .update(feedbackComment)
+    .set({ createdAt: new Date(Date.now() - 600_000) })
+    .where(eq(feedbackComment.id, opinion.id))
+  const results = await Promise.allSettled(
+    ['First', 'Second'].map((body) => editComment(member.user.id, post.id, opinion.id, { body })),
+  )
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1)
+  const rejected = results.find((result) => result.status === 'rejected')!
+  cooldown(rejected.reason)
+  const current = (await getComment(post.id, opinion.id))!
+  await editComment(member.user.id, post.id, opinion.id, { body: current.body })
+  assert.deepEqual((await getComment(post.id, opinion.id))?.editedAt, current.editedAt)
+  await assert.rejects(
+    editComment(member.user.id, post.id, opinion.id, { body: 'Next edit' }),
+    cooldown,
+  )
+  await getDatabase()
+    .update(feedbackComment)
+    .set({ editedAt: new Date(Date.now() - 600_000) })
+    .where(eq(feedbackComment.id, opinion.id))
+  assert.equal(
+    (await editComment(member.user.id, post.id, opinion.id, { body: 'Next edit' })).comment.body,
+    'Next edit',
   )
 })
 

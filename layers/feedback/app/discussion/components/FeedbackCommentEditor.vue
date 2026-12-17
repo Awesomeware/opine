@@ -30,6 +30,10 @@ async function save() {
   <form class="panel feedback-form" novalidate @submit.prevent="save">
     <Button v-if="expired" type="button" @click="signIn">Sign in again</Button>
     <Notice v-if="message" ref="errorSummary" role="alert" tabindex="-1">{{ message }}</Notice>
+    <p v-if="comment.type !== 'discussion'" class="muted">
+      You can edit your opinion 10 minutes after posting or your last edit. Use Discussion for
+      ongoing exchanges.
+    </p>
     <FeedbackContributionType
       v-if="comment.type !== 'discussion'"
       v-model="form.type"
