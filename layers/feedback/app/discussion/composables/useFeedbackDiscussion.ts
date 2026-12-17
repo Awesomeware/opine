@@ -4,10 +4,7 @@ import { getDiscussion, getLinkedResponse } from '../api/discussion'
 import { useRequestScope } from '../../composables/useRequestScope'
 import type { FeedbackComment, FeedbackDiscussionPage } from '../../../shared/discussion/contracts'
 import type { OfficialResponse } from '../../../shared/review/contracts'
-import {
-  isContributionType,
-  type ContributionType,
-} from '../../../shared/discussion/contribution-types'
+import { isCommentType, type CommentType } from '../../../shared/discussion/contribution-types'
 
 /** Separate request streams prevent filter changes from invalidating permalink resolution. */
 export function useFeedbackDiscussion(postPublicId: string) {
@@ -26,8 +23,9 @@ export function useFeedbackDiscussion(postPublicId: string) {
   const loaded = ref(false)
   const loading = ref(false)
   const error = ref('')
+  const participation = ref<FeedbackDiscussionPage['participation'] | null>(null)
   const filter = computed(() =>
-    isContributionType(route.query.contribution) || route.query.contribution === 'team'
+    isCommentType(route.query.contribution) || route.query.contribution === 'team'
       ? route.query.contribution
       : undefined,
   )
@@ -39,6 +37,7 @@ export function useFeedbackDiscussion(postPublicId: string) {
     const current = commentsScope.startRequest()
     const selected = filter.value
     loading.value = true
+    if (!more) loaded.value = false
     error.value = ''
 
     try {
@@ -50,6 +49,7 @@ export function useFeedbackDiscussion(postPublicId: string) {
       if (!current()) {
         return
       }
+      participation.value = page.participation
       entries.value = more ? [...entries.value, ...page.entries] : page.entries
       nextCursor.value = page.nextCursor
       loaded.value = true
@@ -67,8 +67,8 @@ export function useFeedbackDiscussion(postPublicId: string) {
   async function loadTarget() {
     const current = targetScope.startRequest()
     targetError.value = ''
-    target.value = null
-    targetResponse.value = null
+    if (target.value?.publicId !== route.query.comment) target.value = null
+    if (targetResponse.value?.publicId !== route.query.response) targetResponse.value = null
     const responseId = route.query.response
     if (typeof responseId === 'string') {
       try {
@@ -76,7 +76,10 @@ export function useFeedbackDiscussion(postPublicId: string) {
         if (!current()) {
           return
         }
-        targetResponse.value = result.response
+        if (filter.value !== 'team') {
+          await navigateTo({ query: { ...route.query, contribution: 'team' } }, { replace: true })
+        }
+        if (current()) targetResponse.value = result.response
       } catch {
         if (current()) {
           targetError.value = 'The linked official response could not be loaded.'
@@ -94,7 +97,14 @@ export function useFeedbackDiscussion(postPublicId: string) {
       if (!current()) {
         return
       }
-      target.value = response.comment
+      const isDiscussion = response.comment.type === 'discussion'
+      if (isDiscussion !== (filter.value === 'discussion') || filter.value === 'team') {
+        await navigateTo(
+          { query: { ...route.query, contribution: isDiscussion ? 'discussion' : undefined } },
+          { replace: true },
+        )
+      }
+      if (current()) target.value = response.comment
     } catch {
       if (current()) {
         targetError.value = 'The linked comment could not be loaded.'
@@ -107,10 +117,16 @@ export function useFeedbackDiscussion(postPublicId: string) {
   }
   const visibleEntries = computed(() => {
     const result = [...entries.value]
-    if (target.value && !comments.value.some((comment) => comment.id === target.value?.id)) {
+    if (
+      target.value &&
+      filter.value !== 'team' &&
+      (target.value.type === 'discussion') === (filter.value === 'discussion') &&
+      !comments.value.some((comment) => comment.id === target.value?.id)
+    ) {
       result.unshift({ kind: 'comment', comment: target.value })
     }
     if (
+      filter.value === 'team' &&
       targetResponse.value &&
       !result.some(
         (entry) => entry.kind === 'response' && entry.response.id === targetResponse.value?.id,
@@ -132,10 +148,13 @@ export function useFeedbackDiscussion(postPublicId: string) {
       return [{ kind: 'comment' as const, comment }]
     })
     if (target.value?.id === comment.id) target.value = comment
+    if (participation.value?.ownOpinion?.id === comment.id) participation.value.ownOpinion = comment
   }
 
-  async function selectFilter(value?: ContributionType | 'team') {
-    await navigateTo({ query: { ...route.query, contribution: value } })
+  async function selectFilter(value?: CommentType | 'team') {
+    await navigateTo({
+      query: { ...route.query, contribution: value, comment: undefined, response: undefined },
+    })
   }
 
   watch(filter, () => {
@@ -150,7 +169,22 @@ export function useFeedbackDiscussion(postPublicId: string) {
 
   onMounted(() => loadComments())
 
+  function applyCreatedComment(comment: FeedbackComment) {
+    commentsScope.startRequest()
+    loading.value = false
+    if (comment.type === 'discussion' && filter.value === 'discussion') {
+      targetScope.startRequest()
+      target.value = comment
+    }
+    if (comment.type !== 'discussion' && participation.value) {
+      participation.value = { ...participation.value, canOpine: false, ownOpinion: comment }
+      void loadComments()
+    }
+  }
+
   return {
+    participation,
+    applyCreatedComment,
     entries,
     comments,
     targetResponse,

@@ -30,8 +30,8 @@ test('participation input trims content and rejects forged fields, unsupported f
     assert.equal(validateReactionInput(input).success, false)
 })
 
-test('contribution types require an explicit choice while legacy edits preserve omission', () => {
-  for (const type of ['context', 'different_view', 'suggestion', 'question']) {
+test('contribution types require an explicit choice and body-only edits preserve the existing space', () => {
+  for (const type of ['context', 'different_view', 'suggestion', 'same_experience', 'discussion']) {
     assert.deepEqual(validateCommentInput({ body: ' Details ', type }), {
       success: true,
       data: { body: 'Details', type },
@@ -42,7 +42,7 @@ test('contribution types require an explicit choice while legacy edits preserve 
     })
   }
   assert.equal(validateCommentInput({ body: 'Details' }).success, false)
-  for (const type of [null, undefined, '', 'official', ['question']]) {
+  for (const type of [null, undefined, '', 'question', 'official', ['question']]) {
     assert.equal(validateCommentInput({ body: 'Details', type }).success, false)
     assert.equal(validateCommentEditInput({ body: 'Details', type }).success, false)
   }

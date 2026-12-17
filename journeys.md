@@ -15,8 +15,8 @@ These describe release acceptance, not a claim that every journey is already imp
 - V1-J04: As a community member, I can sign in with Discord and submit a title, my feedback, an explicit primary topic and intent, optional contextual details.
 - V1-J05: As a community member, I can edit my own post text, classification and details or ordinary comment, with an Edited indicator and latest-save behavior, without retaining previous text.
 - V1-J06: As a community member, I can choose, change, or remove one Agree / Disagree reaction on a post, with separate counts and no effect on visibility or ranking.
-- V1-J07: As a community member, I can explicitly choose Context or example, Different view, Suggestion, or Question, see guidance for that choice, and add a flat contribution displaying its type.
-- V1-J08: As a visitor, I can read All contributions chronologically or filter by Context, Different views, Suggestions, Questions, or Official responses, including results beyond the first page.
+- V1-J07: As a community member, I can explicitly choose Same experience, Context or example, Different view, or Suggestion, see guidance for that choice, and publish my one editable opinion on another member's feedback, displaying its type. I can join Discussion on any post, including my own, for questions and exchanges.
+- V1-J08: As a visitor, I can read All opinions chronologically or filter by Same experiences, Context, Different views or Suggestions, and switch separately to Discussion or official response history, including results beyond the first page.
 
 ## Follow the outcome
 
@@ -49,7 +49,7 @@ These describe release acceptance, not a claim that every journey is already imp
 ## Pilot walkthrough
 
 1. A player follows a link from Discord, searches existing feedback, and signs in with Discord to submit feedback if it is not already represented.
-2. Other players explicitly choose types to add context, a different view, a suggestion, and a question. Readers filter these contributions; optional Agree / Disagree reactions remain secondary.
+2. Other players explicitly choose types to add context, a different view or a suggestion in one opinion each. The author and other players use Discussion for questions and exchanges. Readers filter these contributions; optional Agree / Disagree reactions remain secondary.
 3. A CM finds the post in the default All queue, filters to Unlabelled, and sets Needs action. Repeat with selected posts in bulk. Try the three sorts. Labels are optional and require no discussion-loading or acknowledgement step; changing them does not publish or notify.
 4. A CM publishes an official response. The author and other followers receive one notification. The proposal and featured response remain distinct while readers filter the public discussion. Multiple managers may publish independent responses.
 5. After the official response, add a player comment and verify the manager-only comments-since-response count increases while the label stays unchanged. Set Resolved, add another comment, and verify it stays Resolved. Publish another official response: the label still stays unchanged and the count uses the new response baseline. On a post without an official response, verify the count is unavailable rather than zero.

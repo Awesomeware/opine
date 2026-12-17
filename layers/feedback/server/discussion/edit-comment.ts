@@ -23,6 +23,12 @@ export async function editComment(
       throw new FeedbackWriteError(403, 'Only the author can edit this comment.')
     }
     const type = input.type ?? comment.type
+    if ((comment.type === 'discussion') !== (type === 'discussion')) {
+      throw new FeedbackWriteError(
+        400,
+        'Opinions and Discussion comments cannot be converted into each other.',
+      )
+    }
     if (comment.body === input.body && comment.type === type) {
       return { comment: (await getComment(postId, commentId, actorId, transaction))! }
     }

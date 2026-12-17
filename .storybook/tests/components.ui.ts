@@ -11,11 +11,11 @@ test('contribution choices update their prompt without an application server', a
   await expect(context).toBeChecked()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('radio', { name: 'Different view', exact: true })).toBeChecked()
-  await page.getByRole('radio', { name: 'Question', exact: true }).check()
-  await expect(page.getByRole('radio', { name: 'Question', exact: true })).toBeChecked()
-  await expect(page.getByText('What would you like clarified or answered?')).toBeVisible()
+  await page.getByRole('radio', { name: 'Same experience', exact: true }).check()
+  await expect(page.getByRole('radio', { name: 'Same experience', exact: true })).toBeChecked()
+  await expect(page.getByText('How does your experience support this feedback?')).toBeVisible()
   await page.getByRole('radio', { name: 'Suggestion', exact: true }).check()
-  await expect(page.getByRole('radio', { name: 'Question', exact: true })).not.toBeChecked()
+  await expect(page.getByRole('radio', { name: 'Same experience', exact: true })).not.toBeChecked()
   await expect(page.getByText('What would you suggest, and how would it help?')).toBeVisible()
 })
 
@@ -28,7 +28,7 @@ test('disabled contribution choices cannot be changed', async ({ page }) => {
 
 test('contribution errors are associated with the group and choices', async ({ page }) => {
   await page.goto(story('feedback-contributiontype--error'))
-  const group = page.getByRole('group', { name: 'Contribution type' })
+  const group = page.getByRole('group', { name: 'Opinion type' })
   await expect(group).toHaveAccessibleDescription(
     /Choose how you want to contribute.*Choose a contribution type/,
   )

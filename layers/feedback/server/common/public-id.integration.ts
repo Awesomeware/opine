@@ -92,15 +92,18 @@ test('public ID upgrade preserves content, UUID references and events', async ()
       [feedbackPost.publicId.defaultFn!(), 'public-id-upgrade', 'New post', 'Generated public ID'],
     )
     assert.ok(post)
-    const [comment] = await orm
-      .insert(feedbackComment)
-      .values({
-        postId: post.id,
-        authorId: 'public-id-upgrade',
-        body: 'New comment',
-        type: 'question',
-      })
-      .returning()
+    const {
+      rows: [comment],
+    } = await database.query(
+      'insert into feedback_comment (public_id, post_id, author_id, body, type) values ($1, $2, $3, $4, $5) returning public_id as "publicId"',
+      [
+        feedbackComment.publicId.defaultFn!(),
+        post.id,
+        'public-id-upgrade',
+        'New comment',
+        'question',
+      ],
+    )
     const [response] = await orm
       .insert(feedbackOfficialResponse)
       .values({ postId: post.id, authorId: 'public-id-upgrade', body: 'New response' })

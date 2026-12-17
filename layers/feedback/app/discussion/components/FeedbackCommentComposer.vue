@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { FeedbackComment } from '../../../shared/discussion/contracts'
 import { nextTick, ref } from 'vue'
 import Notice from '../../../../ui/app/components/Notice.vue'
 import { useCommentComposer } from '../composables/useCommentComposer'
@@ -7,9 +8,11 @@ const props = defineProps<{
   postPublicId: string
   owner: string | null
   refresh: () => Promise<void>
+  discussion?: boolean
 }>()
+const emit = defineEmits<{ created: [comment: FeedbackComment] }>()
 const { body, type, busy, message, fieldErrors, expired, signIn, submitComment } =
-  useCommentComposer(props, props.refresh)
+  useCommentComposer(props, props.refresh, (comment) => emit('created', comment))
 const commentInput = ref<HTMLTextAreaElement | null>(null)
 
 const errorSummary = ref<InstanceType<typeof Notice> | null>(null)
@@ -32,15 +35,16 @@ defineExpose({ focus })
   <Button v-if="expired" type="button" @click="signIn">Sign in again</Button>
   <Notice v-if="message" ref="errorSummary" role="alert" tabindex="-1">{{ message }}</Notice>
   <form v-if="owner" class="comment-form" novalidate @submit.prevent="submit">
-    <h3>Add a contribution</h3>
+    <h3>{{ discussion ? 'Join Discussion' : 'Add your opinion' }}</h3>
     <FeedbackContributionType
+      v-if="!discussion"
       v-model="type"
       name="new-contribution-type"
       :disabled="busy"
       :error="fieldErrors.type"
     />
     <div class="field">
-      <label for="new-comment">Add a comment</label>
+      <label for="new-comment">{{ discussion ? 'Add a comment' : 'Your opinion' }}</label>
       <textarea
         :readonly="busy"
         id="new-comment"
@@ -67,7 +71,7 @@ defineExpose({ focus })
       before contributing.
     </p>
     <Button variant="primary" type="submit" :busy="busy" :disabled="busy">
-      {{ busy ? 'Submitting…' : 'Submit comment' }}
+      {{ busy ? 'Submitting…' : discussion ? 'Submit comment' : 'Submit opinion' }}
     </Button>
   </form>
   <p v-else>

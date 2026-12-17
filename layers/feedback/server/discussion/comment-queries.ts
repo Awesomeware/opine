@@ -1,7 +1,7 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
 import { getDatabase } from '../../../../server/db/index.ts'
 import { user } from '../../../auth/server/schema.ts'
-import type { ContributionType } from '../../shared/discussion/contribution-types.ts'
+import type { CommentType } from '../../shared/discussion/contribution-types.ts'
 import {
   cursorCondition,
   defaultPageSize,
@@ -53,7 +53,7 @@ export async function getComment(
 
 export async function listComments(
   postId: string,
-  { cursor, limit = defaultPageSize, type }: Pagination & { type?: ContributionType } = {},
+  { cursor, limit = defaultPageSize, type }: Pagination & { type?: CommentType } = {},
   viewerId?: string,
   database: Pick<FeedbackTransaction, 'select'> = getDatabase(),
 ) {
@@ -71,7 +71,7 @@ export async function listComments(
       and(
         eq(feedbackComment.postId, postId),
         isNull(feedbackPost.archivedAt),
-        type ? eq(feedbackComment.type, type) : undefined,
+        type ? eq(feedbackComment.type, type) : ne(feedbackComment.type, 'discussion'),
         cursorCondition(feedbackComment, cursor, 'asc'),
       ),
     )

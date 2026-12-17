@@ -88,14 +88,14 @@ test('prepare explicit persistence state before database and application restart
   const comment = await result(
     await request.post(`${base}/comments`, {
       headers: headers(author.cookieHeader),
-      data: { body: content.comment, type: 'context' },
+      data: { body: content.comment, type: 'discussion' },
     }),
     201,
   )
   await result(
     await request.patch(`${base}/comments/${comment.publicId}`, {
       headers: headers(),
-      data: { body: content.editedComment, type: 'context' },
+      data: { body: content.editedComment, type: 'discussion' },
     }),
   )
   await result(

@@ -206,7 +206,7 @@ test('internal review never leaks through public reads or to non-manager session
     ).toBe(200)
     const commentResult = await request.post(`${base}/comments`, {
       headers: headers(member.cookieHeader),
-      data: { body: 'A member example.', type: 'context' },
+      data: { body: 'A member example.', type: 'discussion' },
     })
     expect(commentResult.status()).toBe(201)
     const comment = await commentResult.json()
@@ -346,7 +346,7 @@ test('internal labels are optional, independent of responses and comments, and c
       (
         await request.post(`${base}/comments`, {
           headers: { cookie: member.cookieHeader, origin: process.env.BETTER_AUTH_URL! },
-          data: { body: 'A new member contribution.', type: 'context' },
+          data: { body: 'A new member contribution.', type: 'discussion' },
         })
       ).status(),
     ).toBe(201)

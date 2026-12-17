@@ -4,20 +4,17 @@ import {
   contributionTypes,
   contributionLabels,
   contributionPrompts,
-  type ContributionType,
+  type CommentType,
 } from '../../../shared/discussion/contribution-types'
 
-defineProps<{ name: string; disabled?: boolean; error?: string; legacy?: boolean }>()
+defineProps<{ name: string; disabled?: boolean; error?: string }>()
 
-const model = defineModel<ContributionType | ''>({ required: true })
+const model = defineModel<CommentType | ''>({ required: true })
 </script>
 
 <template>
   <fieldset :disabled="disabled" :aria-describedby="`${name}-help${error ? ` ${name}-error` : ''}`">
-    <legend>Contribution type</legend>
-    <p v-if="legacy" class="field-help">
-      This older comment is unspecified. Choose a type to classify it, or leave it unchanged.
-    </p>
+    <legend>Opinion type</legend>
     <div class="type-options">
       <label
         v-for="type in contributionTypes"
@@ -30,7 +27,7 @@ const model = defineModel<ContributionType | ''>({ required: true })
           type="radio"
           :name="name"
           :value="type"
-          :required="!legacy"
+          required
           :aria-invalid="!!error"
           :aria-describedby="`${name}-help${error ? ` ${name}-error` : ''}`"
         />
@@ -38,7 +35,9 @@ const model = defineModel<ContributionType | ''>({ required: true })
         {{ contributionLabels[type] }}
       </label>
     </div>
-    <p v-if="model" :id="`${name}-help`" class="field-help">{{ contributionPrompts[model] }}</p>
+    <p v-if="model && model !== 'discussion'" :id="`${name}-help`" class="field-help">
+      {{ contributionPrompts[model] }}
+    </p>
     <p v-else :id="`${name}-help`" class="field-help">
       Choose how you want to contribute to this feedback.
     </p>

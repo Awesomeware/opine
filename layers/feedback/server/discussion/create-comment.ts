@@ -1,16 +1,41 @@
-import { sql } from 'drizzle-orm'
+import { and, eq, ne, sql } from 'drizzle-orm'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
 import type { CommentInput } from '../../shared/discussion/input.ts'
 import { lockPost } from '../posts/workflow.ts'
 import { feedbackComment, feedbackOfficialResponse } from '../schema.ts'
 import { lockActorCreations, enforceContributionLimit } from '../common/creation-limits.ts'
+import { getComment } from './comment-queries.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 
 export async function createComment(actorId: string, postId: string, input: CommentInput) {
   return getDatabase().transaction(async (transaction) => {
     await lockActorCreations(transaction, actorId)
-    await lockPost(transaction, postId)
+    const post = await lockPost(transaction, postId)
+    if (input.type !== 'discussion') {
+      if (post.authorId === actorId) {
+        throw new FeedbackWriteError(
+          403,
+          'Post authors can join Discussion but cannot add an opinion.',
+        )
+      }
+      const [existing] = await transaction
+        .select({ id: feedbackComment.id })
+        .from(feedbackComment)
+        .where(
+          and(
+            eq(feedbackComment.postId, postId),
+            eq(feedbackComment.authorId, actorId),
+            ne(feedbackComment.type, 'discussion'),
+          ),
+        )
+      if (existing) {
+        throw new FeedbackWriteError(
+          409,
+          'You already have an opinion on this feedback. Edit your opinion instead.',
+        )
+      }
+    }
 
     await enforceContributionLimit(transaction, actorId, feedbackComment, {
       env: 'FEEDBACK_COMMENT_MAX',
@@ -54,6 +79,6 @@ export async function createComment(actorId: string, postId: string, input: Comm
       actorId,
       details: { postId, commentId: comment.id },
     })
-    return comment
+    return { ...comment, comment: (await getComment(postId, comment.id, actorId, transaction))! }
   })
 }

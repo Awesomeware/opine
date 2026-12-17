@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import Icon from '../../../../ui/app/components/Icon.vue'
-import type { ContributionType } from '../../../shared/discussion/contribution-types'
+import type { CommentType } from '../../../shared/discussion/contribution-types'
 
-defineProps<{ type: ContributionType }>()
+defineProps<{ type: CommentType }>()
 
 const icons = {
   context: 'context',
   different_view: 'different-view',
   suggestion: 'suggestion',
-  question: 'question',
+  discussion: 'question',
+  same_experience: 'context',
 } as const
 </script>
 

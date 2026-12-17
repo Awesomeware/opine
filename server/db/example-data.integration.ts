@@ -85,7 +85,10 @@ test('concurrent example seeding is additive, repeatable, and presents real disc
   assert.equal((await database.select().from(schema.feedbackPost)).length, 8)
   assert.equal((await database.select().from(schema.feedbackPostTag)).length, 8)
   const comments = await database.select().from(schema.feedbackComment)
-  assert.deepEqual(new Set(comments.map((comment) => comment.type)), new Set(contributionTypes))
+  assert.deepEqual(
+    new Set(comments.map((comment) => comment.type)),
+    new Set([...contributionTypes, 'discussion']),
+  )
   const responses = await database.select().from(schema.feedbackOfficialResponse)
   assert.equal(responses.length, 3)
   assert.ok((await database.select().from(schema.feedbackFollow)).length >= 3)
@@ -96,10 +99,7 @@ test('concurrent example seeding is additive, repeatable, and presents real disc
     const discussion = await listDiscussion(id)
     assert.ok(discussion.entries.some((entry) => entry.kind === 'comment'))
     const official = responses.filter((response) => response.postId === id)
-    assert.equal(
-      discussion.entries.filter((entry) => entry.kind === 'response').length,
-      official.length,
-    )
+    assert.equal((await listDiscussion(id, { type: 'team' })).entries.length, official.length)
     if (official.length) {
       assert.ok(outcome.latestResponse)
       const chronological = official.toSorted(

@@ -28,4 +28,3 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 export const Error: Story = { args: { error: 'Choose a contribution type.' } }
 export const Disabled: Story = { args: { modelValue: 'context', disabled: true } }
-export const Legacy: Story = { args: { legacy: true } }

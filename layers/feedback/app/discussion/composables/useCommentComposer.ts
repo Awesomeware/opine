@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import type { FeedbackComment } from '../../../shared/discussion/contracts'
 import { type ContributionType } from '../../../shared/discussion/contribution-types'
 import { validateCommentInput } from '../../../shared/discussion/input'
 import { createComment } from '../api/discussion'
@@ -8,8 +9,9 @@ import { useRequestScope } from '../../composables/useRequestScope'
 
 /** Owns one mounted account/post form; remount on either change. */
 export function useCommentComposer(
-  props: { postPublicId: string; owner: string | null },
+  props: { postPublicId: string; owner: string | null; discussion?: boolean },
   submitted: () => Promise<void>,
+  created: (comment: FeedbackComment) => void,
 ) {
   const route = useRoute()
   const body = ref('')
@@ -33,7 +35,10 @@ export function useCommentComposer(
       return
     }
     fieldErrors.value = {}
-    const parsed = validateCommentInput({ body: body.value, type: type.value })
+    const parsed = validateCommentInput({
+      body: body.value,
+      type: props.discussion ? 'discussion' : type.value,
+    })
     if (!parsed.success) {
       fieldErrors.value = parsed.fieldErrors
       message.value = 'Please check the highlighted field.'
@@ -50,6 +55,7 @@ export function useCommentComposer(
         return
       }
 
+      created(result.comment)
       body.value = ''
       type.value = ''
       await navigateTo({

@@ -236,7 +236,7 @@ test('concurrent managers append responses while author edits preserve the curre
     postId: post.id,
     authorId: author.user.id,
     body: 'A detail before the next response',
-    type: 'context',
+    type: 'discussion',
     createdAt: priorCommentTime,
   })
   const later = await publishResponse(manager.user.id, post.id, {
@@ -251,14 +251,14 @@ test('concurrent managers append responses while author edits preserve the curre
   await updateReview(manager.user.id, post.id, { label: 'resolved' })
   await createComment(author.user.id, post.id, {
     body: 'Thank you for reviewing.',
-    type: 'context',
+    type: 'discussion',
   })
   assert.equal((await getReview(post.id)).commentsSinceResponse, 1)
   assert.equal((await getReview(post.id)).label, 'resolved')
   assert.equal((await getDatabase().select().from(feedbackNotification)).length, 6)
 })
 
-test('All merges ordinary comments and official responses with stable bounded pagination and independent direct links', async () => {
+test('Opinion, Discussion and official feeds remain separate with stable bounded pagination and independent direct links', async () => {
   const { author, manager, post } = await discussion()
   const database = getDatabase()
   const createdAt = new Date('2026-02-01T12:00:00.123Z')
@@ -269,7 +269,7 @@ test('All merges ordinary comments and official responses with stable bounded pa
       postId: post.id,
       authorId: author.user.id,
       body: 'Ordinary question',
-      type: 'question',
+      type: 'discussion',
       createdAt,
     },
     {
@@ -284,7 +284,8 @@ test('All merges ordinary comments and official responses with stable bounded pa
       id: id(5),
       postId: post.id,
       authorId: author.user.id,
-      body: 'Older unclassified contribution',
+      body: 'Another discussion comment',
+      type: 'discussion',
       createdAt,
     },
   ])
@@ -312,7 +313,12 @@ test('All merges ordinary comments and official responses with stable bounded pa
     )
     next = page.nextCursor
   } while (next)
-  assert.deepEqual(seen, [1, 2, 3, 4, 5].map(id))
+  assert.deepEqual(seen, [3].map(id))
+  const discussionPage = await listDiscussion(post.id, { type: 'discussion' })
+  assert.deepEqual(
+    discussionPage.entries.map((entry) => entry.kind === 'comment' && entry.comment.id),
+    [1, 5].map(id),
+  )
   const team = await listDiscussion(post.id, { type: 'team', limit: 1 })
   assert.equal(team.entries[0]?.kind, 'response')
   assert.ok(team.nextCursor)
@@ -419,7 +425,7 @@ test('the review queue defaults to all oldest posts and combines labels with any
   assert.equal((await listReviewQueue()).posts.length, 3)
 })
 
-test('discussion pages use one snapshot when publication commits between source reads', async () => {
+test('official history uses one snapshot when publication commits after the post read', async () => {
   const { author, manager, post } = await discussion()
   const writer = new Client({ connectionString: databaseUrl })
   await writer.connect()
@@ -430,7 +436,7 @@ test('discussion pages use one snapshot when publication commits between source 
     await writer.query('lock table feedback_official_response in access exclusive mode')
     // Prime the statistics cache before the reader starts, exercising refresh on polling.
     await writer.query('select pid from pg_stat_activity')
-    pending = listDiscussion(post.id, { limit: 1 })
+    pending = listDiscussion(post.id, { type: 'team', limit: 1 })
     const deadline = Date.now() + 4000
     while (true) {
       // Activity is cached for this transaction, even as other sessions advance.
@@ -455,9 +461,13 @@ test('discussion pages use one snapshot when publication commits between source 
       [post.id, manager.user.id, createPublicId(), createPublicId()],
     )
     await writer.query('commit')
-    assert.deepEqual(await pending, { entries: [], nextCursor: null })
-    const nextRead = await listDiscussion(post.id, { limit: 1 })
-    assert.equal(nextRead.entries[0]?.kind, 'comment')
+    assert.deepEqual(await pending, {
+      entries: [],
+      nextCursor: null,
+      participation: { canOpine: false, isPostAuthor: false, ownOpinion: null },
+    })
+    const nextRead = await listDiscussion(post.id, { type: 'team', limit: 1 })
+    assert.equal(nextRead.entries[0]?.kind, 'response')
     assert.ok(nextRead.nextCursor)
   } finally {
     await writer.query('rollback')
@@ -470,7 +480,7 @@ test('locking makes contributions read-only, preserves following, and logs only 
   const { author, manager, post } = await discussion()
   const comment = await createComment(author.user.id, post.id, {
     body: 'A useful suggestion.',
-    type: 'suggestion',
+    type: 'discussion',
   })
   const locked = await setPostLocked(manager.user.id, post.id, true)
   assert.ok(locked.lockedAt)
@@ -490,13 +500,13 @@ test('locking makes contributions read-only, preserves following, and logs only 
     status(423),
   )
   await assert.rejects(
-    createComment(author.user.id, post.id, { body: 'Another idea.', type: 'suggestion' }),
+    createComment(author.user.id, post.id, { body: 'Another idea.', type: 'discussion' }),
     status(423),
   )
   await assert.rejects(
     editComment(author.user.id, post.id, comment.id, {
       body: 'Changed idea.',
-      type: 'suggestion',
+      type: 'discussion',
     }),
     status(423),
   )
@@ -528,7 +538,7 @@ test('archiving hides every post projection and notification without deleting re
   await setFollowing(author.user.id, post.id, true)
   const comment = await createComment(author.user.id, post.id, {
     body: 'A useful suggestion.',
-    type: 'suggestion',
+    type: 'discussion',
   })
   const response = await publishResponse(manager.user.id, post.id, {
     body: 'Official answer.',
@@ -559,13 +569,13 @@ test('archiving hides every post projection and notification without deleting re
   await assert.rejects(setPostLocked(manager.user.id, post.id, false), status(404))
   await assert.rejects(archivePost(manager.user.id, post.id), status(404))
   await assert.rejects(
-    createComment(author.user.id, post.id, { body: 'Another idea.', type: 'suggestion' }),
+    createComment(author.user.id, post.id, { body: 'Another idea.', type: 'discussion' }),
     status(404),
   )
   await assert.rejects(
     editComment(author.user.id, post.id, comment.id, {
       body: 'Edited idea.',
-      type: 'suggestion',
+      type: 'discussion',
     }),
     status(404),
   )
@@ -677,7 +687,7 @@ test('public references resolve scoped resources and archived posts remain unava
   const otherPost = await createFeedbackPost({ authorId: author.user.id })
   const comment = await createComment(author.user.id, post.id, {
     body: 'A comment',
-    type: 'context',
+    type: 'discussion',
   })
   const response = await publishResponse(manager.user.id, post.id, {
     body: 'A response',
@@ -705,7 +715,7 @@ test('comment and official response creation retry only public ID collisions', a
   const { author, manager, post } = await discussion()
   const comment = await createComment(author.user.id, post.id, {
     body: 'First comment',
-    type: 'context',
+    type: 'discussion',
   })
   const response = await publishResponse(manager.user.id, post.id, {
     body: 'First response',
@@ -731,7 +741,7 @@ test('comment and official response creation retry only public ID collisions', a
   })
   const nextComment = await createComment(author.user.id, post.id, {
     body: 'Next comment',
-    type: 'context',
+    type: 'discussion',
   })
   const nextResponse = await publishResponse(manager.user.id, post.id, {
     body: 'Next response',
@@ -747,14 +757,14 @@ test('private labels are optional, independent of activity, and absent from ever
   assert.deepEqual(await getReview(post.id), { label: null, commentsSinceResponse: null })
   await updateReview(manager.user.id, post.id, { label: null })
   assert.equal((await getDatabase().select().from(feedbackReview)).length, 0)
-  await createComment(author.user.id, post.id, { body: 'Before response', type: 'context' })
+  await createComment(author.user.id, post.id, { body: 'Before response', type: 'discussion' })
   assert.equal((await getReview(post.id)).commentsSinceResponse, null)
   await updateReview(manager.user.id, post.id, { label: 'resolved' })
   await updateReview(manager.user.id, post.id, { label: 'resolved' })
   const response = await publishResponse(manager.user.id, post.id, { body: 'First response' })
   assert.deepEqual(await getReview(post.id), { label: 'resolved', commentsSinceResponse: 0 })
-  await createComment(manager.user.id, post.id, { body: 'Manager comment', type: 'context' })
-  await createComment(author.user.id, post.id, { body: 'After response', type: 'question' })
+  await createComment(manager.user.id, post.id, { body: 'Manager comment', type: 'discussion' })
+  await createComment(author.user.id, post.id, { body: 'After response', type: 'discussion' })
   assert.deepEqual(await getReview(post.id), { label: 'resolved', commentsSinceResponse: 1 })
   await updateReview(manager.user.id, post.id, { label: 'needs_action' })
   await publishResponse(manager.user.id, post.id, { body: 'Later response' })
@@ -872,35 +882,35 @@ test('queue sorts paginate stable ties and place posts without responses after k
       postId: a.id,
       authorId: author.user.id,
       body: 'One',
-      type: 'context',
+      type: 'discussion',
       createdAt: new Date('2022-01-01'),
     },
     {
       postId: a.id,
       authorId: author.user.id,
       body: 'Two',
-      type: 'context',
+      type: 'discussion',
       createdAt: new Date('2022-01-02'),
     },
     {
       postId: b.id,
       authorId: author.user.id,
       body: 'One',
-      type: 'context',
+      type: 'discussion',
       createdAt: new Date('2022-01-01'),
     },
     {
       postId: b.id,
       authorId: author.user.id,
       body: 'Two',
-      type: 'context',
+      type: 'discussion',
       createdAt: new Date('2022-01-02'),
     },
     {
       postId: c.id,
       authorId: manager.user.id,
       body: 'Excluded manager',
-      type: 'context',
+      type: 'discussion',
       createdAt: new Date('2023-01-01'),
     },
   ])

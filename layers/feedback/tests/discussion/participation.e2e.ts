@@ -51,7 +51,7 @@ test('participation endpoints reject unauthenticated, cross-origin, and invalid 
   const { author, post, base, headers, cleanup } = await participation()
   try {
     const writes = [
-      { method: 'POST', url: `${base}/comments`, data: { body: 'A comment', type: 'context' } },
+      { method: 'POST', url: `${base}/comments`, data: { body: 'A comment', type: 'discussion' } },
       { method: 'PUT', url: `${base}/reactions`, data: { kind: 'agree' } },
       {
         method: 'PATCH',
@@ -86,14 +86,14 @@ test('participation endpoints reject unauthenticated, cross-origin, and invalid 
     for (const body of ['', 'x'.repeat(10001), 'null\0character']) {
       const response = await request.post(`${base}/comments`, {
         headers: headers(),
-        data: { body, type: 'context' },
+        data: { body, type: 'discussion' },
       })
       expect(response.status()).toBe(400)
       expect((await response.json()).data.fieldErrors.body).toBeTruthy()
     }
     const forgedAuthor = await request.post(`${base}/comments`, {
       headers: headers(),
-      data: { body: 'Bad author', type: 'context', authorId: author.user.id },
+      data: { body: 'Bad author', type: 'discussion', authorId: author.user.id },
     })
     expect(forgedAuthor.status()).toBe(400)
     expect((await forgedAuthor.json()).data.fieldErrors.form).toBeTruthy()
@@ -171,7 +171,7 @@ test('comment writes create independent contributions and enforce ownership with
 }) => {
   const { author, member, base, headers, cleanup } = await participation()
   try {
-    const data = { body: 'I prefer a subtle visual indicator.', type: 'suggestion' }
+    const data = { body: 'I prefer a subtle visual indicator.', type: 'discussion' }
     const results = await Promise.all(
       [0, 1].map(() =>
         request.post(`${base}/comments`, {
@@ -337,8 +337,7 @@ test('an uncertain comment submission is inspected after reload without automati
   let writes = 0
   try {
     await page.context().addCookies([member.cookie])
-    await page.goto(`/feedback/${post.publicId}`)
-    await page.getByRole('radio', { name: 'Question', exact: true }).check()
+    await page.goto(`/feedback/${post.publicId}?contribution=discussion`)
     await page.getByLabel('Add a comment', { exact: true }).fill('Can the indicator be configured?')
     await page.route(`**${base}/comments`, async (route) => {
       if (route.request().method() !== 'POST') return route.continue()
@@ -373,11 +372,12 @@ test('members page through discussion and change or remove their reaction', asyn
           postId: post.id,
           authorId: other.user.id,
           body: `Earlier discussion ${index + 1}`,
+          type: 'discussion' as const,
           createdAt: new Date(Date.UTC(2026, 0, 1, 12, index)),
         })),
       )
     await page.context().addCookies([member.cookie])
-    await page.goto(`/feedback/${post.publicId}`)
+    await page.goto(`/feedback/${post.publicId}?contribution=discussion`)
     await expect(page.locator('article.comment')).toHaveCount(20)
     const moreComments = page.getByRole('button', { name: 'Load more comments' })
     await moreComments.focus()
@@ -424,15 +424,13 @@ test('members submit and edit comments and save their current post content', asy
     'I support this idea. See https://example.com/feedback for details. javascript:alert(1) is plain text.'
   try {
     await page.context().addCookies([member.cookie])
-    await page.goto(`/feedback/${post.publicId}`)
+    await page.goto(`/feedback/${post.publicId}?contribution=discussion`)
     // The invitation to expand on a reaction appears after choosing one.
     await page.getByRole('button', { name: /^Agree 0$/ }).click()
     await page.getByRole('button', { name: 'Add a comment', exact: true }).click()
     await expect(page.getByLabel('Add a comment', { exact: true })).toBeFocused()
-    await page.getByRole('radio', { name: 'Context or example', exact: true }).check()
     await page.getByLabel('Add a comment', { exact: true }).fill(originalComment)
     await expect(page.getByLabel('Add a comment', { exact: true })).toHaveValue(originalComment)
-    await expect(page.getByRole('radio', { name: 'Context or example', exact: true })).toBeChecked()
 
     const rulesPopup = page.waitForEvent('popup')
     await page
@@ -450,7 +448,7 @@ test('members submit and edit comments and save their current post content', asy
     await page.getByRole('button', { name: 'Submit comment', exact: true }).click()
     await expect(page.getByLabel('Add a comment', { exact: true })).not.toBeEditable()
     releaseComment()
-    await page.waitForURL(/\?comment=/)
+    await page.waitForURL(/[?&]comment=/)
     const commentId = new URL(page.url()).searchParams.get('comment')!
     const comment = page.locator(`#comment-${commentId}`)
     await expect(comment).toContainText(originalComment)
@@ -523,7 +521,7 @@ test('a lost reaction response refreshes the saved choice without replay after r
   })
   try {
     await page.context().addCookies([member.cookie])
-    await page.goto(`/feedback/${post.publicId}`)
+    await page.goto(`/feedback/${post.publicId}?contribution=discussion`)
     await page.route(`**${path}`, async (route) => {
       if (route.request().method() !== 'PUT') return route.continue()
       await route.fetch()
@@ -566,7 +564,7 @@ test('a rejected comment type is rendered once with one accessible error identif
   try {
     await page.context().addCookies([member.cookie])
     await page.goto(`/feedback/${post.publicId}`)
-    await page.getByRole('button', { name: 'Edit comment', exact: true }).click()
+    await page.getByRole('button', { name: 'Edit opinion', exact: true }).click()
     await page.route(`**${endpoint}`, (route) =>
       route.request().method() === 'PATCH'
         ? route.fulfill({
@@ -618,18 +616,18 @@ test('confirmed post and comment edits remain usable when subsequent reads fail'
     await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Confirmed saved title')
     await page.getByRole('button', { name: 'Cancel edit', exact: true }).click()
     const card = page.locator(`#comment-${comment!.publicId}`)
-    await card.getByRole('button', { name: 'Edit comment', exact: true }).click()
+    await card.getByRole('button', { name: 'Edit opinion', exact: true }).click()
     await page.route(`**${base}/comments**`, (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({ status: 503, json: {} })
         : route.continue(),
     )
     await page.route(`**${base}/discussion**`, (route) => route.fulfill({ status: 503, json: {} }))
-    await card.getByLabel('Edit comment', { exact: true }).fill('Confirmed saved comment')
+    await card.getByLabel('Edit opinion', { exact: true }).fill('Confirmed saved comment')
     await card.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(card).toContainText('Confirmed saved comment')
-    await card.getByRole('button', { name: 'Edit comment', exact: true }).click()
-    await expect(card.getByLabel('Edit comment', { exact: true })).toHaveValue(
+    await card.getByRole('button', { name: 'Edit opinion', exact: true }).click()
+    await expect(card.getByLabel('Edit opinion', { exact: true })).toHaveValue(
       'Confirmed saved comment',
     )
   } finally {

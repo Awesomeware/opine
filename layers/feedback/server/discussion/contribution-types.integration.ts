@@ -28,40 +28,84 @@ afterEach(async () => {
   await database.delete(user)
 })
 
+import { listDiscussion } from './feed.ts'
+import { FeedbackWriteError } from '../common/errors.ts'
 async function discussion() {
+  const author = await createMember()
   const member = await createMember()
-  const post = await createFeedbackPost({ authorId: member.user.id })
-  return { member, post }
+  const post = await createFeedbackPost({ authorId: author.user.id })
+  return { author, member, post }
 }
+const status = (code: number) => (error: unknown) =>
+  error instanceof FeedbackWriteError && error.statusCode === code
 
-test('typed filtering precedes pagination, keeps timestamp ties, and leaves legacy comments accessible', async () => {
-  const { member, post } = await discussion()
+test('only other members can opine once, including concurrent attempts across types', async () => {
+  const { author, member, post } = await discussion()
+  await assert.rejects(
+    createComment(author.user.id, post.id, { body: 'My opinion', type: 'context' }),
+    status(403),
+  )
+  const results = await Promise.allSettled(
+    ['context', 'suggestion'].map((type) =>
+      createComment(member.user.id, post.id, {
+        body: 'My opinion',
+        type: type as 'context' | 'suggestion',
+      }),
+    ),
+  )
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1)
+  const failure = results.find((result) => result.status === 'rejected')!
+  assert.ok(status(409)(failure.reason))
+  await assert.rejects(
+    getDatabase().insert(feedbackComment).values({
+      postId: post.id,
+      authorId: member.user.id,
+      body: 'Bypass',
+      type: 'different_view',
+    }),
+  )
+  for (const actor of [author, member]) {
+    await createComment(actor.user.id, post.id, { body: 'Question', type: 'discussion' })
+    await createComment(actor.user.id, post.id, { body: 'Follow-up', type: 'discussion' })
+  }
+  assert.equal((await listDiscussion(post.id)).entries.length, 1)
+  assert.equal((await listDiscussion(post.id, { type: 'discussion' })).entries.length, 4)
+  const authorPage = await listDiscussion(post.id, {}, author.user.id)
+  assert.equal(authorPage.participation.isPostAuthor, true)
+  assert.equal(authorPage.participation.canOpine, false)
+  const mine = await listDiscussion(post.id, { type: 'same_experience' }, member.user.id)
+  assert.equal(mine.entries.length, 0)
+  assert.ok(mine.participation.ownOpinion)
+  assert.equal(mine.participation.canOpine, false)
+  assert.equal(mine.participation.ownOpinion.canEdit, true)
+  const visitor = await listDiscussion(post.id)
+  assert.equal(visitor.participation.ownOpinion, null)
+  assert.equal(visitor.participation.canOpine, false)
+})
+
+test('opinion filtering precedes pagination and creation returns the saved public opinion', async () => {
+  const { post } = await discussion()
   const types = [
-    null,
-    'suggestion',
-    'question',
-    'suggestion',
     'context',
     'suggestion',
+    'same_experience',
+    'suggestion',
     'different_view',
+    'suggestion',
   ] as const
-  const comments = await getDatabase()
-    .insert(feedbackComment)
-    .values(
-      types.map((type, index) => ({
-        id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
-        postId: post.id,
-        authorId: member.user.id,
-        body: `Contribution ${index + 1}`,
-        type,
-        createdAt: new Date('2026-01-01T12:00:00.123Z'),
-      })),
-    )
-    .returning()
+  const ids: string[] = []
+  for (const type of types) {
+    const member = await createMember()
+    const result = await createComment(member.user.id, post.id, { body: 'Experience', type })
+    assert.equal(result.comment.type, type)
+    assert.equal(result.comment.canEdit, true)
+    assert.equal(result.comment.id, result.id)
+    ids.push(result.id)
+  }
   const first = await listComments(post.id, { type: 'suggestion', limit: 2 })
   assert.deepEqual(
     first.comments.map((comment) => comment.id),
-    [comments[1]!.id, comments[3]!.id],
+    [ids[1], ids[3]],
   )
   assert.ok(first.nextCursor)
   const second = await listComments(post.id, {
@@ -71,64 +115,91 @@ test('typed filtering precedes pagination, keeps timestamp ties, and leaves lega
   })
   assert.deepEqual(
     second.comments.map((comment) => comment.id),
-    [comments[5]!.id],
+    [ids[5]],
   )
   assert.equal(second.nextCursor, null)
-  for (const type of ['context', 'different_view', 'question'] as const) {
-    const page = await listComments(post.id, { type })
-    assert.equal(page.comments.length, 1)
-    assert.equal(page.comments[0]!.type, type)
-  }
-  const all = await listComments(post.id)
-  assert.equal(all.comments.length, types.length)
-  assert.equal(all.comments[0]!.type, null)
-  assert.equal((await getComment(post.id, comments[0]!.id))?.type, null)
-  assert.equal((await getComment(post.id, comments[6]!.id))?.type, 'different_view')
+  assert.equal((await getComment(post.id, ids[4]!))?.type, 'different_view')
 })
 
-test('type-only edits mark content edited while omission preserves typed and legacy contributions', async () => {
-  const { member, post } = await discussion()
-  const created = await createComment(member.user.id, post.id, {
+test('opinion types can change but edits cannot move between Opinions and Discussion', async () => {
+  const { author, member, post } = await discussion()
+  const opinion = await createComment(member.user.id, post.id, {
     body: 'A useful alternative',
     type: 'context',
   })
-  const changed = { body: 'A useful alternative', type: 'suggestion' as const }
-  const result = await editComment(member.user.id, post.id, created.id, changed)
-  assert.equal(result.comment.type, 'suggestion')
-  const edited = await getComment(post.id, created.id)
-  assert.equal(edited?.type, 'suggestion')
-  assert.ok(edited?.editedAt)
-  await editComment(member.user.id, post.id, created.id, { ...changed })
-  assert.deepEqual(await getComment(post.id, created.id), edited)
-  await editComment(member.user.id, post.id, created.id, { body: 'More detail' })
-  assert.equal((await getComment(post.id, created.id))?.type, 'suggestion')
-
-  const [legacy] = await getDatabase()
-    .insert(feedbackComment)
-    .values({ postId: post.id, authorId: member.user.id, body: 'Before types' })
-    .returning()
-  assert.ok(legacy)
-  await editComment(member.user.id, post.id, legacy.id, { body: 'Before types' })
-  assert.equal((await getComment(post.id, legacy.id))?.editedAt, null)
-  await editComment(member.user.id, post.id, legacy.id, { body: 'Updated legacy text' })
-  assert.equal((await getComment(post.id, legacy.id))?.type, null)
-  await editComment(member.user.id, post.id, legacy.id, {
-    body: 'Updated legacy text',
-    type: 'question',
+  const edited = await editComment(member.user.id, post.id, opinion.id, {
+    body: 'A useful alternative',
+    type: 'suggestion',
   })
-  assert.equal((await getComment(post.id, legacy.id))?.type, 'question')
+  assert.equal(edited.comment.type, 'suggestion')
+  assert.ok(edited.comment.editedAt)
+  assert.deepEqual(
+    await editComment(member.user.id, post.id, opinion.id, { body: 'A useful alternative' }),
+    edited,
+  )
+  await assert.rejects(
+    editComment(member.user.id, post.id, opinion.id, { body: 'Move', type: 'discussion' }),
+    status(400),
+  )
+  const comment = await createComment(author.user.id, post.id, {
+    body: 'Question',
+    type: 'discussion',
+  })
+  await assert.rejects(
+    editComment(author.user.id, post.id, comment.id, { body: 'Move', type: 'context' }),
+    status(400),
+  )
+  assert.equal(
+    (await editComment(author.user.id, post.id, comment.id, { body: 'Clarified question' })).comment
+      .type,
+    'discussion',
+  )
 })
 
-test('new contributions preserve each requested type', async () => {
-  const { member, post } = await discussion()
-  for (const type of ['context', 'suggestion', 'question', 'different_view'] as const) {
-    const result = await createComment(member.user.id, post.id, {
-      body: 'Consider an alternative',
-      type,
-    })
-    assert.equal((await getComment(post.id, result.id))?.type, type)
-  }
-  assert.equal((await getDatabase().select().from(feedbackComment)).length, 4)
+test('the participation cutover refuses populated comments without deleting them', async () => {
+  await withMigrationDatabase(async (isolated) => {
+    await applyMigrations(isolated, 0, 18)
+    const actorId = randomUUID()
+    await isolated.query('insert into auth_user (id, name, email) values ($1, $2, $3)', [
+      actorId,
+      'Prototype author',
+      'prototype@example.test',
+    ])
+    const {
+      rows: [post],
+    } = await isolated.query(
+      `insert into feedback_post (author_id, public_id, title, description, classification) values ($1, 'abcdefghijkl', 'Prototype', 'Prototype feedback', $2) returning id`,
+      [
+        actorId,
+        {
+          primaryTopicId: randomUUID(),
+          relatedTopicIds: [],
+          intent: 'broken',
+          templateKey: 'general',
+          templateVersion: 1,
+          details: {},
+        },
+      ],
+    )
+    await isolated.query(
+      `insert into feedback_comment (post_id, author_id, public_id, body, type) values ($1, $2, 'mnopqrstuvwx', 'Keep until explicit reset', 'question')`,
+      [post.id, actorId],
+    )
+    await assert.rejects(applyMigrations(isolated, 18, 19), /explicit prototype reset/)
+    assert.equal(
+      (await isolated.query('select body from feedback_comment')).rows[0].body,
+      'Keep until explicit reset',
+    )
+    await isolated.query('delete from feedback_comment')
+    await applyMigrations(isolated, 18, 19)
+    await assert.rejects(
+      isolated.query(
+        `insert into feedback_comment (post_id, author_id, public_id, body) values ($1, $2, 'mnopqrstuvwx', 'Missing type')`,
+        [post.id, actorId],
+      ),
+      /null value/,
+    )
+  })
 })
 
 test('the contribution migration preserves existing comments and successful untyped write receipts', async () => {

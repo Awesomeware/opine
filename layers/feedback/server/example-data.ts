@@ -3,7 +3,7 @@ import { defaultFeedbackTags } from './posts/tags.ts'
 import { getDatabase } from '../../../server/db/index.ts'
 import { user, userRole } from '../../auth/server/schema.ts'
 import type { FeedbackIntent } from '../shared/posts/classification.ts'
-import type { ContributionType } from '../shared/discussion/contribution-types.ts'
+import type { CommentType } from '../shared/discussion/contribution-types.ts'
 import {
   feedbackComment,
   feedbackFollow,
@@ -32,7 +32,7 @@ export const examplePostIds = [
 ] as const
 const players = ['opine-example-alex', 'opine-example-sam', 'opine-example-riley'] as const
 const manager = 'opine-example-morgan'
-type ExampleComment = { type: ContributionType; body: string }
+type ExampleComment = { type: CommentType; body: string }
 type ExampleResponse = { body: string }
 type ExamplePost = {
   number: number
@@ -63,11 +63,11 @@ const examples: ExamplePost[] = [
     },
     comments: [
       {
-        type: 'context',
+        type: 'same_experience',
         body: 'The order matters in this report: pet first, then player. It would help to compare that with casting on the player first.',
       },
       {
-        type: 'question',
+        type: 'discussion',
         body: 'Does the player already have another HoT active when the cast fails?',
       },
       {
@@ -102,7 +102,7 @@ const examples: ExamplePost[] = [
         body: 'Losing the cooldown is especially frustrating when I am pressing the ability as the stun wears off.',
       },
       {
-        type: 'question',
+        type: 'discussion',
         body: 'Does the cooldown start if you press it once, or only when repeatedly pressing the hotkey?',
       },
     ],
@@ -162,7 +162,7 @@ const examples: ExamplePost[] = [
     details: { zone: 'Nek Castle', aspect: 'Drops' },
     comments: [
       {
-        type: 'question',
+        type: 'discussion',
         body: 'How many eligible kills have you recorded? A run count and a drop count would help separate a low rate from a particularly unlucky streak.',
       },
       {
@@ -206,7 +206,7 @@ const examples: ExamplePost[] = [
     },
     comments: [
       {
-        type: 'question',
+        type: 'discussion',
         body: 'Which cooldown-reduction effects are active? Listing them separately would help identify whether one modifier is being ignored.',
       },
       {
@@ -256,7 +256,7 @@ const localExamples: ExamplePost[] = [
       },
     ],
     followUp: {
-      type: 'question',
+      type: 'discussion',
       body: 'Would that also explain the apparent 60-second minimum? Showing the modifiers without the minimum would still leave me unsure.',
     },
   },
@@ -374,7 +374,14 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
         example.comments.map((comment, commentIndex) => ({
           id: exampleId(100 + participationIndex * 10 + commentIndex),
           postId,
-          authorId: players[(index + commentIndex + 1) % players.length]!,
+          authorId:
+            comment.type === 'discussion'
+              ? players[index % players.length]!
+              : [
+                  players[(index + 1) % players.length]!,
+                  players[(index + 2) % players.length]!,
+                  manager,
+                ][commentIndex % 3]!,
           ...comment,
           createdAt: at(hoursAgo - commentIndex - 1),
         })),
@@ -419,6 +426,7 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
           postId,
           authorId: players[(index + 1) % players.length]!,
           ...example.followUp,
+          type: 'discussion',
           createdAt: at(hoursAgo - example.comments.length - example.responses.length - 1),
         })
       }

@@ -1,9 +1,9 @@
-import type { ContributionType } from '../../../shared/discussion/contribution-types.ts'
+import type { CommentType } from '../../../shared/discussion/contribution-types.ts'
 import { validateCommentEditInput } from '../../../shared/discussion/input.ts'
 
 export type CommentForm = {
   body: string
-  type: ContributionType | ''
+  type: CommentType | ''
 }
 
 /** Omit only unclassified legacy comments; send the selected classification otherwise. */

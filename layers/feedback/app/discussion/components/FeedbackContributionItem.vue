@@ -43,7 +43,7 @@ async function saved(comment: FeedbackComment) {
       <strong>{{ comment.author.name }}</strong>
       <span class="contribution-label">
         <FeedbackContributionIcon v-if="comment.type" :type="comment.type" />
-        {{ comment.type ? contributionLabels[comment.type] : 'Unspecified' }}
+        {{ comment.type === 'discussion' ? 'Discussion' : contributionLabels[comment.type] }}
       </span>
       <time :datetime="comment.createdAt" :title="new Date(comment.createdAt).toLocaleString()">
         {{
@@ -57,9 +57,6 @@ async function saved(comment: FeedbackComment) {
         Edited
       </span>
     </header>
-    <p v-if="!comment.type" class="field-help">
-      This comment was posted before contribution types were introduced.
-    </p>
     <FeedbackCommentEditor
       v-if="editing && owner"
       :owner="owner"
@@ -72,10 +69,15 @@ async function saved(comment: FeedbackComment) {
       <NuxtLink
         :to="{
           path: `/feedback/${comment.postPublicId}`,
-          query: { ...route.query, response: undefined, comment: comment.publicId },
+          query: {
+            ...route.query,
+            contribution: comment.type === 'discussion' ? 'discussion' : undefined,
+            response: undefined,
+            comment: comment.publicId,
+          },
         }"
       >
-        Comment link
+        {{ comment.type === 'discussion' ? 'Comment link' : 'Opinion link' }}
       </NuxtLink>
       <Button
         ref="editButton"
@@ -84,7 +86,7 @@ async function saved(comment: FeedbackComment) {
         type="button"
         @click="editing = true"
       >
-        Edit comment
+        {{ comment.type === 'discussion' ? 'Edit comment' : 'Edit opinion' }}
       </Button>
     </div>
   </article>

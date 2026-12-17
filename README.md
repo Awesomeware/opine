@@ -1,6 +1,8 @@
 # Opine
 
-Opine is an open-source community feedback tool for players and community managers. Its visual identity is an **O enclosing a pine tree, followed by lowercase “pine”**.
+Opine is an open-source game feedback tool for players and community managers. It keeps individual experiences and differing views readable without requiring people to follow a debate: each other member can add one editable, categorized opinion, while questions and exchanges have a separate Discussion space open to the feedback author. Community managers can triage feedback privately and publish distinct official responses.
+
+Its visual identity is an **O enclosing a pine tree, followed by lowercase “pine”**.
 
 Licensed under the [MIT License](LICENSE). Third-party dependencies retain their own licenses; bundled fonts use the [SIL Open Font License](layers/ui/app/assets/fonts/README.md).
 

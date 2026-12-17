@@ -92,3 +92,9 @@ For the specifically intended disposable prototype installation, stop and drain 
 Then optionally run `pnpm db:seed`, start the matching application, sign in, and bootstrap the intended administrator/community-manager roles with `pnpm auth:role`. Check readiness, topic administration, classified submission, search and filtering. Old sessions and open tabs are not retained. Do not mix application/schema versions during this cutover or reset any unrelated database. Local test suites exercise disposable targets only; a deployed reset remains a separately targeted operational action.
 
 This authorization applies only to the old prototype records. Once new feedback exists, normal retention, backup/recovery and reviewed upgrade practices apply again.
+
+## Opinions and Discussion prototype cutover
+
+Migration `0018_opinions_and_discussion.sql` refuses to run while comments exist. It replaces the old contribution enum, makes comment type required, and adds a partial unique index for one opinion per member/post. It never silently deletes or converts existing comments. The user has accepted discarding prototype data for this change; no automatic reset runs at startup or deployment.
+
+For the explicitly targeted disposable prototype installation, follow the stop/drain, target verification and `pnpm db:reset --confirm <database-name>` procedure in [Classification prototype cutover](#classification-prototype-cutover). Reset clears application rows before migration and reinstalls the topic catalog; optionally seed the revised examples afterward. Use the matching application/schema pair, discard old sessions/open forms, and re-establish required roles. Verify author Discussion, another member's single editable opinion, official history and readiness before reopening traffic. Hosted reset and deployment are separate operational actions; local tests use only disposable suite databases.

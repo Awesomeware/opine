@@ -71,7 +71,7 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
       .from(feedbackComment)
       .where(eq(feedbackComment.postId, saved.postId))
     expect(comments).toHaveLength(1)
-    expect(comments[0]).toMatchObject({ body: content.editedComment, type: 'context' })
+    expect(comments[0]).toMatchObject({ body: content.editedComment, type: 'discussion' })
 
     await page.context().addCookies([saved.authorCookie])
     await page.reload()
@@ -95,7 +95,7 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
     expect(review).toEqual({ label: 'resolved', commentsSinceResponse: 0 })
     expect(outcome).not.toHaveProperty('version')
     await page.goto(
-      `/feedback/${saved.postPublicId}?contribution=question&response=${saved.firstResponsePublicId}`,
+      `/feedback/${saved.postPublicId}?contribution=context&response=${saved.firstResponsePublicId}`,
     )
     await expect(page.locator(`#response-${saved.firstResponsePublicId}`)).toContainText(
       content.firstResponse,
@@ -126,7 +126,7 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
     expect((await lockedResponse.json()).post.lockedAt).toBe(saved.lockedAt)
     const lockedWrite = await request.post(`${lockedBase}/comments`, {
       headers: { ...headers(saved.followerCookie), origin: process.env.BETTER_AUTH_URL! },
-      data: { body: 'Must remain blocked after restart.', type: 'context' },
+      data: { body: 'Must remain blocked after restart.', type: 'discussion' },
     })
     expect(lockedWrite.status()).toBe(423)
     await page.goto(`/feedback/${saved.lockedPostPublicId}`)

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FeedbackComment } from '../../../shared/discussion/contracts'
 import FeedbackOfficialResponse from '../../review/components/FeedbackOfficialResponse.vue'
-import { ref, watch, nextTick } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
 import {
   contributionTypes,
   contributionFilterLabels,
@@ -17,6 +17,8 @@ const props = defineProps<{
 }>()
 const route = useRoute()
 const {
+  participation,
+  applyCreatedComment,
   entries,
   comments,
   targetResponse,
@@ -37,7 +39,8 @@ const composer = ref<InstanceType<typeof FeedbackCommentComposer> | null>(null)
 const heading = ref<HTMLHeadingElement | null>(null)
 const items = ref<HTMLDivElement | null>(null)
 
-watch([target, targetResponse], async () => {
+watch([target, targetResponse, loaded, error], async () => {
+  if (!loaded.value && !error.value) return
   await nextTick()
   const id = targetResponse.value
     ? `response-${targetResponse.value.publicId}`
@@ -77,18 +80,48 @@ async function refreshEditedComment(comment: FeedbackComment) {
   }
 }
 
-function focusComposer() {
-  composer.value?.focus()
+async function focusComposer() {
+  await selectFilter(participation.value?.isPostAuthor ? 'discussion' : undefined)
+  await nextTick()
+  if (participation.value?.ownOpinion && !participation.value.isPostAuthor) {
+    ownOpinionHeading.value?.focus()
+  } else {
+    composer.value?.focus()
+  }
 }
+const ownOpinionHeading = ref<HTMLHeadingElement | null>(null)
+const opinions = computed(() => filter.value !== 'discussion' && filter.value !== 'team')
+const ownOutside = computed(
+  () =>
+    opinions.value &&
+    participation.value?.ownOpinion &&
+    !visibleEntries.value.some(
+      (entry) =>
+        entry.kind === 'comment' && entry.comment.id === participation.value?.ownOpinion?.id,
+    ),
+)
 
 defineExpose({ refresh: retryComments, focusComposer })
 </script>
 <template>
   <section class="participation" aria-labelledby="comments-heading">
-    <h2 id="comments-heading" ref="heading" tabindex="-1">Community contributions</h2>
-    <nav class="discussion-filters" aria-label="Filter contributions">
+    <h2 id="comments-heading" ref="heading" tabindex="-1">Community feedback</h2>
+    <nav class="participation-views" aria-label="Participation views">
+      <Button variant="tab" :aria-pressed="opinions" @click="selectFilter()">Opinions</Button>
+      <Button
+        variant="tab"
+        :aria-pressed="filter === 'discussion'"
+        @click="selectFilter('discussion')"
+      >
+        Discussion
+      </Button>
+      <Button variant="tab" :aria-pressed="filter === 'team'" @click="selectFilter('team')">
+        Official responses
+      </Button>
+    </nav>
+    <nav v-if="opinions" class="discussion-filters" aria-label="Filter opinions">
       <Button variant="tab" type="button" :aria-pressed="!filter" @click="selectFilter()">
-        All
+        All opinions
       </Button>
       <Button
         variant="tab"
@@ -100,23 +133,47 @@ defineExpose({ refresh: retryComments, focusComposer })
       >
         {{ contributionFilterLabels[kind] }}
       </Button>
-      <Button
-        variant="tab"
-        type="button"
-        :aria-pressed="filter === 'team'"
-        @click="selectFilter('team')"
-      >
-        Official responses
-      </Button>
     </nav>
-    <p class="field-help">Oldest first. Context, questions, and differing views are welcome.</p>
+    <p class="field-help">
+      {{
+        opinions
+          ? 'One opinion per person. Share your experience or perspective; use Discussion for questions and exchanges.'
+          : filter === 'discussion'
+            ? 'Ask questions and exchange ideas here, including with the feedback author.'
+            : 'Official responses from the team, oldest first.'
+      }}
+    </p>
+    <section v-if="ownOutside && participation?.ownOpinion" aria-labelledby="own-opinion-heading">
+      <h3 id="own-opinion-heading" ref="ownOpinionHeading" tabindex="-1">Your opinion</h3>
+      <FeedbackContributionItem
+        :comment="participation.ownOpinion"
+        :owner="owner"
+        :linked="false"
+        :outside="false"
+        :outside-filter="false"
+        @saved="refreshEditedComment"
+      />
+    </section>
+    <p v-else-if="opinions && participation?.ownOpinion" ref="ownOpinionHeading" tabindex="-1">
+      Your opinion is saved below. You can edit it.
+    </p>
+    <p v-if="opinions && participation?.isPostAuthor" class="field-help">
+      This is your feedback. You can edit the proposal or join Discussion; opinions are for other
+      members.
+    </p>
     <p v-if="error || targetError" role="alert">
       {{ error || targetError }}
       <Button type="button" @click="retryComments">Retry comments</Button>
     </p>
     <p v-if="loading" role="status">Loading comments…</p>
     <p v-else-if="loaded && !entries.length" role="status">
-      {{ filter ? 'No contributions of this type yet.' : 'No contributions yet.' }}
+      {{
+        filter === 'discussion'
+          ? 'No discussion yet.'
+          : filter === 'team'
+            ? 'No official responses yet.'
+            : 'No opinions match this filter yet.'
+      }}
     </p>
     <div ref="items">
       <template
@@ -152,14 +209,27 @@ defineExpose({ refresh: retryComments, focusComposer })
       </template>
     </div>
     <Button v-if="nextCursor" type="button" :busy="loading" :disabled="loading" @click="loadMore">
-      Load more comments
+      {{
+        opinions
+          ? 'Load more opinions'
+          : filter === 'team'
+            ? 'Load more responses'
+            : 'Load more comments'
+      }}
     </Button>
     <FeedbackCommentComposer
-      v-if="!locked"
+      v-if="
+        !locked &&
+        (filter === 'discussion' ||
+          (opinions && participation && (!owner || participation.canOpine)))
+      "
+      :key="filter === 'discussion' ? 'discussion' : 'opinion'"
+      :discussion="filter === 'discussion'"
       ref="composer"
       :post-public-id="postPublicId"
       :owner="owner"
       :refresh="loadComments"
+      @created="applyCreatedComment"
     />
   </section>
 </template>
@@ -170,6 +240,14 @@ defineExpose({ refresh: retryComments, focusComposer })
 h2 {
   font-size: 1.5rem;
   margin: 0 0 0.75rem;
+}
+.participation-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 2px solid var(--color-border);
+  margin-bottom: 1rem;
 }
 .discussion-filters {
   display: flex;

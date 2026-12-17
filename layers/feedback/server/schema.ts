@@ -15,7 +15,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 import { user } from '../../auth/server/schema.ts'
-import { contributionTypes } from '../shared/discussion/contribution-types.ts'
+import { commentTypes } from '../shared/discussion/contribution-types.ts'
 import { reviewLabels } from '../shared/review/private-contracts.ts'
 import { createPublicId } from './common/public-id.ts'
 
@@ -99,7 +99,7 @@ export const feedbackFollow = pgTable(
   ],
 )
 
-export const feedbackContributionType = pgEnum('feedback_contribution_type', contributionTypes)
+export const feedbackContributionType = pgEnum('feedback_contribution_type', commentTypes)
 
 export const feedbackComment = pgTable(
   'feedback_comment',
@@ -113,12 +113,15 @@ export const feedbackComment = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'restrict' }),
     body: text('body').notNull(),
-    type: feedbackContributionType('type'),
+    type: feedbackContributionType('type').notNull(),
     editedAt: timestamp('edited_at', { withTimezone: true, precision: 3 }),
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [
     uniqueIndex('feedback_comment_public_id_unique').on(table.publicId),
+    uniqueIndex('feedback_opinion_author_unique')
+      .on(table.postId, table.authorId)
+      .where(sql`${table.type} <> 'discussion'`),
     check('feedback_comment_public_id_valid', sql`${table.publicId} ~ '^[A-Za-z0-9_-]{12}$'`),
     check(
       'feedback_comment_body_valid',

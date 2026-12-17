@@ -227,7 +227,7 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
       postId: post.id,
       authorId: member.user.id,
       body: 'Published comment',
-      type: 'question',
+      type: 'discussion',
     })
     .returning()
   const assertNoStoredForms = async () => {
@@ -268,9 +268,8 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
       await expect(selectedTag).not.toBeChecked()
     }
 
-    await page.goto(`/feedback/${post.publicId}`)
+    await page.goto(`/feedback/${post.publicId}?contribution=discussion`)
     const contribution = page.getByLabel('Add a comment', { exact: true })
-    await page.getByRole('radio', { name: 'Question', exact: true }).check()
     await contribution.fill('An unsent question')
     await page.getByText('Publish an official response', { exact: true }).click()
     await page.getByLabel('Official response', { exact: true }).fill('An unpublished answer')
@@ -374,7 +373,7 @@ test('public resource links reject internal UUIDs', async ({ page, request }) =>
         postId: post.id,
         authorId: member.user.id,
         body: 'A linked contribution.',
-        type: 'context',
+        type: 'discussion',
       })
       .returning()
     const [response] = await database

@@ -1,6 +1,6 @@
 # Feedback feature
 
-This layer assembles four capability groups: `posts` (authoring, browsing, classification and topics), `discussion` (comments and reactions), `review` (official decisions, queue and whole-post moderation), and `subscriptions` (following and inbox). Its schema lives in `server/schema.ts`, aggregated by the root database schema. It consumes the shared database pool and auth's public identity/session entrypoints. The approved schema and local operations are described in [Feedback](../../docs/feedback.md).
+This layer assembles four capability groups: `posts` (authoring, browsing, classification and topics), `discussion` (opinions, Discussion comments and reactions), `review` (official decisions, queue and whole-post moderation), and `subscriptions` (following and inbox). Its schema lives in `server/schema.ts`, aggregated by the root database schema. It consumes the shared database pool and auth's public identity/session entrypoints. The approved schema and local operations are described in [Feedback](../../docs/feedback.md).
 
 ## Browser workflows
 
@@ -29,10 +29,10 @@ The `server/posts/` functions own post use cases. In particular, `createPost` ex
 Additional endpoints:
 
 - `PATCH /api/feedback/posts/:id` accepts title, description, optional desired improvement, and optional complete classification. Omission preserves classification. Only the author may edit text, topics and contextual details.
-- `GET /api/feedback/posts/:id/comments` accepts optional `type` (`context`, `different_view`, `suggestion`, `question`), an opaque cursor, and limit (1–50, default 20). Type filtering happens before chronological pagination. Omitting type includes legacy unclassified comments.
+- `GET /api/feedback/posts/:id/comments` accepts optional `type` (`same_experience`, `context`, `different_view`, `suggestion`, `discussion`), an opaque cursor, and limit (1–50, default 20). Type filtering happens before chronological pagination. Omitting type selects opinions only.
 - `GET /api/feedback/posts/:id/comments/:commentId` resolves a direct comment link without loading preceding pages.
-- `POST /api/feedback/posts/:id/comments` requires body text, at most 10,000 characters, and one of the four contribution types.
-- `PATCH /api/feedback/posts/:id/comments/:commentId` accepts body and optional type; only its author may edit it. Omitted type preserves the current value, including legacy NULL; explicit NULL is rejected.
+- `POST /api/feedback/posts/:id/comments` requires body text, at most 10,000 characters, and an opinion type or `discussion`. Non-author members may create one opinion per post; Discussion permits repeated comments including by the post author. Success includes the saved public `comment` alongside its IDs.
+- `PATCH /api/feedback/posts/:id/comments/:commentId` accepts body and optional type; only its author may edit it. Omitted type preserves the current value; explicit NULL and conversions between opinion and Discussion are rejected.
 - `GET /api/feedback/posts/:id/reactions` returns separate agree/disagree counts and the current viewer's choice.
 - `PUT /api/feedback/posts/:id/reactions` accepts `kind: 'agree' | 'disagree' | null`, explicitly setting or removing the member's reaction.
 
@@ -51,7 +51,7 @@ Cross-capability endpoints are implemented in `server/review/`, `server/discussi
 - `GET /api/feedback/posts/:id/outcome` returns only `latestResponse`, viewer `following`, `canRespond`, and `canModerate`. A locked post disables response publication without removing CM moderation controls.
 - `POST /api/feedback/posts/:id/responses` requires current community-manager access and `{ body }`. It returns `{ id, publicId }`. Publication does not change the private label. Ordinary privileged comments are never automatically official.
 - `GET /api/feedback/posts/:id/responses/:responseId` returns the immutable public response for direct links.
-- `GET /api/feedback/posts/:id/discussion` merges comments and official responses chronologically. Optional `type` accepts the four ordinary types or `team`; omission selects All. It returns discriminated `entries` and `nextCursor`; both sources share one consistent snapshot and are bounded before merging. The older comments API still returns only comments.
+- `GET /api/feedback/posts/:id/discussion` returns opinions by default, filtered opinions for an opinion `type`, Discussion for `type=discussion`, or response history for `type=team`. It returns `entries`, `nextCursor` and `participation: { canOpine, isPostAuthor, ownOpinion }`. The saved own opinion uses the public comment projection and is independent of the current filter/page. Feed and eligibility share one consistent snapshot; the spaces never merge.
 - `PUT /api/feedback/posts/:id/follow` accepts `{ following: boolean }` and sets the member's subscription explicitly.
 - `GET /api/feedback/notifications` is private to the session owner. It accepts `unread=true|false`, cursor, and limit; returns notifications and the owner's total `unreadCount`. `PATCH /api/feedback/notifications/:notificationId` accepts `{ read: true }` and cannot read another member's item.
 - `GET /api/feedback/posts/:id/review` requires community-manager access and returns `{ label, commentsSinceResponse }`. `PUT` accepts `{ label }`, where label is `needs_action`, `resolved`, or `null`. Neither endpoint is a public post projection; changing a label does not require loading or acknowledging comments.
@@ -66,7 +66,7 @@ All writes require a member session and the configured origin. Viewer-aware read
 
 - Posts expose `server/posts/workflow.ts` for post locking and availability checks. Review owns private tracking in `server/review/review-queries.ts` and `server/review/update-review.ts`.
 - Subscriptions expose `followPost(transaction, postId, userId)` from `server/subscriptions/following.ts` and `notifyFollowers(transaction, postId, responseId, createdAt)` from `server/subscriptions/notifications.ts`. They participate in creation/publication rather than opening their own transaction.
-- Review owns publication and whole-post moderation coordination. The HTTP boundary validates the request and requires the appropriate role before invoking review or tag operations; use cases do not recheck roles mid-write. Discussion owns the combined feed; cross-capability read projections may reference the shared schema explicitly.
+- Review owns publication and whole-post moderation coordination. The HTTP boundary validates the request and requires the appropriate role before invoking review or tag operations; use cases do not recheck roles mid-write. Discussion owns the exclusive participation feeds; cross-capability read projections may reference the shared schema explicitly.
 
 These helpers are internal persistence contracts, not alternative HTTP commands. Protected read projections such as the review queue likewise require authorization at their HTTP entrypoint. Keep their preconditions in the owning use case. See [multi-capability transactions](../../docs/architecture.md#operations-spanning-capabilities) for the canonical rules.
 

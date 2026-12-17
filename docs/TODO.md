@@ -1,5 +1,11 @@
 # Implementation checklist
 
+## Opinions and Discussion — implemented locally
+
+- [x] One editable opinion per non-author member, separate Discussion open to the author, and distinct official response history. Opinion types are Same experience, Context or example, Different view, and Suggestion. See [participation rules](feedback.md).
+- [x] Verify authorization, concurrent submissions, feed separation, editing, keyboard journeys, failure recovery, direct links, and restart persistence locally. Analytics and back-office expansion remain out of scope.
+- [ ] Apply the [prototype cutover](migrations.md#opinions-and-discussion-prototype-cutover) and verify the target installation when deployment is authorized. No development or hosted data was reset for this change.
+
 First milestone complete: **a player signs in with Discord, submits feedback, and shares a public link that works after a restart.**
 
 Work through these steps individually. Each step should include its schema changes, UI, endpoints, and relevant tests. The [requirements](../requirements.md) define the release scope.
@@ -57,25 +63,25 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 
 The participation foundation and structured contributions are implemented.
 
-- [x] Require an explicit choice of Context or example, Different view, Suggestion, or Question for new ordinary contributions.
+- [x] Require an explicit choice of Same experience, Context or example, Different view, or Suggestion for new opinions.
 - [x] Show type-specific composer guidance and display the chosen type on each contribution.
-- [x] Add All, Context, Different views, Suggestions, and Questions filters with chronological, bounded pagination over all matching contributions.
+- [x] Add All opinions, Same experiences, Context, Different views and Suggestions filters with chronological, bounded pagination over matching opinions.
 - [x] Preserve stable contribution links and context when switching filters.
 - [x] Keep Agree / Disagree visually secondary to contributing and following the outcome; preserve separate counts and existing reaction behavior.
-- [x] Define compatibility for existing untyped comments without losing content or inventing an author's chosen type.
-- [x] Test required type selection, validation, filtering beyond the first page, direct links, and existing-comment compatibility.
+- [x] Guard the prototype reset cutover rather than guessing how old comments map to opinions.
+- [x] Test required type selection, validation, filtering beyond the first page, direct links, and one-opinion eligibility and separate Discussion.
 
 ## 5. Make the team response and outcome explicit
 
 - [x] Add a shared manager queue with tag/label filters, selectable sorting, and informational member-comment counts since the latest official response.
 - [x] Add explicit official responses, distinct from ordinary typed contributions even when authored by a CM.
 - [x] Present the proposal, an official-response indicator and latest official-response panel, then community contributions; show clearly when feedback has no official response without exposing private review progress.
-- [x] Add Official responses to the discussion filters and include official responses in All; keep the featured response visible regardless of filter.
+- [x] Provide a separate Official responses history view; keep the featured response visible regardless of filter.
 - [x] Keep optional Needs action / Resolved labels and comments-since-response counts private. Support individual and bulk label changes, label filters and queue sorts; comments and publication never change labels.
 - [x] Add follow/unfollow controls and notifications so players can see the outcome.
 - [x] Verify the journey from typed contributions to independent private labels, official responses, and follower notifications, including the distinction between ordinary CM comments and official responses.
 
-Discussion filters organize one flat discussion. See [deferred work](#deferred-and-outside-the-current-release) for excluded features.
+Opinions, Discussion and official response history are separate chronological views. See [deferred work](#deferred-and-outside-the-current-release) for excluded features.
 
 ## 5a. Apply the approved visual direction
 

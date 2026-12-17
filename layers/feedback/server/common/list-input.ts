@@ -1,9 +1,6 @@
 import { isUuid } from '../../shared/input.ts'
 import { feedbackIntents } from '../../shared/posts/classification.ts'
-import {
-  isContributionType,
-  type ContributionType,
-} from '../../shared/discussion/contribution-types.ts'
+import { isCommentType, type CommentType } from '../../shared/discussion/contribution-types.ts'
 import { parsePaginationInput, type PageCursor } from '../../../../server/pagination.ts'
 import { parseReviewCursor } from '../review/queue-cursor.ts'
 import { reviewQueues, reviewSorts } from '../../shared/review/private-contracts.ts'
@@ -86,8 +83,8 @@ export function parseListInput(query: unknown): ListPostsInput {
   }
 }
 
-function parseCommentType(value: unknown): ContributionType {
-  if (!isContributionType(value)) {
+function parseCommentType(value: unknown): CommentType {
+  if (!isCommentType(value)) {
     throw new Error('Invalid contribution type.')
   }
   return value
@@ -96,7 +93,7 @@ function parseCommentType(value: unknown): ContributionType {
 export function parseCommentListInput(query: unknown): {
   cursor?: PageCursor
   limit: number
-  type?: ContributionType
+  type?: CommentType
 } {
   checkQueryFields(query, ['cursor', 'limit', 'type'], 'Invalid discussion filters.')
   const { type, ...pagination } = query

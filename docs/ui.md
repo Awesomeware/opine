@@ -195,3 +195,7 @@ References: [Nuxt layers](https://nuxt.com/docs/4.x/getting-started/layers), [Vu
 ## Analytics presentation
 
 The feedback dashboard separates its Nuxt route/session/request container from its storyable presentation. Generic metric summaries and accessible period bar charts belong to `layers/ui/` and use the same components in production and Storybook. Chart bars expose period labels and counts as native buttons; color and height alone never convey the data. Selected states, keyboard focus, zero values and narrow layouts remain readable. The [approved dashboard target](design/README.md#feedback-dashboard-target) defines layout; [domain rules](feedback.md#feedback-dashboard) define filters and counting.
+
+### Participation spaces
+
+Feedback pages default to Opinions. Top-level controls distinguish Opinions, Discussion and Official responses; opinion-type filters belong only beneath Opinions. A separate Discussion composer has no opinion type choice. Post authors receive a Discussion invitation; a member with an opinion sees their saved opinion and edit action even outside the selected opinion filter/page. Apply a confirmed new opinion before refreshing so a failed read cannot reopen its creation form. Direct links select the owning space, and manual space switches clear incompatible linked targets. The featured official response remains independent of participation navigation.

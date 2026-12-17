@@ -52,8 +52,8 @@ test('list requests bound filters and page sizes and reject malformed cursors', 
 })
 
 test('discussion filters accept only one declared contribution type and bounded pagination', () => {
-  assert.deepEqual(parseCommentListInput({ type: 'question', limit: '2' }), {
-    type: 'question',
+  assert.deepEqual(parseCommentListInput({ type: 'same_experience', limit: '2' }), {
+    type: 'same_experience',
     limit: 2,
     cursor: undefined,
   })

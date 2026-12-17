@@ -45,11 +45,11 @@ test('a typed contribution receives an official outcome and followers can read i
     await expect(outcome).toContainText('No official response yet.')
     await page.getByRole('button', { name: 'Follow updates', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Unfollow updates', exact: true })).toBeVisible()
-    await page.getByRole('radio', { name: 'Question', exact: true }).check()
+    await page.getByRole('radio', { name: 'Suggestion', exact: true }).check()
     await page
-      .getByLabel('Add a comment', { exact: true })
+      .getByLabel('Your opinion', { exact: true })
       .fill('Could invitations remain visible for longer?')
-    await page.getByRole('button', { name: 'Submit comment', exact: true }).click()
+    await page.getByRole('button', { name: 'Submit opinion', exact: true }).click()
     await page.waitForURL(/comment=/)
     const commentId = new URL(page.url()).searchParams.get('comment')!
     expect(
@@ -82,7 +82,8 @@ test('a typed contribution receives an official outcome and followers can read i
     await composer.getByRole('button', { name: 'Publish official response', exact: true }).click()
     await expect(outcome).toContainText('We acknowledge the issue')
     const first = (await (await request.get(`${base}/outcome`)).json()).latestResponse
-    await page.getByRole('button', { name: 'Questions', exact: true }).click()
+    await page.getByRole('button', { name: 'Opinions', exact: true }).click()
+    await page.getByRole('button', { name: 'Suggestions', exact: true }).click()
     await expect(outcome).toContainText(first.body)
     await expect(page.locator(`#comment-${commentId}`)).toBeVisible()
     await page.evaluate(() => Reflect.set(window, 'opineResponseNavigationMarker', 'same-document'))
@@ -140,7 +141,7 @@ test('a typed contribution receives an official outcome and followers can read i
       .boundingBox()
     const featured = await outcome.locator('article.official-response').boundingBox()
     const discussionHeading = await page
-      .getByRole('heading', { name: 'Community contributions', exact: true })
+      .getByRole('heading', { name: 'Community feedback', exact: true })
       .boundingBox()
     expect(proposalHeading).not.toBeNull()
     expect(sidebar).not.toBeNull()
@@ -521,6 +522,7 @@ test('community managers pause contributions, reopen them, and archive feedback 
 
     await page.getByRole('button', { name: 'Unlock feedback', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Lock feedback', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Discussion', exact: true }).click()
     await expect(page.getByLabel('Add a comment', { exact: true })).toBeVisible()
     await expect(page.getByText('Publish an official response', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Archive feedback', exact: true }).click()

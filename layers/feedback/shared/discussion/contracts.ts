@@ -1,4 +1,4 @@
-import type { ContributionType } from './contribution-types.ts'
+import type { CommentType } from './contribution-types.ts'
 import type { OfficialResponse } from '../review/contracts.ts'
 
 export type ReactionKind = 'agree' | 'disagree'
@@ -9,7 +9,7 @@ export type FeedbackComment = {
   postId: string
   postPublicId: string
   body: string
-  type: ContributionType | null
+  type: CommentType
   author: { name: string }
   createdAt: string
   editedAt: string | null
@@ -19,4 +19,12 @@ export type FeedbackComment = {
 export type DiscussionEntry =
   | { kind: 'comment'; comment: FeedbackComment }
   | { kind: 'response'; response: OfficialResponse }
-export type FeedbackDiscussionPage = { entries: DiscussionEntry[]; nextCursor: string | null }
+export type FeedbackDiscussionPage = {
+  entries: DiscussionEntry[]
+  nextCursor: string | null
+  participation: {
+    canOpine: boolean
+    isPostAuthor: boolean
+    ownOpinion: FeedbackComment | null
+  }
+}

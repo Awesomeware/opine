@@ -91,12 +91,12 @@ test('inline editors move focus in and return it when cancelled or saved', async
   try {
     const response = await request.post(`/api/feedback/posts/${fixture.post.publicId}/comments`, {
       headers: { cookie: fixture.member.cookieHeader, origin: process.env.BETTER_AUTH_URL! },
-      data: { body: 'An example to clarify the proposal.', type: 'context' },
+      data: { body: 'An example to clarify the proposal.', type: 'discussion' },
     })
     expect(response.status()).toBe(201)
     const comment = await response.json()
     await page.context().addCookies([fixture.member.cookie])
-    await page.goto(`/feedback/${fixture.post.publicId}`)
+    await page.goto(`/feedback/${fixture.post.publicId}?contribution=discussion`)
     const editPost = page.getByRole('button', { name: 'Edit feedback', exact: true })
     await activate(editPost)
     await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toBeFocused()
@@ -115,19 +115,6 @@ test('inline editors move focus in and return it when cancelled or saved', async
     await activate(article.getByRole('button', { name: 'Save changes', exact: true }))
     await expect(article.getByText('Edited', { exact: true })).toBeVisible()
     await expect(editComment).toBeFocused()
-
-    const contextFilter = page
-      .getByRole('navigation', { name: 'Filter contributions' })
-      .getByRole('button', { name: 'Context', exact: true })
-    await activate(contextFilter)
-    await expect(contextFilter).toHaveAttribute('aria-pressed', 'true')
-    await activate(editComment)
-    await article.getByRole('radio', { name: 'Different view', exact: true }).check()
-    await activate(article.getByRole('button', { name: 'Save changes', exact: true }))
-    await expect(article).toHaveCount(0)
-    await expect(
-      page.getByRole('heading', { name: 'Community contributions', exact: true }),
-    ).toBeFocused()
   } finally {
     await fixture.cleanup()
   }
@@ -137,8 +124,9 @@ test('keyboard contributions, reactions and filters expose their selected state 
   page,
 }) => {
   const fixture = await feedback()
+  const contributor = await createMember()
   try {
-    await page.context().addCookies([fixture.member.cookie])
+    await page.context().addCookies([contributor.cookie])
     await page.goto(`/feedback/${fixture.post.publicId}`)
     const context = page.getByRole('radio', { name: 'Context or example', exact: true })
     await expect(context).toHaveAttribute('required', '')
@@ -151,9 +139,9 @@ test('keyboard contributions, reactions and filters expose their selected state 
     await expect(different).toBeFocused()
     await expect(different).toHaveAccessibleDescription(/different|see|perspective/i)
     await page
-      .getByRole('textbox', { name: 'Add a comment', exact: true })
+      .getByRole('textbox', { name: 'Your opinion', exact: true })
       .fill('I find the existing cue useful at this scale.')
-    await activate(page.getByRole('button', { name: 'Submit comment', exact: true }))
+    await activate(page.getByRole('button', { name: 'Submit opinion', exact: true }))
     await expect(
       page.getByText('I find the existing cue useful at this scale.', { exact: true }),
     ).toBeVisible()
@@ -166,7 +154,7 @@ test('keyboard contributions, reactions and filters expose their selected state 
       'false',
     )
     const filter = page
-      .getByRole('navigation', { name: 'Filter contributions' })
+      .getByRole('navigation', { name: 'Filter opinions' })
       .getByRole('button', { name: 'Different views', exact: true })
     await activate(filter)
     await expect(filter).toHaveAttribute('aria-pressed', 'true')
@@ -176,6 +164,7 @@ test('keyboard contributions, reactions and filters expose their selected state 
     ).toBeVisible()
   } finally {
     await fixture.cleanup()
+    await contributor.cleanup()
   }
 })
 

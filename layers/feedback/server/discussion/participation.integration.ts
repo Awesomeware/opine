@@ -47,6 +47,7 @@ test('comment ownership keeps contributions when an account is deleted and proje
       postId: post.id,
       authorId: commenter.user.id,
       body: 'Please include controller support.',
+      type: 'suggestion',
     })
     .returning()
   assert.ok(comment)
@@ -84,7 +85,7 @@ test('a failed comment write leaves no mutation and can be submitted again', asy
       await assert.rejects(
         createComment(commenter.user.id, post.id, {
           body: 'Please clarify the map.',
-          type: 'question' as const,
+          type: 'discussion' as const,
         }),
       )
       assert.equal((await database.select().from(feedbackComment)).length, 0)
@@ -96,14 +97,14 @@ test('a failed comment write leaves no mutation and can be submitted again', asy
   }
   const result = await createComment(commenter.user.id, post.id, {
     body: 'Please clarify the map.',
-    type: 'question' as const,
+    type: 'discussion' as const,
   })
   assert.ok(await getComment(post.id, result.id))
 })
 
 test('comments count actual rows and enforce a shared concurrent allowance', async () => {
   const { commenter, post } = await discussion()
-  const input = { body: 'Please clarify the map.', type: 'question' as const }
+  const input = { body: 'Please clarify the map.', type: 'discussion' as const }
   await getDatabase()
     .insert(feedbackComment)
     .values({ postId: post.id, authorId: commenter.user.id, ...input })
@@ -194,6 +195,7 @@ test('chronological comment pagination preserves timestamp ties and direct links
         postId: post.id,
         authorId: commenter.user.id,
         body: `Comment ${index + 1}`,
+        type: 'discussion' as const,
         createdAt: new Date('2026-01-01T12:00:00.123Z'),
       })),
     )
@@ -201,14 +203,16 @@ test('chronological comment pagination preserves timestamp ties and direct links
   await getDatabase().execute(
     sql`update ${feedbackComment} set created_at = '2026-01-01T12:00:00.1234Z'::timestamptz`,
   )
-  const first = await listComments(post.id, { limit: 2 })
+  const first = await listComments(post.id, { type: 'discussion', limit: 2 })
   assert.ok(first.nextCursor)
   const second = await listComments(post.id, {
+    type: 'discussion',
     limit: 2,
     cursor: JSON.parse(Buffer.from(first.nextCursor, 'base64url').toString()),
   })
   assert.ok(second.nextCursor)
   const third = await listComments(post.id, {
+    type: 'discussion',
     limit: 2,
     cursor: JSON.parse(Buffer.from(second.nextCursor, 'base64url').toString()),
   })

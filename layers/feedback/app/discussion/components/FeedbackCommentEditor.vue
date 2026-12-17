@@ -31,14 +31,16 @@ async function save() {
     <Button v-if="expired" type="button" @click="signIn">Sign in again</Button>
     <Notice v-if="message" ref="errorSummary" role="alert" tabindex="-1">{{ message }}</Notice>
     <FeedbackContributionType
+      v-if="comment.type !== 'discussion'"
       v-model="form.type"
       :name="`${endpoint}-type`"
       :disabled="busy"
-      :legacy="!comment.type"
       :error="fieldErrors.type"
     />
     <div class="field">
-      <label :for="`${endpoint}-body`">Edit comment</label>
+      <label :for="`${endpoint}-body`">
+        {{ comment.type === 'discussion' ? 'Edit comment' : 'Edit opinion' }}
+      </label>
       <textarea
         ref="bodyInput"
         :readonly="busy"
