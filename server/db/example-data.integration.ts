@@ -112,6 +112,7 @@ test('concurrent example seeding is additive, repeatable, and presents real disc
     (row) => row.id !== member.user.id,
   )
   assert.ok(sampleUsers.length > 0)
+  assert.deepEqual(sampleUsers.map((row) => row.name).sort(), ['Alex', 'Morgan', 'Riley', 'Sam'])
   assert.ok(sampleUsers.every((row) => row.email.endsWith('.invalid')))
   for (const table of [schema.account, schema.session]) {
     const credentials = await database.select().from(table)
@@ -164,6 +165,7 @@ test('examples classify the player scenarios with contextual details and past ac
     assert.equal(post.classification.intent, scenario.intent)
   }
   for (const post of posts) {
+    assert.ok(!post.title.startsWith('[Example] '))
     const classification = post.classification
     assert.equal(validateClassification(classification).success, true, post.title)
     const topic = defaultFeedbackTags.find((tag) => tag.id === classification.primaryTopicId)

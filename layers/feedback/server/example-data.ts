@@ -50,7 +50,7 @@ type ExamplePost = {
 const examples: ExamplePost[] = [
   {
     number: 1,
-    title: '[Example] Druid HoT will not cast on a player after healing a pet',
+    title: 'Druid HoT will not cast on a player after healing a pet',
     description:
       'If I cast a druid heal-over-time spell on a pet first, I cannot then cast it on a player. Switching targets should let me heal the player, but the second cast fails. This makes it awkward to keep both the pet and its owner alive.',
     topic: 'Spells and abilities',
@@ -86,7 +86,7 @@ const examples: ExamplePost[] = [
   },
   {
     number: 2,
-    title: '[Example] Thrash goes on cooldown when used while stunned',
+    title: 'Thrash goes on cooldown when used while stunned',
     description:
       'Pressing Thrash while stunned puts the ability on cooldown even though I cannot use it. I expect the activation to be rejected without spending the cooldown, so the ability is still available when the stun ends.',
     topic: 'Spells and abilities',
@@ -114,7 +114,7 @@ const examples: ExamplePost[] = [
   },
   {
     number: 3,
-    title: '[Example] Remove the melee damage cap at level 30 and below',
+    title: 'Remove the melee damage cap at level 30 and below',
     description:
       'The melee damage cap at level 30 and below makes weapon upgrades feel less useful than they should. Ranged auto-attacks do not seem to hit the same restriction. I would like the melee cap removed so the two approaches are treated consistently while levelling.',
     topic: 'Classes and builds',
@@ -134,7 +134,7 @@ const examples: ExamplePost[] = [
   },
   {
     number: 7,
-    title: '[Example] A PoH dungeon crawl takes too long for one evening',
+    title: 'A PoH dungeon crawl takes too long for one evening',
     description:
       'A full PoH crawl asks for more uninterrupted time than our group can usually manage. By the later part of the run, people need to leave even when the group is doing well. I would like the pacing reviewed so we can make meaningful progress in a shorter session without losing the dungeon-crawl feel.',
     topic: 'Zones, NPCs, and encounters',
@@ -154,7 +154,7 @@ const examples: ExamplePost[] = [
   },
   {
     number: 8,
-    title: '[Example] Checkmate feels far too rare in Nek Castle',
+    title: 'Checkmate feels far too rare in Nek Castle',
     description:
       'We have been running Nek Castle for Checkmate and the drop feels extremely rare. It might be around 1%, or even less, but that is a guess from our runs rather than a measured drop rate. Please review whether the reward is meant to take this much repetition.',
     topic: 'Zones, NPCs, and encounters',
@@ -174,7 +174,7 @@ const examples: ExamplePost[] = [
   },
   {
     number: 9,
-    title: '[Example] Harm Touch feels too weak at level 40 and below',
+    title: 'Harm Touch feels too weak at level 40 and below',
     description:
       'On a shadowknight at level 40 and below, Harm Touch does not feel worth using. The impact is too small for an ability that should be a memorable part of the class. Please look at its lower-level scaling rather than judging it only by how it performs later on.',
     topic: 'Spells and abilities',
@@ -194,7 +194,7 @@ const examples: ExamplePost[] = [
   },
   {
     number: 10,
-    title: '[Example] Rampage cooldown will not reduce below 60 seconds',
+    title: 'Rampage cooldown will not reduce below 60 seconds',
     description:
       'Effects that reduce the cooldown of Rampage do not seem to bring it below 60 seconds. If there is an intended minimum, it needs to be clear; otherwise it looks as though some cooldown reduction is being ignored.',
     topic: 'Spells and abilities',
@@ -222,7 +222,7 @@ export const localDemoPostIds = [exampleId(4), exampleId(5), exampleId(6)] as co
 const localExamples: ExamplePost[] = [
   {
     number: 4,
-    title: '[Example] Show the remaining duration of my druid HoT on group members',
+    title: 'Show the remaining duration of my druid HoT on group members',
     description:
       'When healing a group, I want to see which players still have my HoT and when it will expire. That would make it easier to refresh it deliberately instead of guessing during a busy pull.',
     topic: 'Interface and controls',
@@ -238,7 +238,7 @@ const localExamples: ExamplePost[] = [
   },
   {
     number: 5,
-    title: '[Example] Make Rampage cooldown modifiers easier to understand',
+    title: 'Make Rampage cooldown modifiers easier to understand',
     description:
       'The ability display should explain which cooldown reductions affect Rampage and whether there is a minimum reuse time. I cannot tell whether my build is working as intended from the current timer alone.',
     topic: 'Spells and abilities',
@@ -262,7 +262,7 @@ const localExamples: ExamplePost[] = [
   },
   {
     number: 6,
-    title: '[Example] Keep the atmosphere of Nek Castle when reviewing its rewards',
+    title: 'Keep the atmosphere of Nek Castle when reviewing its rewards',
     description:
       'I enjoy the atmosphere and the feeling of exploring Nek Castle. If its drops are adjusted, please keep the dungeon itself worth exploring rather than turning it into a quick stop for one item.',
     topic: 'Zones, NPCs, and encounters',
@@ -294,14 +294,14 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
       .values([
         ...players.map((id, index) => ({
           id,
-          name: `${['Alex', 'Sam', 'Riley'][index]} (example)`,
+          name: ['Alex', 'Sam', 'Riley'][index]!,
           email: `${id}@example.invalid`,
           createdAt: at(14 * 24),
           updatedAt: at(14 * 24),
         })),
         {
           id: manager,
-          name: 'Morgan (example)',
+          name: 'Morgan',
           email: `${manager}@example.invalid`,
           createdAt: at(14 * 24),
           updatedAt: at(14 * 24),
