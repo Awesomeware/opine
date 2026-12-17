@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FeedbackClassification from './FeedbackClassification.vue'
 import FeedbackResponseIndicator from '../../review/components/FeedbackResponseIndicator.vue'
+import Icon from '../../../../ui/app/components/Icon.vue'
 import Badge from '../../../../ui/app/components/Badge.vue'
 import type { FeedbackPostSummary } from '../../../shared/posts/contracts'
 
@@ -22,6 +23,28 @@ defineProps<{ post: FeedbackPostSummary }>()
           {{ new Date(post.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' }) }}
         </time>
       </p>
+      <div class="row-counts" aria-label="Participation counts">
+        <span role="img" :aria-label="`${post.opinionCount} opinions`" title="Opinions">
+          <Icon name="suggestion" />
+          {{ post.opinionCount }}
+        </span>
+        <span
+          role="img"
+          :aria-label="`${post.discussionCount} Discussion comments`"
+          title="Discussion comments"
+        >
+          <Icon name="discussion" />
+          {{ post.discussionCount }}
+        </span>
+        <span role="img" :aria-label="`${post.agreeCount} thumbs up`" title="Thumbs up">
+          <Icon name="agree" />
+          {{ post.agreeCount }}
+        </span>
+        <span role="img" :aria-label="`${post.disagreeCount} thumbs down`" title="Thumbs down">
+          <Icon name="disagree" />
+          {{ post.disagreeCount }}
+        </span>
+      </div>
     </div>
     <div class="row-metadata" :class="{ 'with-review': $slots.review }">
       <div v-if="post.latestResponsePublicId || post.lockedAt" class="row-status">
@@ -88,6 +111,19 @@ h2 :slotted(a:focus-visible) {
   color: var(--color-text-muted);
   font-size: 0.8rem;
   overflow-wrap: anywhere;
+}
+.row-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+.row-counts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
 }
 .row-metadata {
   display: grid;

@@ -11,6 +11,10 @@ const meta = {
     selected: false,
     disabled: false,
     post: {
+      opinionCount: 12,
+      discussionCount: 7,
+      agreeCount: 24,
+      disagreeCount: 3,
       id: 'example-grouping',
       publicId: 'grouping1234',
       title: 'Make group invitations easier to notice',

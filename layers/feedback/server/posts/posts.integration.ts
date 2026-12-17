@@ -1,5 +1,6 @@
 import { defaultFeedbackTags } from './tags.ts'
 import { eq, sql } from 'drizzle-orm'
+import { NodePgSession } from 'drizzle-orm/node-postgres/session'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, afterEach, test } from 'node:test'
@@ -9,11 +10,20 @@ import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
 import { createFeedbackPost, classification } from '../../tests/fixtures.ts'
-import { feedbackFollow, feedbackPost, feedbackPostTag, feedbackTag } from '../schema.ts'
+import {
+  feedbackFollow,
+  feedbackPost,
+  feedbackPostTag,
+  feedbackTag,
+  feedbackComment,
+  feedbackReaction,
+  feedbackOfficialResponse,
+} from '../schema.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 import { createPost } from './creation.ts'
 import { editPost } from './editing.ts'
 import { getPost, listPosts } from './queries.ts'
+import { getParticipationCounts } from '../discussion/counts.ts'
 
 assert.ok(process.env.OPINE_TEST_DATABASE_URL, 'Run with pnpm test:integration.')
 assert.equal(process.env.DATABASE_URL, process.env.OPINE_TEST_DATABASE_URL)
@@ -72,6 +82,10 @@ test('submission persists the author follow and exposes only public author infor
       'description',
       'desiredImprovement',
       'latestResponsePublicId',
+      'opinionCount',
+      'discussionCount',
+      'agreeCount',
+      'disagreeCount',
       'createdAt',
       'updatedAt',
       'editedAt',
@@ -429,4 +443,120 @@ test('post creation retries public ID collisions and stops after five attempts',
       .length,
     0,
   )
+})
+
+test('public post summaries count independent participation categories without multiplying rows', async () => {
+  const author = await createMember()
+  const first = await createMember()
+  const second = await createMember()
+  const third = await createMember()
+  const active = await createFeedbackPost({ authorId: author.user.id })
+  const empty = await createFeedbackPost({ authorId: author.user.id })
+  const database = getDatabase()
+  try {
+    await database.insert(feedbackComment).values([
+      { postId: active.id, authorId: first.user.id, type: 'context', body: 'Context' },
+      { postId: active.id, authorId: second.user.id, type: 'suggestion', body: 'Suggestion' },
+      { postId: active.id, authorId: author.user.id, type: 'discussion', body: 'Question' },
+      { postId: active.id, authorId: first.user.id, type: 'discussion', body: 'Answer' },
+      { postId: active.id, authorId: first.user.id, type: 'discussion', body: 'Follow-up' },
+    ])
+    await database.insert(feedbackReaction).values([
+      { postId: active.id, userId: first.user.id, kind: 'agree' },
+      { postId: active.id, userId: second.user.id, kind: 'agree' },
+      { postId: active.id, userId: third.user.id, kind: 'disagree' },
+    ])
+    await database.insert(feedbackOfficialResponse).values([
+      { postId: active.id, authorId: author.user.id, body: 'Official update' },
+      { postId: active.id, authorId: author.user.id, body: 'Another official update' },
+    ])
+    assert.deepEqual(await getParticipationCounts(active.id), {
+      opinionCount: 2,
+      discussionCount: 3,
+      agreeCount: 2,
+      disagreeCount: 1,
+    })
+    assert.deepEqual(await getParticipationCounts(empty.id), {
+      opinionCount: 0,
+      discussionCount: 0,
+      agreeCount: 0,
+      disagreeCount: 0,
+    })
+    const page = await listPosts()
+    assert.equal(page.posts.length, 2)
+    for (const post of [...page.posts, (await getPost(active.id))!, (await getPost(empty.id))!]) {
+      const counts = {
+        opinionCount: post.opinionCount,
+        discussionCount: post.discussionCount,
+        agreeCount: post.agreeCount,
+        disagreeCount: post.disagreeCount,
+      }
+      assert.deepEqual(
+        counts,
+        post.id === active.id
+          ? { opinionCount: 2, discussionCount: 3, agreeCount: 2, disagreeCount: 1 }
+          : { opinionCount: 0, discussionCount: 0, agreeCount: 0, disagreeCount: 0 },
+      )
+      assert.ok(Object.values(counts).every((count) => typeof count === 'number'))
+    }
+    await database
+      .update(feedbackPost)
+      .set({ archivedAt: new Date() })
+      .where(eq(feedbackPost.id, active.id))
+    for (const id of [active.id, randomUUID()]) {
+      await assert.rejects(
+        getParticipationCounts(id),
+        (error: unknown) => error instanceof FeedbackWriteError && error.statusCode === 404,
+      )
+    }
+  } finally {
+    await database.delete(feedbackComment).where(eq(feedbackComment.postId, active.id))
+    await database
+      .delete(feedbackOfficialResponse)
+      .where(eq(feedbackOfficialResponse.postId, active.id))
+  }
+})
+
+test('post reads optionally include participation counts in one statement per page or detail', async (t) => {
+  const author = await createMember()
+  const first = await createFeedbackPost({ authorId: author.user.id })
+  await createFeedbackPost({ authorId: author.user.id })
+  const statements: string[] = []
+  const prepareQuery = NodePgSession.prototype.prepareQuery
+  t.mock.method(
+    NodePgSession.prototype,
+    'prepareQuery',
+    function (this: typeof NodePgSession.prototype, ...args: Parameters<typeof prepareQuery>) {
+      statements.push(args[0].sql)
+      return prepareQuery.apply(this, args)
+    },
+  )
+  for (const includeCountMetadata of [true, false]) {
+    statements.length = 0
+    const post = await getPost(first.id, author.user.id, { includeCountMetadata })
+    assert.ok(post)
+    assert.equal(statements.length, 1)
+    assert.equal(statements[0]!.includes('count(*)'), includeCountMetadata)
+    for (const field of ['opinionCount', 'discussionCount', 'agreeCount', 'disagreeCount']) {
+      assert.equal(field in post, includeCountMetadata)
+    }
+    statements.length = 0
+    const page = await listPosts({ limit: 1, includeCountMetadata })
+    assert.equal(statements.length, 1)
+    assert.equal(statements[0]!.includes('count(*)'), includeCountMetadata)
+    assert.equal(page.posts.length, 1)
+    assert.ok(page.nextCursor)
+    for (const field of ['opinionCount', 'discussionCount', 'agreeCount', 'disagreeCount']) {
+      assert.equal(field in page.posts[0]!, includeCountMetadata)
+    }
+    const next = await listPosts({
+      limit: 1,
+      includeCountMetadata,
+      cursor: JSON.parse(Buffer.from(page.nextCursor, 'base64url').toString()),
+    })
+    assert.equal(statements.length, 2)
+    assert.equal(next.posts.length, 1)
+    assert.notEqual(next.posts[0]!.id, page.posts[0]!.id)
+    assert.equal(next.nextCursor, null)
+  }
 })

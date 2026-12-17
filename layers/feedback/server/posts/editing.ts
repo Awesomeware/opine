@@ -27,7 +27,7 @@ export async function editPost(actorId: string, postId: string, input: PostEditI
       post.description === input.description &&
       post.desiredImprovement === input.desiredImprovement
     ) {
-      return { post: (await getPost(postId, actorId, transaction))! }
+      return { post: (await getPost(postId, actorId, { database: transaction }))! }
     }
     if (classificationChanged) {
       await replacePostTags(
@@ -62,6 +62,6 @@ export async function editPost(actorId: string, postId: string, input: PostEditI
       },
     })
 
-    return { post: (await getPost(postId, actorId, transaction))! }
+    return { post: (await getPost(postId, actorId, { database: transaction }))! }
   })
 }

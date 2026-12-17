@@ -517,3 +517,17 @@ test('manager rows keep badges compact above internal controls and reflow on nar
     true,
   )
 })
+
+test('feedback cards distinguish opinion, Discussion and reaction totals', async ({
+  page,
+}, testInfo) => {
+  await page.goto(story('feedback-postrow--default'))
+  for (const name of ['12 opinions', '7 Discussion comments', '24 thumbs up', '3 thumbs down']) {
+    await expect(page.getByRole('img', { name, exact: true })).toBeVisible()
+  }
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  )
+  await page.screenshot({ path: testInfo.outputPath('feedback-counts-mobile.png'), fullPage: true })
+})

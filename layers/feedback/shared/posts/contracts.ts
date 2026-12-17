@@ -1,4 +1,5 @@
 import type { FeedbackClassification } from './classification.ts'
+import type { ParticipationCounts } from '../discussion/contracts.ts'
 
 export type FeedbackTag = {
   id: string
@@ -11,7 +12,7 @@ export type FeedbackTag = {
   templateVersion: number
   version: number
 }
-export type FeedbackPostSummary = {
+export type FeedbackPostSummary = ParticipationCounts & {
   tags: FeedbackTag[]
   classification: FeedbackClassification
   id: string

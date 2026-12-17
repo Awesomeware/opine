@@ -86,6 +86,10 @@ const records = Array.from({ length: 48 }, (_, index) => {
   const scenario = scenarios[index % scenarios.length]!
   const createdAt = new Date(Date.UTC(2026, 9, 25) + index * 14 * 60 * 60 * 1000).toISOString()
   const post: FeedbackPostSummary = {
+    opinionCount: index,
+    discussionCount: index * 2,
+    agreeCount: index * 3,
+    disagreeCount: 0,
     id: `post-${index}`,
     publicId: `example${index}`,
     title: scenario.title,

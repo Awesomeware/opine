@@ -5,6 +5,7 @@ defineProps<{
     | 'disagree'
     | 'link'
     | 'context'
+    | 'discussion'
     | 'different-view'
     | 'suggestion'
     | 'question'
@@ -16,6 +17,7 @@ const paths = {
   agree: 'M7 10v11H3V10h4Zm0 1 5-8c2 0 2 2 1 6h6a2 2 0 0 1 2 2l-2 8a2 2 0 0 1-2 2H7',
   disagree: 'M7 14V3H3v11h4Zm0-1 5 8c2 0 2-2 1-6h6a2 2 0 0 0 2-2l-2-8a2 2 0 0 0-2-2H7',
   link: 'm10 13 4-4M8 15l-2 2a3 3 0 0 1-4-4l5-5a3 3 0 0 1 4 0m2 8a3 3 0 0 0 4 0l5-5a3 3 0 0 0-4-4l-2 2',
+  discussion: 'M15 14H7l-4 3V4h14v7M8 18h9l4 3V10h-2',
   context: 'M21 11a8 8 0 0 1-8 8H8l-5 3 1-6a8 8 0 1 1 17-5Z',
   'different-view': 'M12 3v18M6 21h12M4 7h16M5 7l-4 8h8L5 7Zm14 0-4 8h8l-4-8Z',
   suggestion: 'M9 18h6m-6 3h6M8 15c0-3-3-3-3-7a7 7 0 0 1 14 0c0 4-3 4-3 7v1H8v-1Z',

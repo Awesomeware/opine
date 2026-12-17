@@ -6,8 +6,9 @@ import type { ListPostsInput } from '../common/list-input.ts'
 import { feedbackPostTag, feedbackPost, feedbackOfficialResponse } from '../schema.ts'
 import type { FeedbackTransaction } from '../common/database.ts'
 import { postTagsField } from './tags.ts'
+import { participationCountFields } from '../discussion/counts.ts'
 
-export const publicPostFields = {
+const postSummaryFields = {
   tags: postTagsField,
   classification: feedbackPost.classification,
   lockedAt: feedbackPost.lockedAt,
@@ -21,14 +22,20 @@ export const publicPostFields = {
   author: { name: user.name },
 }
 
+export const publicPostFields = { ...postSummaryFields, ...participationCountFields() }
+
 export async function getPost(
   id: string,
   viewerId?: string,
-  database: Pick<FeedbackTransaction, 'select'> = getDatabase(),
+  {
+    database = getDatabase(),
+    includeCountMetadata = true,
+  }: { database?: Pick<FeedbackTransaction, 'select'>; includeCountMetadata?: boolean } = {},
 ) {
   const [post] = await database
     .select({
-      ...publicPostFields,
+      ...postSummaryFields,
+      ...(includeCountMetadata ? participationCountFields() : {}),
       description: feedbackPost.description,
       desiredImprovement: feedbackPost.desiredImprovement,
       updatedAt: feedbackPost.updatedAt,
@@ -64,9 +71,14 @@ export async function listPosts({
   intents,
   cursor,
   limit = defaultPageSize,
-}: Partial<ListPostsInput> = {}) {
+  includeCountMetadata = true,
+}: Partial<ListPostsInput> & { includeCountMetadata?: boolean } = {}) {
   const rows = await getDatabase()
-    .select({ ...publicPostFields, excerpt: sql<string>`left(${feedbackPost.description}, 240)` })
+    .select({
+      ...postSummaryFields,
+      ...(includeCountMetadata ? participationCountFields() : {}),
+      excerpt: sql<string>`left(${feedbackPost.description}, 240)`,
+    })
     .from(feedbackPost)
     .innerJoin(user, eq(user.id, feedbackPost.authorId))
     .where(

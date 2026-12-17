@@ -42,6 +42,12 @@ Topic catalog endpoints (internal tag naming, implemented in `server/posts/tags.
 - `POST /api/feedback/tags` requires current administrator access and `{ name, icon?, description, group, templateKey, templateVersion }`.
 - `PATCH /api/feedback/tags/:id` requires current administrator access and `{ name, icon?, description, group, templateKey, templateVersion, isActive, version }`. Omitted icons are preserved; blank or null clears them. Icons are plain text limited to 16 UTF-16 code units. Topic writes require the configured origin and request-time authorization. Names remain unique and edits require the current version.
 
+Participation counts have one server entrypoint: [`server/discussion/counts.ts`](server/discussion/counts.ts). Call `getParticipationCounts(postId)` for all four numeric totals on an available public post. Use `participationCountFields()` when composing a query over `feedbackPost`, so totals are read in the same statement as the surrounding projection. Both helpers use the same definitions; reaction reads reuse the agree/disagree fields while retaining their viewer-choice snapshot.
+
+`getPost(postId, viewerId, { includeCountMetadata: true })` and `listPosts({ includeCountMetadata: true, limit: 20 })` include the totals in the post query itself; `true` is the default. Pass `false` to omit both the fields and their count subqueries. Transactional callers pass `{ database: transaction }` in the same `getPost` options object. List pagination still runs as one SQL statement, without extra per-post requests.
+
+Browser consumers get `opinionCount`, `discussionCount`, `agreeCount`, and `disagreeCount` from existing post list/detail responses, typed by `ParticipationCounts` in [`shared/discussion/contracts.ts`](shared/discussion/contracts.ts). Public lists, review queues, and dashboard rows share those post fields; avoid separate requests per row or new count SQL in feature consumers.
+
 Post list/detail results include the selected topic catalog entries in `tags`, required `classification`, and nullable `lockedAt`. See [classification and topic rules](../../docs/feedback.md#topics-and-intent) for assignment, disabled-topic, version, and omitted-field semantics.
 
 Cross-capability endpoints are implemented in `server/review/`, `server/discussion/feed.ts`, and `server/subscriptions/`:
