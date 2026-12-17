@@ -80,26 +80,31 @@ test('a typed contribution receives an official outcome and followers can read i
       .getByLabel('Official response', { exact: true })
       .fill('We acknowledge the issue and are evaluating invitation visibility.')
     await composer.getByRole('button', { name: 'Publish official response', exact: true }).click()
-    await expect(outcome).toContainText('We acknowledge the issue')
+    await expect(page.locator('article.official-response')).toContainText(
+      'We acknowledge the issue',
+    )
     const first = (await (await request.get(`${base}/outcome`)).json()).latestResponse
     await page.getByRole('button', { name: 'Opinions', exact: true }).click()
-    await page.getByRole('button', { name: 'Suggestions', exact: true }).click()
-    await expect(outcome).toContainText(first.body)
+    await page.getByRole('checkbox', { name: 'Context', exact: true }).uncheck()
+    await expect(page.locator('article.official-response')).toContainText(first.body)
     await expect(page.locator(`#comment-${commentId}`)).toBeVisible()
     await page.evaluate(() => Reflect.set(window, 'opineResponseNavigationMarker', 'same-document'))
-    await outcome.getByRole('link', { name: 'Response link', exact: true }).click()
+    await page.getByRole('link', { name: 'Response link', exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`response=${first.publicId}`))
     expect(new URL(page.url()).hash).toBe('')
     await expect(page.locator(`#response-${first.publicId}`)).toBeInViewport()
     expect(await page.evaluate(() => Reflect.get(window, 'opineResponseNavigationMarker'))).toBe(
       'same-document',
     )
-    const officialFilter = page.getByRole('button', { name: 'Official responses', exact: true })
-    await officialFilter.click()
-    await expect(officialFilter).toHaveAttribute('aria-pressed', 'true')
-    await expect(outcome).toContainText(first.body)
+    await expect(page.getByRole('button', { name: 'Official responses', exact: true })).toHaveCount(
+      0,
+    )
+    await expect(
+      page.getByRole('heading', { name: 'Official responses', exact: true }),
+    ).toBeVisible()
+    await expect(page.locator('article.official-response')).toContainText(first.body)
     await expect(page.locator(`#response-${first.publicId}`)).toBeVisible()
-    await expect(page.locator('article.comment')).toHaveCount(0)
+    await expect(page.locator(`#comment-${commentId}`)).toBeVisible()
     const contrasts = await page
       .locator('article.official-response')
       .first()
@@ -139,7 +144,7 @@ test('a typed contribution receives an official outcome and followers can read i
     const sidebar = await page
       .getByRole('complementary', { name: 'Official updates and following' })
       .boundingBox()
-    const featured = await outcome.locator('article.official-response').boundingBox()
+    const featured = await page.locator('article.official-response').boundingBox()
     const discussionHeading = await page
       .getByRole('heading', { name: 'Community feedback', exact: true })
       .boundingBox()
@@ -185,7 +190,9 @@ test('a typed contribution receives an official outcome and followers can read i
     expect(secondResult.status()).toBe(201)
     await secondResult.json()
     await page.reload()
-    await expect(outcome).toContainText('We are collecting examples')
+    await expect(
+      page.locator('article.official-response').filter({ hasText: 'We are collecting examples' }),
+    ).toBeVisible()
     const authorInbox = await (
       await request.get('/api/feedback/notifications', { headers: { cookie: author.cookieHeader } })
     ).json()
@@ -384,7 +391,7 @@ test('official response uncertainty never retries and other managers may publish
     )
     await page.unroute(`**${base}/responses`)
     await page.reload()
-    await expect(page.getByRole('region', { name: 'Feedback overview' })).toContainText(
+    await expect(page.locator('article.official-response')).toContainText(
       'We plan to improve the invitation signal.',
     )
     await page.getByText('Publish an official response', { exact: true }).click()
@@ -642,5 +649,88 @@ test('following applies confirmed writes while failed reads and uncertain writes
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.id, post.id))
     await member.cleanup()
+  }
+})
+
+test('official history paginates independently and response links resolve beyond the first page', async ({
+  page,
+}) => {
+  const author = await createMember()
+  const cm = await createMember({ roles: ['community-manager'] })
+  const post = await createFeedbackPost({ authorId: author.user.id })
+  try {
+    const responses = await getDatabase()
+      .insert(feedbackOfficialResponse)
+      .values(
+        Array.from({ length: 22 }, (_, index) => ({
+          postId: post.id,
+          authorId: cm.user.id,
+          body: `Team update ${index}`,
+          createdAt: new Date(Date.UTC(2026, 0, 1, 10, index)),
+        })),
+      )
+      .returning()
+    await page.goto(`/feedback/${post.publicId}`)
+    await expect(page.locator('article.official-response')).toHaveCount(20)
+    await page.getByRole('button', { name: 'Discussion', exact: true }).click()
+    await expect(page.locator('article.official-response')).toHaveCount(20)
+    await page.getByRole('button', { name: 'Load more responses', exact: true }).press('Enter')
+    await expect(page.locator('article.official-response')).toHaveCount(22)
+    await expect(page.locator('article.official-response').nth(20)).toBeFocused()
+    const linked = responses[21]!
+    await page.goto(
+      `/feedback/${post.publicId}?contribution=discussion&response=${linked.publicId}`,
+    )
+    await expect(page.locator(`#response-${linked.publicId}`)).toBeInViewport()
+    await expect(page.getByRole('button', { name: 'Discussion', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await page.getByRole('button', { name: 'Load more responses', exact: true }).click()
+    await expect(page.locator('article.official-response')).toHaveCount(22)
+    await expect(page.locator(`#response-${linked.publicId}`)).toHaveCount(1)
+  } finally {
+    await getDatabase()
+      .delete(feedbackOfficialResponse)
+      .where(eq(feedbackOfficialResponse.postId, post.id))
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.id, post.id))
+    await cm.cleanup()
+    await author.cleanup()
+  }
+})
+
+test('a confirmed official publication remains visible when history and permalink reads fail', async ({
+  page,
+}) => {
+  const author = await createMember()
+  const cm = await createMember({ roles: ['community-manager'] })
+  const post = await createFeedbackPost({ authorId: author.user.id })
+  try {
+    await page.context().addCookies([cm.cookie])
+    await page.goto(`/feedback/${post.publicId}`)
+    await expect(page.getByText('No official responses yet.', { exact: true })).toBeVisible()
+    await page.route(`**/api/feedback/posts/${post.publicId}/discussion?**`, (route) => {
+      if (new URL(route.request().url()).searchParams.get('type') === 'team') {
+        return route.fulfill({ status: 503, json: {} })
+      }
+      return route.continue()
+    })
+    await page.route(`**/api/feedback/posts/${post.publicId}/responses/*`, (route) =>
+      route.fulfill({ status: 503, json: {} }),
+    )
+    await page.getByText('Publish an official response', { exact: true }).click()
+    await page.getByLabel('Official response', { exact: true }).fill('Confirmed team update')
+    await page.getByRole('button', { name: 'Publish official response', exact: true }).click()
+    await expect(page.locator('article.official-response')).toContainText('Confirmed team update')
+    await expect(
+      page.getByRole('button', { name: 'Retry official responses', exact: true }),
+    ).toBeVisible()
+  } finally {
+    await getDatabase()
+      .delete(feedbackOfficialResponse)
+      .where(eq(feedbackOfficialResponse.postId, post.id))
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.id, post.id))
+    await cm.cleanup()
+    await author.cleanup()
   }
 })

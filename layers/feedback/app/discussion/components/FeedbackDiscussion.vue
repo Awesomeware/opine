@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { FeedbackComment } from '../../../shared/discussion/contracts'
-import FeedbackOfficialResponse from '../../review/components/FeedbackOfficialResponse.vue'
 import { computed, ref, watch, nextTick } from 'vue'
 import {
   contributionTypes,
@@ -14,6 +13,7 @@ const props = defineProps<{
   postPublicId: string
   owner: string | null
   locked: boolean
+  responsesSettled: boolean
 }>()
 const route = useRoute()
 const {
@@ -21,7 +21,6 @@ const {
   applyCreatedComment,
   entries,
   comments,
-  targetResponse,
   target,
   nextCursor,
   loaded,
@@ -29,6 +28,8 @@ const {
   error,
   targetError,
   filter,
+  selectedTypes,
+  toggleType,
   visibleEntries,
   loadComments,
   retryComments,
@@ -39,14 +40,10 @@ const composer = ref<InstanceType<typeof FeedbackCommentComposer> | null>(null)
 const heading = ref<HTMLHeadingElement | null>(null)
 const items = ref<HTMLDivElement | null>(null)
 
-watch([target, targetResponse, loaded, error], async () => {
-  if (!loaded.value && !error.value) return
+watch([target, loaded, error, () => props.responsesSettled], async () => {
+  if (!props.responsesSettled || (!loaded.value && !error.value)) return
   await nextTick()
-  const id = targetResponse.value
-    ? `response-${targetResponse.value.publicId}`
-    : target.value
-      ? `comment-${target.value.publicId}`
-      : null
+  const id = target.value ? `comment-${target.value.publicId}` : null
   if (id) {
     document.getElementById(id)?.scrollIntoView({ block: 'center' })
   }
@@ -90,7 +87,7 @@ async function focusComposer() {
   }
 }
 const ownOpinionHeading = ref<HTMLHeadingElement | null>(null)
-const opinions = computed(() => filter.value !== 'discussion' && filter.value !== 'team')
+const opinions = computed(() => filter.value !== 'discussion')
 const ownOutside = computed(
   () =>
     opinions.value &&
@@ -105,7 +102,20 @@ defineExpose({ refresh: retryComments, focusComposer })
 </script>
 <template>
   <section class="participation" aria-labelledby="comments-heading">
-    <h2 id="comments-heading" ref="heading" tabindex="-1">Community feedback</h2>
+    <div class="participation-heading">
+      <h2 id="comments-heading" ref="heading" tabindex="-1">Community feedback</h2>
+      <fieldset v-if="opinions" class="opinion-filters">
+        <legend class="sr-only">Filter opinions</legend>
+        <label v-for="kind in contributionTypes" :key="kind">
+          <input
+            type="checkbox"
+            :checked="selectedTypes.includes(kind)"
+            @change="toggleType(kind)"
+          />
+          {{ contributionFilterLabels[kind] }}
+        </label>
+      </fieldset>
+    </div>
     <nav class="participation-views" aria-label="Participation views">
       <Button variant="tab" :aria-pressed="opinions" @click="selectFilter()">Opinions</Button>
       <Button
@@ -115,32 +125,12 @@ defineExpose({ refresh: retryComments, focusComposer })
       >
         Discussion
       </Button>
-      <Button variant="tab" :aria-pressed="filter === 'team'" @click="selectFilter('team')">
-        Official responses
-      </Button>
-    </nav>
-    <nav v-if="opinions" class="discussion-filters" aria-label="Filter opinions">
-      <Button variant="tab" type="button" :aria-pressed="!filter" @click="selectFilter()">
-        All opinions
-      </Button>
-      <Button
-        variant="tab"
-        v-for="kind in contributionTypes"
-        :key="kind"
-        type="button"
-        :aria-pressed="filter === kind"
-        @click="selectFilter(kind)"
-      >
-        {{ contributionFilterLabels[kind] }}
-      </Button>
     </nav>
     <p class="field-help">
       {{
         opinions
           ? 'One opinion per person. Share your experience or perspective; use Discussion for questions and exchanges.'
-          : filter === 'discussion'
-            ? 'Ask questions and exchange ideas here, including with the feedback author.'
-            : 'Official responses from the team, oldest first.'
+          : 'Ask questions and exchange ideas here, including with the feedback author.'
       }}
     </p>
     <section v-if="ownOutside && participation?.ownOpinion" aria-labelledby="own-opinion-heading">
@@ -167,35 +157,16 @@ defineExpose({ refresh: retryComments, focusComposer })
     </p>
     <p v-if="loading" role="status">Loading comments…</p>
     <p v-else-if="loaded && !entries.length" role="status">
-      {{
-        filter === 'discussion'
-          ? 'No discussion yet.'
-          : filter === 'team'
-            ? 'No official responses yet.'
-            : 'No opinions match this filter yet.'
-      }}
+      {{ filter === 'discussion' ? 'No discussion yet.' : 'No opinions match these filters yet.' }}
     </p>
     <div ref="items">
       <template
         v-for="entry in visibleEntries"
         :key="entry.kind === 'comment' ? entry.comment.id : entry.response.id"
       >
-        <FeedbackOfficialResponse
-          tabindex="-1"
-          v-if="entry.kind === 'response'"
-          :response="entry.response"
-          :linked="route.query.response === entry.response.publicId"
-          :outside="
-            !entries.some(
-              (item) => item.kind === 'response' && item.response.id === entry.response.id,
-            )
-          "
-        >
-          <template #link="{ href }"><NuxtLink :to="href">Response link</NuxtLink></template>
-        </FeedbackOfficialResponse>
         <FeedbackContributionItem
           tabindex="-1"
-          v-else
+          v-if="entry.kind === 'comment'"
           :comment="entry.comment"
           :owner="owner"
           :linked="route.query.comment === entry.comment.publicId"
@@ -203,19 +174,15 @@ defineExpose({ refresh: retryComments, focusComposer })
             target?.id === entry.comment.id &&
             !comments.some((comment) => comment.id === entry.comment.id)
           "
-          :outside-filter="!!filter && entry.comment.type !== filter"
+          :outside-filter="
+            entry.comment.type !== 'discussion' && !selectedTypes.includes(entry.comment.type)
+          "
           @saved="refreshEditedComment"
         />
       </template>
     </div>
     <Button v-if="nextCursor" type="button" :busy="loading" :disabled="loading" @click="loadMore">
-      {{
-        opinions
-          ? 'Load more opinions'
-          : filter === 'team'
-            ? 'Load more responses'
-            : 'Load more comments'
-      }}
+      {{ opinions ? 'Load more opinions' : 'Load more comments' }}
     </Button>
     <FeedbackCommentComposer
       v-if="
@@ -249,12 +216,40 @@ h2 {
   border-bottom: 2px solid var(--color-border);
   margin-bottom: 1rem;
 }
-.discussion-filters {
+.participation-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+}
+.participation-heading h2 {
+  margin: 0;
+}
+.opinion-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 0.9rem;
-  border-bottom: 1px solid var(--color-border);
-  margin-bottom: 0.75rem;
+  gap: 0.5rem 1rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  font-size: 0.8rem;
+}
+.opinion-filters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .participation > .field-help {
   font-size: 0.8rem;

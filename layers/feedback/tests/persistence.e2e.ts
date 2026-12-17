@@ -100,7 +100,7 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
     await expect(page.locator(`#response-${saved.firstResponsePublicId}`)).toContainText(
       content.firstResponse,
     )
-    const panel = page.getByRole('region', { name: 'Feedback overview' })
+    const panel = page.getByRole('region', { name: 'Official responses', exact: true })
     await expect(panel).toContainText(content.latestResponse)
 
     const authorInbox = await (

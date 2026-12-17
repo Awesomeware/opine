@@ -71,6 +71,35 @@ test('discussion filters accept only one declared contribution type and bounded 
     assert.throws(() => parseCommentListInput(query))
 })
 
+test('opinion filters accept subsets and explicit empty selection without mixing spaces', () => {
+  for (const parse of [parseCommentListInput, parseDiscussionListInput]) {
+    assert.deepEqual(parse({ types: 'context,suggestion', limit: '2' }), {
+      types: ['context', 'suggestion'],
+      cursor: undefined,
+      limit: 2,
+    })
+    assert.deepEqual(parse({ types: '' }).types, [])
+    assert.equal(parse({}).types, undefined)
+    assert.deepEqual(parse({ types: ' context,context ' }).types, ['context'])
+    for (const query of [
+      { types: ['context', 'suggestion'] },
+      { types: undefined },
+      { types: null },
+      { types: 'discussion' },
+      { types: 'team' },
+      { types: 'question' },
+      { types: 'context,' },
+      { types: ' ' },
+      { types: 'context,context,context,context,context' },
+      { types: '', type: 'discussion' },
+      { types: 'suggestion', type: 'context' },
+      { types: 'context', type: 'team' },
+    ]) {
+      assert.throws(() => parse(query), /Invalid (opinion types|discussion filters)/)
+    }
+  }
+})
+
 test('public and review filters use stable topic IDs, intents, and literal search', () => {
   const first = '10000000-0000-4000-8000-000000000001'
   const second = '10000000-0000-4000-8000-000000000002'

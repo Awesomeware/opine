@@ -1,6 +1,12 @@
 import { isUuid } from '../../shared/input.ts'
 import { feedbackIntents } from '../../shared/posts/classification.ts'
-import { isCommentType, type CommentType } from '../../shared/discussion/contribution-types.ts'
+import {
+  contributionTypes,
+  isCommentType,
+  isContributionType,
+  type CommentType,
+  type ContributionType,
+} from '../../shared/discussion/contribution-types.ts'
 import { parsePaginationInput, type PageCursor } from '../../../../server/pagination.ts'
 import { parseReviewCursor } from '../review/queue-cursor.ts'
 import { reviewQueues, reviewSorts } from '../../shared/review/private-contracts.ts'
@@ -90,25 +96,40 @@ function parseCommentType(value: unknown): CommentType {
   return value
 }
 
+function parseOpinionTypes(value: unknown): ContributionType[] {
+  if (typeof value !== 'string') throw new Error('Invalid opinion types.')
+  if (value === '') return []
+  const types = value.split(',').map((type) => type.trim())
+  if (types.length > contributionTypes.length || !types.every(isContributionType)) {
+    throw new Error('Invalid opinion types.')
+  }
+  return [...new Set(types)]
+}
+
 export function parseCommentListInput(query: unknown): {
   cursor?: PageCursor
   limit: number
   type?: CommentType
+  types?: ContributionType[]
 } {
-  checkQueryFields(query, ['cursor', 'limit', 'type'], 'Invalid discussion filters.')
-  const { type, ...pagination } = query
+  checkQueryFields(query, ['cursor', 'limit', 'type', 'types'], 'Invalid discussion filters.')
+  if ('type' in query && 'types' in query) throw new Error('Invalid discussion filters.')
+  const { type, types, ...pagination } = query
   return {
     ...parsePaginationInput(pagination),
+    ...('types' in query ? { types: parseOpinionTypes(types) } : {}),
     ...('type' in query ? { type: parseCommentType(type) } : {}),
   }
 }
 
 export function parseDiscussionListInput(query: unknown) {
-  checkQueryFields(query, ['cursor', 'limit', 'type'], 'Invalid discussion filters.')
-  const { type, ...pagination } = query
+  checkQueryFields(query, ['cursor', 'limit', 'type', 'types'], 'Invalid discussion filters.')
+  if ('type' in query && 'types' in query) throw new Error('Invalid discussion filters.')
+  const { type, types, ...pagination } = query
 
   return {
     ...parsePaginationInput(pagination),
+    ...('types' in query ? { types: parseOpinionTypes(types) } : {}),
     ...('type' in query
       ? { type: type === 'team' ? ('team' as const) : parseCommentType(type) }
       : {}),

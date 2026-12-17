@@ -1,11 +1,20 @@
 import type { CommentInput } from '../../../shared/discussion/input'
 import type { FeedbackDiscussionPage, FeedbackComment } from '../../../shared/discussion/contracts'
 import type { OfficialResponse } from '../../../shared/review/contracts'
-import type { CommentType } from '../../../shared/discussion/contribution-types'
+import type { CommentType, ContributionType } from '../../../shared/discussion/contribution-types'
 
-export function getDiscussion(postPublicId: string, type?: CommentType | 'team', cursor?: string) {
+export function getDiscussion(
+  postPublicId: string,
+  type?: CommentType | 'team',
+  cursor?: string,
+  types?: ContributionType[],
+) {
   return $fetch<FeedbackDiscussionPage>(`/api/feedback/posts/${postPublicId}/discussion`, {
-    query: { ...(type ? { type } : {}), ...(cursor ? { cursor } : {}) },
+    query: {
+      ...(type ? { type } : {}),
+      ...(types !== undefined ? { types: types.join(',') } : {}),
+      ...(cursor ? { cursor } : {}),
+    },
   })
 }
 

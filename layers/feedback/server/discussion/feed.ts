@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, ne } from 'drizzle-orm'
 import { getDatabase } from '../../../../server/db/index.ts'
 import { user } from '../../../auth/server/schema.ts'
-import type { CommentType } from '../../shared/discussion/contribution-types.ts'
+import type { CommentType, ContributionType } from '../../shared/discussion/contribution-types.ts'
 import {
   cursorCondition,
   defaultPageSize,
@@ -15,7 +15,15 @@ import { commentFields, listComments } from './comment-queries.ts'
 
 export async function listDiscussion(
   postId: string,
-  { cursor, limit = defaultPageSize, type }: Pagination & { type?: CommentType | 'team' } = {},
+  {
+    cursor,
+    limit = defaultPageSize,
+    type,
+    types,
+  }: Pagination & {
+    type?: CommentType | 'team'
+    types?: ContributionType[]
+  } = {},
   viewerId?: string,
 ) {
   return getDatabase().transaction(
@@ -46,7 +54,7 @@ export async function listDiscussion(
         ownOpinion: ownOpinion ?? null,
       }
       if (type !== 'team') {
-        const page = await listComments(postId, { cursor, limit, type }, viewerId, db)
+        const page = await listComments(postId, { cursor, limit, type, types }, viewerId, db)
         return {
           entries: page.comments.map((comment) => ({ kind: 'comment' as const, comment })),
           nextCursor: page.nextCursor,

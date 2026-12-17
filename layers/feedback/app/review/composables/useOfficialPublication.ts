@@ -2,14 +2,15 @@ import { ref, reactive, onMounted } from 'vue'
 import { useRequestScope } from '../../composables/useRequestScope'
 import { feedbackFailure, feedbackWriteError } from '../../api/errors'
 import { getOutcome, publishResponse } from '../api/outcomes'
-import type { FeedbackOutcome } from '../../../shared/review/contracts'
+import type { FeedbackOutcome, OfficialResponse } from '../../../shared/review/contracts'
 import { validateOfficialResponseInput } from '../../../shared/review/input'
 
 /** Public outcome and append-only publication, scoped to one mounted account/post. */
 export function useOfficialPublication(
   props: { postPublicId: string; owner: string | null },
-  published: () => void,
+  published: (response?: OfficialResponse) => void,
 ) {
+  const route = useRoute()
   const outcome = ref<FeedbackOutcome | null>(null)
   const error = ref('')
   const busy = ref(false)
@@ -55,11 +56,13 @@ export function useOfficialPublication(
       form.body = ''
       await load()
       if (!scope.isActive()) return
-      published()
       await navigateTo({
         path: `/feedback/${props.postPublicId}`,
-        query: { response: result.publicId },
+        query: { ...route.query, response: result.publicId, comment: undefined },
       })
+      if (!scope.isActive()) return
+      const response = outcome.value?.latestResponse
+      published(response?.publicId === result.publicId ? response : undefined)
     } catch (failure) {
       if (!scope.isActive()) return
       const status = feedbackFailure(failure).status

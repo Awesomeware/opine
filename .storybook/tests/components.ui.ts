@@ -175,9 +175,7 @@ test('official responses preserve response content and stable links', async ({ p
   await page.goto(story('feedback-officialresponse--linked'))
   await expect(response).toHaveAttribute('id', `response-${responseId}`)
   await expect(page.locator('#response-response1234')).toContainText('Official response')
-  await expect(response).toContainText(
-    'Linked official response · outside the selected filter or current page',
-  )
+  await expect(response).toContainText('Linked official response · outside the current page')
   await expect(response.getByRole('link', { name: 'Response link', exact: true })).toHaveAttribute(
     'href',
     permalink,

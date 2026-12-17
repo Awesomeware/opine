@@ -132,7 +132,7 @@ test('one editable opinion stays separate from author Discussion, with keyboard 
     await expect(page.locator('article.comment')).toContainText(
       'An updated experience after waiting',
     )
-    await page.getByRole('button', { name: 'Suggestions', exact: true }).click()
+    await page.getByRole('checkbox', { name: 'Different views', exact: true }).uncheck()
     await expect(page.getByRole('heading', { name: 'Your opinion', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Edit opinion', exact: true })).toBeVisible()
     const tab = page.getByRole('button', { name: 'Discussion', exact: true })
@@ -207,7 +207,7 @@ test('opinion filters paginate across unique members and ignore Discussion entri
         contributors.map((contributor, index) => ({
           postId: post.id,
           authorId: contributor.user.id,
-          type: 'context' as const,
+          type: index % 2 ? ('suggestion' as const) : ('context' as const),
           body: `Example ${index}`,
           createdAt: new Date(Date.UTC(2026, 0, 1, 10, index)),
         })),
@@ -218,19 +218,27 @@ test('opinion filters paginate across unique members and ignore Discussion entri
       type: 'discussion',
       body: 'A separate discussion',
     })
-    await page.goto(`/feedback/${post.publicId}?contribution=context`)
+    await page.goto(`/feedback/${post.publicId}?types=context,suggestion`)
     await expect(page.locator('article.comment')).toHaveCount(20)
     await page.getByRole('button', { name: 'Load more opinions', exact: true }).press('Enter')
     await expect(page.locator('article.comment')).toHaveCount(22)
     await expect(page.locator('article.comment').nth(20)).toBeFocused()
+    for (let index = 0; index < 22; index++) {
+      await expect(page.locator('article.comment').nth(index)).toContainText(`Example ${index}`)
+    }
+    await page.getByRole('checkbox', { name: 'Suggestions', exact: true }).uncheck()
+    await expect(page.locator('article.comment')).toHaveCount(11)
+    await page.getByRole('checkbox', { name: 'Context', exact: true }).uncheck()
+    await expect(page.locator('article.comment')).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByRole('checkbox', { name: 'Context', exact: true })).not.toBeChecked()
+    await page.getByRole('checkbox', { name: 'Context', exact: true }).check()
+    await expect(page.locator('article.comment')).toHaveCount(11)
     await expect(page.getByText('A separate discussion', { exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Discussion', exact: true }).click()
     await expect(page.locator('article.comment')).toHaveCount(1)
     await page.goBack()
-    await expect(page.getByRole('button', { name: 'Context', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    await expect(page.getByRole('checkbox', { name: 'Context', exact: true })).toBeChecked()
   } finally {
     await cleanup()
     for (const contributor of contributors) await contributor.cleanup()
@@ -246,7 +254,7 @@ test('opinion drafts and pending saves survive changes to opinion filters', asyn
     const body = page.getByLabel('Your opinion', { exact: true })
     await body.fill('My perspective remains while browsing')
     await page.getByRole('radio', { name: 'Context or example', exact: true }).check()
-    await page.getByRole('button', { name: 'Suggestions', exact: true }).click()
+    await page.getByRole('checkbox', { name: 'Suggestions', exact: true }).uncheck()
     await expect(body).toHaveValue('My perspective remains while browsing')
     await expect(page.getByRole('radio', { name: 'Context or example', exact: true })).toBeChecked()
     let started = () => {}
@@ -265,7 +273,7 @@ test('opinion drafts and pending saves survive changes to opinion filters', asyn
     })
     await page.getByRole('button', { name: 'Submit opinion', exact: true }).click()
     await pending
-    await page.getByRole('button', { name: 'Different views', exact: true }).click()
+    await page.getByRole('checkbox', { name: 'Different views', exact: true }).uncheck()
     await expect(body).toHaveValue('My perspective remains while browsing')
     release()
     await expect(page.getByRole('button', { name: 'Submit opinion', exact: true })).toHaveCount(0)

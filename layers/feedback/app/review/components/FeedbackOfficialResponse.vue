@@ -21,9 +21,7 @@ const responseHref = computed(
     class="official-response"
     :class="{ linked }"
   >
-    <p v-if="outside" class="outside">
-      Linked official response · outside the selected filter or current page
-    </p>
+    <p v-if="outside" class="outside">Linked official response · outside the current page</p>
     <header>
       <component :is="featured ? 'h2' : 'h3'">Official response</component>
     </header>

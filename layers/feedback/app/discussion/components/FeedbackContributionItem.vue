@@ -130,8 +130,12 @@ async function saved(comment: FeedbackComment) {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: var(--color-text-muted);
+  color: var(--color-text);
   font-size: 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  background: var(--color-surface);
 }
 .comment-actions {
   display: flex;

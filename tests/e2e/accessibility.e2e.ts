@@ -153,11 +153,12 @@ test('keyboard contributions, reactions and filters expose their selected state 
       'aria-pressed',
       'false',
     )
-    const filter = page
-      .getByRole('navigation', { name: 'Filter opinions' })
-      .getByRole('button', { name: 'Different views', exact: true })
-    await activate(filter)
-    await expect(filter).toHaveAttribute('aria-pressed', 'true')
+    const filter = page.getByRole('checkbox', { name: 'Different views', exact: true })
+    await filter.focus()
+    await filter.press('Space')
+    await expect(filter).not.toBeChecked()
+    await filter.press('Space')
+    await expect(filter).toBeChecked()
     await expect(filter).toBeFocused()
     await expect(
       page.getByText('I find the existing cue useful at this scale.', { exact: true }),

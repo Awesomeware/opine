@@ -122,6 +122,64 @@ test('opinion filtering precedes pagination and creation returns the saved publi
   assert.equal((await getComment(post.id, ids[4]!))?.type, 'different_view')
 })
 
+test('multiple opinion types interleave before pagination and empty filters retain participation', async () => {
+  const { author, member, post } = await discussion()
+  const own = await createComment(member.user.id, post.id, { body: 'My context', type: 'context' })
+  await createComment(author.user.id, post.id, { body: 'A question', type: 'discussion' })
+  const ids = [own.id]
+  for (const type of [
+    'suggestion',
+    'same_experience',
+    'context',
+    'different_view',
+    'suggestion',
+  ] as const) {
+    const contributor = await createMember()
+    ids.push((await createComment(contributor.user.id, post.id, { body: 'Perspective', type })).id)
+  }
+  const first = await listDiscussion(
+    post.id,
+    { types: ['context', 'suggestion'], limit: 2 },
+    member.user.id,
+  )
+  assert.deepEqual(
+    first.entries.map((entry) => entry.kind === 'comment' && entry.comment.id),
+    ids.slice(0, 2),
+  )
+  assert.ok(first.nextCursor)
+  const second = await listDiscussion(
+    post.id,
+    {
+      types: ['context', 'suggestion'],
+      limit: 2,
+      cursor: JSON.parse(Buffer.from(first.nextCursor, 'base64url').toString()),
+    },
+    member.user.id,
+  )
+  assert.deepEqual(
+    second.entries.map((entry) => entry.kind === 'comment' && entry.comment.id),
+    [ids[3], ids[5]],
+  )
+  assert.equal(second.nextCursor, null)
+  assert.equal((await listDiscussion(post.id)).entries.length, 6)
+  const empty = await listDiscussion(post.id, { types: [] }, member.user.id)
+  assert.deepEqual(empty.entries, [])
+  assert.equal(empty.nextCursor, null)
+  assert.equal(empty.participation.ownOpinion?.id, own.id)
+  assert.equal(empty.participation.canOpine, false)
+  const excluded = await listDiscussion(
+    post.id,
+    { types: ['same_experience', 'different_view'] },
+    member.user.id,
+  )
+  assert.equal(excluded.participation.ownOpinion?.id, own.id)
+  const newcomer = await createMember()
+  assert.equal(
+    (await listDiscussion(post.id, { types: [] }, newcomer.user.id)).participation.canOpine,
+    true,
+  )
+})
+
 test('opinion types can change but edits cannot move between Opinions and Discussion', async () => {
   const { author, member, post } = await discussion()
   const opinion = await createComment(member.user.id, post.id, {

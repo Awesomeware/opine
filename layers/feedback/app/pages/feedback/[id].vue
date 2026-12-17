@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FeedbackDiscussion from '../../discussion/components/FeedbackDiscussion.vue'
 import FeedbackOutcome from '../../review/components/FeedbackOutcome.vue'
+import FeedbackOfficialResponses from '../../review/components/FeedbackOfficialResponses.vue'
 import FeedbackReactions from '../../discussion/components/FeedbackReactions.vue'
 import FeedbackClassification from '../../posts/components/FeedbackClassification.vue'
 import FeedbackText from '../../components/FeedbackText.vue'
@@ -8,7 +9,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import Button from '../../../../ui/app/components/Button.vue'
 import FeedbackPostEditor from '../../posts/components/FeedbackPostEditor.vue'
 import { authClient } from '../../../../auth/app/auth-client'
-import type { PostLockResult } from '../../../shared/review/contracts'
+import type { PostLockResult, OfficialResponse } from '../../../shared/review/contracts'
 import type { FeedbackPost } from '../../../shared/posts/contracts'
 
 const route = useRoute()
@@ -19,6 +20,8 @@ const editing = ref(false)
 const editButton = ref<InstanceType<typeof Button> | null>(null)
 // Lock changes remount the overview to clear forms; return to the replacement control.
 const focusModeration = ref(false)
+const responsesSettled = ref(false)
+const officialResponses = ref<InstanceType<typeof FeedbackOfficialResponses> | null>(null)
 const discussion = ref<{ refresh: () => Promise<void>; focusComposer: () => void } | null>(null)
 
 watch(owner, () => {
@@ -35,8 +38,8 @@ useHead(() => ({ title: post.value ? `${post.value.title} · Opine` : 'Feedback 
 
 const shareMessage = ref('')
 
-function refreshPublished() {
-  discussion.value?.refresh()
+function refreshPublished(response?: OfficialResponse) {
+  officialResponses.value?.refresh(response)
   refresh()
 }
 
@@ -151,8 +154,16 @@ async function copyLink() {
         </article>
       </template>
     </FeedbackOutcome>
+    <FeedbackOfficialResponses
+      ref="officialResponses"
+      @settled="responsesSettled = $event"
+      v-if="post"
+      :key="`responses.${post.id}.${owner}.${post.lockedAt}`"
+      :post-public-id="post.publicId"
+    />
     <FeedbackDiscussion
       ref="discussion"
+      :responses-settled="responsesSettled"
       v-if="post"
       :key="`${post.id}.${owner}.${post.lockedAt}`"
       :locked="!!post.lockedAt"

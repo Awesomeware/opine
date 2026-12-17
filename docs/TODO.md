@@ -1,5 +1,7 @@
 # Implementation checklist
 
+- [x] Independent paginated Official responses above Community feedback, with compact multi-select opinion filters and chronological mixed-type opinions. Verified locally, including response links, keyboard pagination, empty filters and publication recovery.
+
 ## Opinions and Discussion — implemented locally
 
 - [x] One editable opinion per non-author member, separate Discussion open to the author, and distinct official response history. Opinion types are Same experience, Context or example, Different view, and Suggestion. See [participation rules](feedback.md).
@@ -76,7 +78,7 @@ The participation foundation and structured contributions are implemented.
 - [x] Add a shared manager queue with tag/label filters, selectable sorting, and informational member-comment counts since the latest official response.
 - [x] Add explicit official responses, distinct from ordinary typed contributions even when authored by a CM.
 - [x] Present the proposal, an official-response indicator and latest official-response panel, then community contributions; show clearly when feedback has no official response without exposing private review progress.
-- [x] Provide a separate Official responses history view; keep the featured response visible regardless of filter.
+- [x] Provide an independent paginated Official responses section directly above Community feedback, unaffected by opinion filters.
 - [x] Keep optional Needs action / Resolved labels and comments-since-response counts private. Support individual and bulk label changes, label filters and queue sorts; comments and publication never change labels.
 - [x] Add follow/unfollow controls and notifications so players can see the outcome.
 - [x] Verify the journey from typed contributions to independent private labels, official responses, and follower notifications, including the distinction between ordinary CM comments and official responses.

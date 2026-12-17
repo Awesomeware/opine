@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { PostLockResult } from '../../../shared/review/contracts'
+import type { PostLockResult, OfficialResponse } from '../../../shared/review/contracts'
 import FeedbackModeration from './FeedbackModeration.vue'
 import FeedbackPostReview from './FeedbackPostReview.vue'
 import { useOfficialPublication } from '../composables/useOfficialPublication'
@@ -13,7 +13,7 @@ const props = defineProps<{
   focusModeration?: boolean
 }>()
 const emit = defineEmits<{
-  published: []
+  published: [response?: OfficialResponse]
   locked: [result: PostLockResult]
   archived: []
   moderationFocused: []
@@ -21,8 +21,8 @@ const emit = defineEmits<{
 
 const reviewPanel = ref<InstanceType<typeof FeedbackPostReview> | null>(null)
 const { outcome, error, busy, message, bodyError, form, load, publish, confirmFollowing } =
-  useOfficialPublication(props, () => {
-    emit('published')
+  useOfficialPublication(props, (response) => {
+    emit('published', response)
     void reviewPanel.value?.refresh()
   })
 const {
@@ -34,14 +34,6 @@ const {
 } = useFeedbackFollowing(props, load, confirmFollowing)
 
 const responseInput = ref<HTMLTextAreaElement | null>(null)
-
-function scrollToResponse(event: MouseEvent, publicId: string) {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-    return
-  }
-  // Selecting the same response does not trigger the discussion's target watcher again.
-  document.getElementById(`response-${publicId}`)?.scrollIntoView({ block: 'center' })
-}
 
 async function publishResponse() {
   await publish()
@@ -94,21 +86,6 @@ async function publishResponse() {
     </div>
     <p v-if="message" role="alert">{{ message }}</p>
     <template v-if="outcome">
-      <FeedbackOfficialResponse
-        v-if="outcome.latestResponse"
-        :response="outcome.latestResponse"
-        featured
-      >
-        <template #link="{ href }">
-          <NuxtLink :to="href" @click="scrollToResponse($event, outcome.latestResponse.publicId)">
-            Response link
-          </NuxtLink>
-        </template>
-      </FeedbackOfficialResponse>
-      <div v-else class="awaiting-response">
-        <h2>Official response</h2>
-        <p>No official response yet.</p>
-      </div>
       <FeedbackPostReview
         ref="reviewPanel"
         v-if="owner && outcome.canModerate"
@@ -193,20 +170,6 @@ async function publishResponse() {
   font-size: 0.75rem;
   color: var(--color-text-muted);
   margin-top: 0.5rem;
-}
-.awaiting-response {
-  border-top: 1px solid var(--color-border);
-  margin-top: 1.5rem;
-  padding: 1rem 0;
-}
-.awaiting-response h2 {
-  font: 600 1rem var(--font-body);
-  margin: 0 0 0.35rem;
-}
-.awaiting-response p {
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-  margin: 0;
 }
 .management-tools {
   border-top: 1px solid var(--color-border);
