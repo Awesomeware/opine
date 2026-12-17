@@ -39,6 +39,7 @@ export function useFeedbackDiscussion(postPublicId: string) {
       : [...contributionTypes]
   })
   const selectionKey = computed(() => selectedTypes.value.join(','))
+  let pendingTypes: ContributionType[] | null = null
 
   async function loadComments(more = false) {
     if (more && loading.value) {
@@ -151,17 +152,25 @@ export function useFeedbackDiscussion(postPublicId: string) {
   }
 
   async function toggleType(type: ContributionType) {
-    const selected = selectedTypes.value.includes(type)
-      ? selectedTypes.value.filter((value) => value !== type)
-      : contributionTypes.filter((value) => value === type || selectedTypes.value.includes(value))
-    await navigateTo({
-      query: {
-        ...route.query,
-        contribution: undefined,
-        types: selected.join(','),
-        comment: undefined,
-      },
-    })
+    // Native inputs can change again before the previous route navigation commits.
+    const currentTypes = pendingTypes ?? selectedTypes.value
+    const selected = currentTypes.includes(type)
+      ? currentTypes.filter((value) => value !== type)
+      : contributionTypes.filter((value) => value === type || currentTypes.includes(value))
+    pendingTypes = selected
+    try {
+      await navigateTo({
+        query: {
+          ...route.query,
+          contribution: undefined,
+          types: selected.join(','),
+          comment: undefined,
+        },
+      })
+    } finally {
+      // A superseded navigation must not clear a newer input's pending selection.
+      if (pendingTypes === selected) pendingTypes = null
+    }
   }
 
   watch([filter, selectionKey], () => {

@@ -354,3 +354,46 @@ test('a linked Discussion comment scrolls into view after its delayed feed settl
     await cleanup()
   }
 })
+
+test('rapid checkbox changes retain intent before navigation commits and restore from history', async ({
+  page,
+}) => {
+  const { post, cleanup } = await fixture()
+  try {
+    await page.goto(`/feedback/${post.publicId}`)
+    const filters = page.getByRole('group', { name: 'Filter opinions', exact: true })
+    const differentViews = filters.getByRole('checkbox', { name: 'Different views', exact: true })
+    await expect(differentViews).toBeChecked()
+    // One browser task guarantees both changes precede async router completion.
+    await differentViews.evaluate((input: HTMLInputElement) => {
+      input.click()
+      input.click()
+    })
+    await expect(page).toHaveURL(/types=same_experience,context,different_view,suggestion$/)
+    await expect(differentViews).toBeChecked()
+    await filters.getByRole('checkbox').evaluateAll((inputs) => {
+      for (const index of [1, 3]) {
+        const input = inputs[index]
+        if (!(input instanceof HTMLInputElement)) throw new Error('Expected opinion checkbox')
+        input.click()
+      }
+    })
+    await expect(page).toHaveURL(/types=same_experience,different_view$/)
+    await expect(filters.getByRole('checkbox', { name: 'Context', exact: true })).not.toBeChecked()
+    await expect(
+      filters.getByRole('checkbox', { name: 'Suggestions', exact: true }),
+    ).not.toBeChecked()
+    await page.goBack()
+    await expect(page).toHaveURL(/types=same_experience,context,different_view,suggestion$/)
+    await expect(filters.getByRole('checkbox', { name: 'Context', exact: true })).toBeChecked()
+    await expect(filters.getByRole('checkbox', { name: 'Suggestions', exact: true })).toBeChecked()
+    await page.goForward()
+    await expect(page).toHaveURL(/types=same_experience,different_view$/)
+    await expect(filters.getByRole('checkbox', { name: 'Context', exact: true })).not.toBeChecked()
+    await expect(
+      filters.getByRole('checkbox', { name: 'Suggestions', exact: true }),
+    ).not.toBeChecked()
+  } finally {
+    await cleanup()
+  }
+})
