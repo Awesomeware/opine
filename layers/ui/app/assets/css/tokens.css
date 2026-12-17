@@ -5,36 +5,47 @@
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
-  /* Shared roles: gold for participation/selection, cyan for official content. */
-  --color-text: #f3f0e7;
-  --color-text-muted: #b2bac8;
-  --color-background: #101522;
-  --color-surface: #1b2432;
-  --color-border: #364357;
-  --color-accent: #f6d16f;
-  --color-selected-background: #302c24;
+  /* Forest foundations: needle green actions, resin gold brand/focus, teal team voice. */
+  --color-primary: #a3d99e;
+  --color-secondary: #f0cb78;
+  --color-text: #f4f3e8;
+  --color-text-muted: #bbccc1;
+  --color-background: #10231e;
+  --color-surface: #19352c;
+  --color-border: #3d5e4d;
+  --color-accent: var(--color-primary);
+  --color-selected-background: #254632;
   --color-error-border: #f0948c;
   --color-error: #ffbbb4;
-  --color-focus: var(--color-accent);
-  --color-control: #151d2b;
-  --color-control-hover: #283447;
-  --color-control-border: #8390a4;
-  --color-action-start: var(--color-accent);
-  --color-action-end: #e5b84e;
-  --color-action-border: var(--color-accent);
-  --color-action-hover: #ffe19a;
-  --color-on-action: #211b10;
-  --color-badge-text: #e0e5e6;
-  --color-badge-background: #303d50;
+  --color-focus: var(--color-secondary);
+  --color-control: #122a23;
+  --color-control-hover: #29493d;
+  --color-control-border: #829d8b;
+  --color-action-start: var(--color-primary);
+  --color-action-end: var(--color-primary);
+  --color-action-border: var(--color-primary);
+  --color-action-hover: #c1e9b5;
+  --color-on-action: #10251b;
+  --color-badge-text: #e0ebdf;
+  --color-badge-background: #2c493a;
   --color-badge-border: transparent;
-  --color-review-text: var(--color-accent);
+  --color-review-text: var(--color-secondary);
   --color-review-background: var(--color-selected-background);
-  --color-planned-text: var(--color-accent);
+  --color-planned-text: var(--color-secondary);
   --color-planned-background: var(--color-selected-background);
-  --color-official: #50e0d5;
-  --color-official-background: #102d35;
-  --color-notice-background: #302b27;
-  --color-notice-border: #ae8658;
+  --color-official: #8eddd1;
+  --color-official-background: #173c36;
+  --color-notice-background: #393322;
+  --color-notice-border: #bd9e64;
+
+  /* Illustrative accents, never the only indication of type or state. */
+  --color-icon-lightbulb: #f4d477;
+  --color-icon-lightbulb-fill: #675326;
+  --color-icon-book: #e6a4b4;
+  --color-icon-book-cover: #633344;
+  --color-icon-experience: #b0d5a5;
+  --color-icon-discussion: #9dc9ed;
+  --color-icon-perspective: #c7b5ee;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -45,7 +56,7 @@
   --radius-small: 3px;
   --radius-panel: 4px;
   /* Transitional aliases for feature styles awaiting their own migration. */
-  --gold: var(--color-accent);
+  --gold: var(--color-secondary);
   --muted: var(--color-text-muted);
   --border: var(--color-border);
   --panel: var(--color-surface);

@@ -90,3 +90,28 @@ The owner explicitly authorized clearing existing live feedback. Before pushing,
 Before reopening traffic, private HTTP checks confirmed health/readiness, public post/topic reads, authorized dashboard and review reads, and HTTP 401 for anonymous dashboard/review requests. Database checks confirmed 5 accounts, 3 role grants, 0 feedback posts and 18 default topics. Examples were not seeded. After disabling maintenance, public HTTPS health/readiness and feedback/topic reads returned JSON with HTTP 200, the dashboard page loaded, and anonymous analytics returned HTTP 401.
 
 These checks used an existing authorized session. They do not establish a fresh Discord consent round trip, a production browser interaction audit, or restoration of this backup. Those checks remain separate release acceptance work.
+
+## Forest theme — 2026-12-17
+
+The default theme now uses pine-green surfaces, needle-green primary actions,
+resin-gold brand/focus accents and warm ivory text. The [visual direction](design/README.md#forest-palette-and-icon-intent)
+owns the palette and icon rules; older screenshots and contrast tables above are
+historical. Source Sans 3 and Source Serif 4 remain self-hosted.
+
+Computed-token checks cover normal and muted text, links, error text, official and
+selected surfaces, control boundaries, focus, primary actions and illustrated
+icons. Representative ratios are body/page 14.70:1, muted/hover 5.92:1,
+link/hover 6.14:1, control-border/hover 3.38:1, primary-action text 9.96:1,
+and official heading/background 7.73:1. Decorative burgundy book and ochre bulb
+fills have brighter outlines; both reaction thumbs retain neutral text color.
+
+Desktop and 375px theme previews and application list/detail screenshots were
+inspected for readable typography, icon separation and wrapping. Lint, formatting,
+application and Storybook types, 63 unit tests and 52 component tests passed.
+The first application run exposed a rapid opinion-filter input race: consecutive
+changes could read the old route selection before navigation committed. A small
+pending-selection buffer and deterministic rapid-input/history regression fixed it;
+the complete rerun passed all 70 application, demo-login and restart journeys.
+Production and Storybook builds passed. Independent design and implementation
+reviews found no remaining actionable issues. No hosted deployment, live data change or
+repeat of the earlier supplementary axe audit is implied.

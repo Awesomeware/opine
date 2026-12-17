@@ -1,5 +1,7 @@
 # Implementation checklist
 
+- [x] Apply the [forest theme and icon palette](design/README.md#forest-palette-and-icon-intent), with readable contrast and desktop/narrow verification. See [local evidence](release-acceptance.md#forest-theme--2026-12-17).
+
 - [x] Independent paginated Official responses above Community feedback, with compact multi-select opinion filters and chronological mixed-type opinions. Verified locally, including response links, keyboard pagination, empty filters and publication recovery.
 
 ## Opinions and Discussion — implemented locally

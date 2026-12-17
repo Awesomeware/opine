@@ -25,7 +25,7 @@ defineProps<{ post: FeedbackPostSummary }>()
       </p>
       <div class="row-counts" aria-label="Participation counts">
         <span role="img" :aria-label="`${post.opinionCount} opinions`" title="Opinions">
-          <Icon name="suggestion" />
+          <Icon name="suggestion" illustrated />
           {{ post.opinionCount }}
         </span>
         <span
@@ -33,7 +33,7 @@ defineProps<{ post: FeedbackPostSummary }>()
           :aria-label="`${post.discussionCount} Discussion comments`"
           title="Discussion comments"
         >
-          <Icon name="discussion" />
+          <Icon name="discussion" illustrated />
           {{ post.discussionCount }}
         </span>
         <span role="img" :aria-label="`${post.agreeCount} thumbs up`" title="Thumbs up">

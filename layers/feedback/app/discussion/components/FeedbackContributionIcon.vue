@@ -5,12 +5,12 @@ import type { CommentType } from '../../../shared/discussion/contribution-types'
 defineProps<{ type: CommentType }>()
 
 const icons = {
-  context: 'context',
+  context: 'book',
   different_view: 'different-view',
   suggestion: 'suggestion',
-  discussion: 'question',
+  discussion: 'discussion',
   same_experience: 'context',
 } as const
 </script>
 
-<template><Icon :name="icons[type]" /></template>
+<template><Icon :name="icons[type]" illustrated /></template>

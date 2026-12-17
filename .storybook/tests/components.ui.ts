@@ -311,15 +311,32 @@ test('semantic theme colors retain readable text and distinguish controls and fo
       ['review-text', 'review-background', 4.5],
       ['planned-text', 'planned-background', 4.5],
     ]
-    for (const background of ['background', 'surface', 'control', 'control-hover']) {
+    const surfaces = ['background', 'surface', 'control', 'control-hover']
+    const readingSurfaces = [
+      ...surfaces,
+      'selected-background',
+      'official-background',
+      'notice-background',
+      'badge-background',
+    ]
+    for (const background of readingSurfaces) {
       pairs.push(
         ['text-muted', background, 4.5],
         ['text', background, 4.5],
+        ['error', background, 4.5],
+        ['accent', background, 4.5],
         ['focus', background, 3],
-        ['control-border', background, 3],
-        ['accent', background, 3],
       )
     }
+    for (const background of surfaces) {
+      pairs.push(['control-border', background, 3], ['action-border', background, 3])
+    }
+    for (const icon of ['lightbulb', 'book', 'experience', 'discussion', 'perspective']) {
+      for (const background of [...surfaces, 'selected-background']) {
+        pairs.push([`icon-${icon}`, background, 3])
+      }
+    }
+    pairs.push(['icon-lightbulb', 'icon-lightbulb-fill', 3], ['icon-book', 'icon-book-cover', 3])
 
     const results = pairs.map(([foreground, background, minimum]) => {
       const first = luminance(foreground)
@@ -525,9 +542,68 @@ test('feedback cards distinguish opinion, Discussion and reaction totals', async
   for (const name of ['12 opinions', '7 Discussion comments', '24 thumbs up', '3 thumbs down']) {
     await expect(page.getByRole('img', { name, exact: true })).toBeVisible()
   }
+  const colors = await page.locator('.row-counts').evaluate((counts) => {
+    const icons = Array.from(counts.querySelectorAll('svg'))
+    return {
+      labels: getComputedStyle(counts).color,
+      icons: icons.map((icon) => getComputedStyle(icon).color),
+    }
+  })
+  expect(colors.icons).toHaveLength(4)
+  expect(colors.icons[0]).not.toBe(colors.labels)
+  expect(colors.icons[1]).not.toBe(colors.labels)
+  expect(colors.icons[0]).not.toBe(colors.icons[1])
+  expect(colors.icons.slice(2)).toEqual([colors.labels, colors.labels])
   await page.setViewportSize({ width: 375, height: 812 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   )
   await page.screenshot({ path: testInfo.outputPath('feedback-counts-mobile.png'), fullPage: true })
+})
+
+test('illustrated icons keep colored fills while primary action icons inherit readable text', async ({
+  page,
+}) => {
+  await page.goto(story('ui-icon--illustrated'))
+  for (const name of ['book', 'suggestion']) {
+    const icon = page.locator(`.illustrated-${name}`)
+    await expect(icon).toBeVisible()
+    const colors = await icon.evaluate((element) => {
+      const styles = getComputedStyle(element)
+      return { stroke: styles.stroke, fill: styles.fill, color: styles.color }
+    })
+    expect(colors.fill).not.toBe('none')
+    expect(colors.fill).not.toBe(colors.color)
+    expect(colors.stroke).toBe(colors.color)
+  }
+  await page.goto(story('ui-icon--primary-action'))
+  const button = page.getByRole('button')
+  await expect(button).toBeVisible()
+  const colors = await button.evaluate((element) => {
+    const icon = element.querySelector('svg')!
+    return {
+      text: getComputedStyle(element).color,
+      icon: getComputedStyle(icon).color,
+      stroke: getComputedStyle(icon).stroke,
+    }
+  })
+  expect(colors.icon).toBe(colors.text)
+  expect(colors.stroke).toBe(colors.text)
+})
+
+test('forest theme reflows on desktop and narrow screens', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(story('ui-theme--forest'))
+  await expect(page.locator('.ui-brand')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  for (const [name, width, height] of [
+    ['desktop', 1280, 900],
+    ['mobile', 375, 812],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath(`forest-theme-${name}.png`), fullPage: true })
+  }
 })

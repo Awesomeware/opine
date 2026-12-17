@@ -1,6 +1,6 @@
 # Feedback: schema and local use
 
-The feedback layer provides public browsing, stable links, authenticated submission, typed contributions, discussion filters, reactions, author editing, and required topic/intent classification with optional contextual details. The interface uses matte charcoal surfaces, gold accents, serif headings, and a centered responsive layout. Official responses appear above the discussion. Members can follow outcomes and read an in-platform notification inbox; community managers have a review queue and whole-post lock/unlock and archive actions.
+The feedback layer provides public browsing, stable links, authenticated submission, typed contributions, discussion filters, reactions, author editing, and required topic/intent classification with optional contextual details. The interface follows the [visual direction](design/README.md), with a centered responsive layout. Official responses appear above the discussion. Members can follow outcomes and read an in-platform notification inbox; community managers have a review queue and whole-post lock/unlock and archive actions.
 
 ## Structured participation
 

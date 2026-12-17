@@ -77,7 +77,7 @@ layers/feedback/app/
 Native checkbox/radio controls have their own restrained defaults; full-width text-field rules must not apply to them. Contribution selectors may keep their intentional overlay styling local.
 
 Use `<Button hover-highlight>` for the same subtle background hover treatment
-used by quiet actions and discussion filters; it does not add gold text or borders.
+used by quiet actions and discussion filters; it does not change text or border emphasis.
 Native radio labels can reuse its `ui-hover-highlight` class, as contribution types
 do, without replacing radio semantics with buttons. The treatment uses shared theme
 tokens, applies only on hover-capable devices, and leaves checked or disabled radio
@@ -91,13 +91,16 @@ Set shared colors, font families and weights in `layers/ui/app/assets/css/tokens
 components consume these semantic roles through scoped styles. `base.css` applies
 them to document headings, native controls, links, buttons and keyboard focus.
 
-- `--color-accent` is the primary gold (`#f6d16f`): links, primary actions and selected filter underlines. Action tokens derive from it; `--color-selected-background` supplies a subtle selection tint.
-- `--color-official` is vivid cyan (`#50e0d5`), paired with `--color-official-background` for official response headings and accents. Keep ordinary reactions neutral.
-- `--color-background` (`#101522`), `--color-surface` (`#1b2432`) and the control tokens provide blue-charcoal surfaces. Use text/muted-text tokens for readable hierarchy, and control-border/focus tokens for interactive boundaries.
+- `--color-primary` is fresh needle green; `--color-accent` and action tokens derive from it for links, primary actions and selected filter underlines. `--color-selected-background` supplies a green selection tint.
+- `--color-secondary` is warm resin gold for the logo ring, keyboard focus and private review emphasis. The logo tree uses primary green.
+- `--color-official` is cool teal, paired with `--color-official-background` for labelled official response headings and accents. Keep ordinary reactions neutral.
+- Background, surface and control tokens provide dark pine-green surfaces. Use text/muted-text tokens for readable hierarchy, and control-border/focus tokens for interactive boundaries. Exact palette values and design intent live in [visual direction](design/README.md#forest-palette-and-icon-intent).
 - `--font-body` uses Source Sans 3; `--font-heading` uses Source Serif 4. Normal, semibold and bold weight tokens provide hierarchy without adding unrelated colors. Variable upright and italic WOFF2 files and their licenses live in [the fonts directory](../layers/ui/app/assets/fonts/README.md). Both builds bundle these local assets; no font service or runtime download dependency is needed.
 
 Use semantic tokens instead of copying palette values into components. The standalone
 favicon cannot inherit page CSS, so keep its two colors aligned when changing the theme.
+`Icon` inherits text color by default, including inside primary buttons. Set `illustrated` for expressive content symbols: bulb (yellow), book (burgundy/rose), experience bubble (sage), discussion bubbles (blue), and scales (lavender). Their colors come from `--color-icon-*` tokens; do not color utility icons or thumbs to imply a positive/negative judgement. Feedback owns the mapping from contribution type to glyph. Keep visible labels and selected/focus states independent of illustration colors.
+
 Storybook checks that the fonts actually load and that semantic text, control and focus
 color pairs meet the contrast thresholds below.
 

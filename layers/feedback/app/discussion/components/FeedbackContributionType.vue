@@ -65,7 +65,7 @@ legend {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius-control);
   padding: 0.5rem 0.65rem;
   min-height: 44px;
