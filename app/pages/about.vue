@@ -45,15 +45,6 @@ useHead({ title: 'About Opine' })
               propose an idea and explain how it could help.
             </li>
           </ul>
-          <p>
-            Opinions appear in posting order, with filters for their types. You can edit your
-            opinion once every 10 minutes, starting from when you post it. This keeps space for
-            considered updates while discouraging back-and-forth exchanges through edits.
-          </p>
-          <p>
-            The feedback author can update their original post and join Discussion, but cannot add
-            an opinion to their own feedback.
-          </p>
         </section>
       </div>
       <div>
