@@ -31,29 +31,32 @@ user instructions; promote them into the canonical documents with the implementa
   display name or Discord nickname. They restrict participation, not sign-in or reading.
 - Restricted accounts cannot create or edit posts, opinions or Discussion comments, publish
   official responses, or change reactions. Blocking edits prevents using existing content
-  to continue disruptive posting. Existing contributions and reactions are not removed.
+  to continue disruptive posting. Existing contributions and reactions stay visible unless
+  explicitly archived, including through the permanent-ban hide-all option below.
 - Reading, sign-in/sign-out, following/unfollowing and notification management remain available.
-  Restrictions do not revoke privileged roles or block administrative/moderation work.
-  There is no privileged exemption for publishing content; a restricted CM can still manage
-  moderation and another CM can lift the restriction. Role revocation remains a separate
-  administrator responsibility.
-- Reject all self-targeted restriction changes, including self-unban, timeout removal or
-  shortening. Deleting one's own contribution remains allowed. Other privileged accounts can
-  be targeted; show their roles
-  in the dialog so the moderator understands the target. No new role hierarchy is introduced.
+- Accounts holding either community-manager or administrator cannot be timed out or banned.
+  Omit those actions from their menus and reject direct API requests server-side, including
+  combined deletion/restriction requests. Do not introduce a restricted-CM workflow or a role
+  hierarchy. Ordinary contribution deletion remains available regardless of the author's roles.
+- Granting a privileged role to an actively restricted account requires first lifting the
+  restriction. Coordinate target role grants and restriction changes so concurrent requests
+  cannot produce a banned/timed-out CM or administrator. This target eligibility invariant is
+  separate from the moderator's request-scoped authorization; do not recheck the caller's role.
 - Show affected users their own restriction and timeout end time beside participation controls.
   Do not expose moderator notes, actor identities, or user disciplinary history publicly.
 
 ### Delete an individual contribution
 
-- The action label is **Delete opinion** or **Delete comment**. The confirmation explains that
+- The action label is **Delete opinion** or **Delete comment**. Menu help text explains that
   the contribution disappears from ordinary views but remains archived in the database and
   available for moderator inspection. Never physically delete its row or clear its body as
   part of moderation. Whole feedback posts retain their existing `archived_at` behavior;
   individual opinions/Discussion comments gain their own nullable `archived_at` timestamp.
+  Selecting Delete applies it immediately, without a confirmation dialog.
 - Delete only ordinary opinions and Discussion comments. Other contributions, the proposal,
   reactions, and official responses remain intact. Official-response deletion is outside this
-  slice; its append-only correction model remains unchanged.
+  slice; the permanent-ban hide-all option is the sole new exception for archiving an
+  official response. Ordinary corrections remain append-only.
 - Exclude deleted contributions from ordinary feeds, own-opinion projections, direct links, totals,
   review counts and activity ordering. Filter before pagination. Direct links return the
   normal unavailable result. Only the explicitly authorized moderator inspection views below
@@ -111,23 +114,60 @@ user instructions; promote them into the canonical documents with the implementa
 - Reversals preserve all historical actions and counts. An optional private note is available
   for applying, changing and lifting restrictions.
 
+### Permanent ban with optional contribution hiding
+
+- Permanent bans retain a confirmation dialog. Include an unchecked-by-default checkbox with
+  the exact label **Also hide all user contributions on Opine**. Confirming without it bans
+  further participation but leaves existing content visible. Cancelling changes nothing.
+- With it checked, ban the account and archive all of its feedback posts, opinions, Discussion
+  comments, reactions and any historical official responses across the installation. Include
+  locked posts and already archived threads; do not skip content because it is not publicly
+  listed. Already archived records remain unchanged and retain their original archive times.
+- Archiving an authored feedback post also hides its whole thread, including other people's
+  replies and official responses, through existing parent-archive rules. State this plainly in
+  the confirmation. Contributions by other people on other posts remain unaffected.
+- Retain all original rows, bodies, relationships and attribution in the database. Show deleted
+  enables CM inspection of these archived records, including historical official responses and
+  archived reactions in moderator-only participation details. Do not copy bodies into events.
+- Remove hidden reactions from public counts and hidden official responses from response
+  indicators, history, direct links and follower notifications/unread counts. Recompute the
+  latest visible official response and comments-since-response baseline; if none remain, there
+  is no response baseline. Keep notification rows stored. Do not notify followers of cleanup.
+- Unbanning restores posting permission only; it does not restore any archived contribution.
+  Fresh participation after unban is allowed by the existing post/opinion rules. A fresh reaction
+  may replace that account's archived reaction through an explicit new reaction action; unban
+  alone never reveals it. Treat an archived reaction as absent: explicitly choosing even the
+  same stored kind reactivates the current reaction and records the change; clearing an already
+  hidden reaction is a no-op that preserves its stored row. An archived opinion still consumes
+  its original opinion slot.
+- Apply ban and hide-all in one transaction. Failure rolls back both; return affected counts
+  only after commit. For an already banned account, allow opening the same permanent-ban
+  dialog to apply hide-all later, without counting or recording a second ban.
+- The account's concurrent content writes must serialize with cleanup so no in-flight write
+  can leave an unarchived contribution behind. Keep this as content-consistency coordination,
+  not a general authorization/revocation framework. Test both execution orders explicitly.
+
 ## Moderator journeys and UI
 
 ### Contextual action
 
-1. A CM opens the visible **…** button on an opinion/Discussion comment or right-clicks its
-   moderation surface. Both open the same menu: Delete contribution, Timeout user, Ban user,
-   and the applicable restriction reversal. Display the target user's current restriction.
-2. The selected action opens one compact dialog with the author, source feedback, and selected
-   actions. Allow **delete plus timeout** or **delete plus ban** in the same submission.
-   Timeout and ban are mutually exclusive. Neither deletion nor restriction is implied by
-   the other, and no unrelated destructive option is preselected.
-3. Offer an optional plain-text **Moderator note (private)**, maximum 2,000 characters, with
-   guidance to explain the action without copying removed content or sensitive personal data.
-   A blank note is allowed; do not make a reason taxonomy or repeated confirmation mandatory.
-4. One explicit action-labelled confirmation applies the selected changes atomically. Show
-   deletion and restriction consequences and use stronger emphasis for an indefinite ban.
-   Cancel changes nothing. After success, update visible content, counts and restriction state.
+1. A CM opens the visible **…** button or right-clicks a contribution's moderation surface.
+   Show Delete contribution, a timeout-duration submenu, Permanent ban, and applicable reversals.
+   Omit restriction actions for CMs/admins. Display target identity and current restriction.
+2. Provide an optional inline **Moderator note (private)** field in the action popover, maximum
+   2,000 plain-text characters. Enter it before choosing the action if desired. A blank note
+   is allowed; do not require a separate note or confirmation step. Guide moderators not to
+   copy removed content or sensitive personal data.
+3. Delete applies immediately. Selecting a timeout preset applies it immediately; a custom
+   duration uses an inline number input and **Apply timeout** button, with no confirmation
+   dialog. Show expiry previews beside the options. Offer explicit **Delete and timeout**
+   variants using the same duration controls and one atomic request. No extra confirmation.
+4. Permanent ban alone opens a confirmation dialog with identity, optional note, the hide-all
+   checkbox above and an explicit **Permanently ban user** action. A content-context ban can
+   also select deletion of that one contribution; hide-all includes it, without duplicate events.
+   Neither deletion nor hiding all contributions is preselected. Cancellation changes nothing.
+5. Remove timeout/Unban apply directly, with an optional inline note and no confirmation dialog.
+   After any successful action, update visible content, counts and restriction state.
 
 Display a stable CM-only account reference beside the display name in target dialogs and
 user rows, with access to that account's history. Names are not unique; never identify a
@@ -143,12 +183,12 @@ arrow navigation, Escape, focus restoration, and keyboard context-menu invocatio
 replace native context menus on links, text inputs, or selected text. Keep generic menu/dialog
 primitives free of auth and feedback dependencies. Reuse existing primitives where available.
 
-Preserve dialog selections and notes after validation/network failures. Disable duplicate
+Preserve popover/dialog selections and notes after validation/network failures. Disable duplicate
 submissions while pending. Apply confirmed results before refreshing; failed refreshes must
 not look like failed moderation. Never automatically retry a mutation. After an uncertain
 response, refresh current state and recent history before offering another submission.
-If the target changed while the dialog was open, show the new state and require explicit
-review; do not overwrite a newer restriction or repeat an already-completed deletion.
+If the target changed while the menu/dialog was open, show the new state and require a fresh
+action selection; do not overwrite a newer restriction or repeat an already-completed deletion.
 
 ### Moderation workspace
 
@@ -185,6 +225,7 @@ URLs carry identifiers and filters, never moderator notes.
   Distinguish timeout changes, removal and bans; do not rewrite old events on reversal.
 - Include existing lock, unlock and archive events alongside new moderation events. Exclude
   review-label changes, official publication, role administration and ordinary content edits.
+  Include hide-all summaries and their grouped per-resource archival events.
   Existing events have no note or reliable target-user association; show absent data honestly.
 - Without Show deleted, archived sources use private opaque references and unavailable
   placeholders; do not fetch their titles, bodies or content links. With it checked, allow
@@ -198,17 +239,27 @@ Delete plus timeout therefore counts as **two actions**, grouped as one interven
 that explanation visible in the dashboard. No-op requests, rejected requests and automatic
 timeout expiry produce neither events nor counts.
 
-| Metric           | Definition                                                                                                                                                                      |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Feedback actions | Lock/unlock/archive, contribution deletion, and restriction actions explicitly initiated from that feedback; never multiply one user restriction across all their posts         |
-| User actions     | Events explicitly targeting that account: contribution deletion, timeout applied/changed/removed, ban/unban; whole-post actions do not automatically discipline the post author |
-| Timeout count    | New timeouts and explicit timeout changes; label/help text makes this inclusion clear; excludes removal and expiry                                                              |
-| Ban count        | Transitions into banned state; excludes repeated ban attempts and unbans                                                                                                        |
+For permanent-ban cleanup, each newly archived post, comment, reaction or official response
+is one resource action; the ban transition is one additional action. Mark cleanup resource
+events with the targeted user and their owning feedback, so counts/drill-downs remain useful.
+A thread hidden only because its parent was archived does not create per-child events for
+other authors. A hide-all summary records affected counts and groups the intervention; it
+is not another counted action. Repeating cleanup with nothing left to hide adds no events.
+Show the summary alongside the separate counts so one cleanup is not mistaken for many
+independent incidents. Count each changed resource once even if two selected options cover it.
+
+| Metric           | Definition                                                                                                                                                                                                                                               |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Feedback actions | Lock/unlock/archive, contribution deletion, hide-all resource archival, and restrictions initiated from that feedback; count a restriction once, not once per affected post                                                                              |
+| User actions     | Events explicitly targeting that account: contribution deletion, timeout applied/changed/removed, ban/unban; ordinary whole-post actions do not automatically discipline the post author; hide-all resource actions explicitly target the banned account |
+| Timeout count    | New timeouts and explicit timeout changes; label/help text makes this inclusion clear; excludes removal and expiry                                                                                                                                       |
+| Ban count        | Transitions into banned state; excludes repeated ban attempts and unbans                                                                                                                                                                                 |
 
 Timeout and ban counts are subsets of total user actions, not additional values to add to it.
 Dashboard actions target moderated users, not the moderator performing the action. Legacy
 events must not be assigned inferred targets. Feedback and user totals need not match because
-user-only actions lack a feedback source and whole-post actions lack a disciplinary target.
+user-only restrictions lack a feedback source and ordinary whole-post actions lack a
+disciplinary target. Hide-all resource actions use each affected resource’s owning feedback.
 
 ## Implementation boundaries
 
@@ -217,12 +268,15 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
 - Add nullable `archived_at` to `feedback_comment`; reuse existing `feedback_post.archived_at`.
   Retain identity, body, type, related records and uniqueness constraints. Audit all read/count
   and write paths for archive visibility; moderation performs no physical content deletion.
+  Add archive timestamps to reactions and official responses for ban cleanup, retaining their
+  original rows and references. All public projections and shared counts honor these markers.
 - Store current participation restriction in a feedback-owned table keyed by auth's internal
   user ID, with restriction kind, optional timeout expiry, changed timestamp and a pointer
   to the last restriction event. Keep a row after clearing restrictions for conflict detection.
   Missing rows mean unrestricted. Use constraints to reject invalid kind/expiry combinations.
 - Extend the existing typed `event_log` vocabulary with contribution deletion and restriction
-  apply/change/remove/ban/unban events; preserve the existing whole-post event names.
+  apply/change/remove/ban/unban events, cleanup summary and reaction/response archival events;
+  preserve existing whole-post event names and group cleanup resource events consistently.
 - Add a feedback-owned one-to-one moderation detail record keyed by event ID for private note,
   optional targeted user, optional source post/comment IDs, and a grouping ID for combined
   actions. Store restriction before/after facts as typed event metadata. Notes are deliberate
@@ -242,10 +296,13 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
   corrected shared counts. Export schema through the existing root aggregator.
 - Add a narrow feedback-local participation eligibility helper in `server/common/` used by
   post/comment creation, edits, reaction changes and official publication. Do not make auth
-  import feedback or implement a second login/account-ban system.
+  import feedback or implement a second login/account-ban system. Coordinate privileged-role
+  grant eligibility through an intentional shared/root boundary used by both the administrator
+  API and operator CLI, keeping auth/feedback imports acyclic; no direct-schema bypass.
 - Proposed HTTP surface: a post/comment-scoped moderation POST for deletion and/or author
   restriction; a CM-only user restriction mutation endpoint; CM-only current-target context,
-  event-list and dashboard GETs; and separate CM-only archived-inclusive list/detail/contribution
+  a permanent-ban command accepting the explicit hide-all choice; event-list and dashboard
+  GETs; and separate CM-only archived-inclusive list/detail/contribution
   inspection GETs. Final route names follow existing Nitro conventions.
 - Resolve a comment's author server-side. Never trust a client-supplied author ID for a
   content-context action. User-only endpoints use a validated identity obtained through
@@ -254,18 +311,24 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
   then invoke the use case. Public APIs expose only safe viewer capability/restriction information;
   moderator notes and histories stay in separately authorized projections. All private reads are
   uncached. Administrator-only and revoked-manager callers must be rejected.
-- Restrictions are checked anew for each participation request, after authentication. Preserve
-  request-scoped authorization: an already-authorized in-flight contribution may finish after a
-  restriction is applied; later requests must fail. Do not add revocation locks or role rechecks.
+- Check restrictions for every participation write; keep caller role authorization request-scoped.
+  For hide-all, serialize the target's content writes and cleanup with consistent account-before-
+  resource locking. Writers waiting behind cleanup must check participation eligibility before
+  mutating; writers ahead of cleanup finish before its archive sweep. This prevents creation,
+  editing or reaction upserts from escaping the sweep without rechecking the moderator's role.
+- Validate that a restriction target holds neither privileged role, using the same target-state
+  coordination as role grants. Failed target eligibility rejects a combined action entirely.
 - Moderation mutations serialize changes to the target user's state, then source post/comment
   when applicable, consistently with existing actor-before-post locking. Serialize delete/edit
-  and delete/archive races through existing resource locks. Use the last restriction event as
+  and delete/archive races through existing resource locks. Cleanup acquires multiple resource
+  locks in deterministic post-ID/resource-ID order. Use the last restriction event as
   an expected-state token for moderation only; a stale action gets a conflict and fresh state.
   Do not add request receipts, retry infrastructure or versions to ordinary author edits.
 - A combined deletion/restriction action either completes entirely or changes nothing. Validate
   target, current restriction and post availability inside its explicit transaction. Return the
   confirmed affected identities, deleted state, restriction and event IDs for immediate UI updates.
-- Extend existing lock/unlock/archive dialogs/endpoints with the same optional note. Repeating
+- Extend existing lock/unlock/archive controls/endpoints with the same optional note.
+  Whole-post deletion/archiving also applies directly without a confirmation dialog. Repeating
   an unchanged action does not append a note-only event; standalone note editing is outside scope.
 
 ## Implementation TODOs
@@ -274,7 +337,8 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
 
 - [ ] Update requirements, journeys and the deferred-feature list for this bounded moderation scope.
 - [ ] Document deletion retention, opinion-slot behavior, restriction write coverage, expiry,
-      privileged-user behavior, note privacy and explicit CM archive inspection in owning documents.
+      privileged-target exclusion, confirmation-free deletion/timeouts, permanent-ban hide-all,
+      note privacy and explicit CM archive inspection in owning documents.
 - [ ] Specify typed action requests/results, conflict/error responses, event types and counting rules.
 - [ ] Map every existing comment read/count/edit and participation-write entrypoint before editing.
 
@@ -283,6 +347,10 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
 - [ ] Add comment archive timestamp, current restriction and private event-detail schema;
       generate/review migration without deleting existing content.
 - [ ] Implement contribution deletion, restriction apply/change/lift, and atomic combined actions.
+- [ ] Reject privileged restriction targets and enforce the role-grant eligibility invariant
+      through administrator API and operator CLI, including concurrent changes.
+- [ ] Implement permanent-ban cleanup, archival markers, grouped events, affected counts and
+      transaction rollback; update reaction/official-response/inbox projections and review baselines.
 - [ ] Append events and notes in the mutation transaction; support notes on whole-post actions.
 - [ ] Enforce restrictions across every listed participation write, including direct API calls.
 - [ ] Correct feeds, direct links, own-opinion eligibility, shared totals, queue counts and activity.
@@ -291,8 +359,10 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
 ### 3. Convenient moderation interactions
 
 - [ ] Implement shared contextual menu behavior for contribution and moderator user-row surfaces.
-- [ ] Implement one dialog with optional note, combined selection, timeout presets/custom days,
-      explicit confirmation, stale-state recovery and confirmed-success handling.
+- [ ] Implement inline optional notes and immediate delete/timeout/reversal actions, timeout
+      presets/custom days and combined selection, without confirmation dialogs.
+- [ ] Implement permanent-ban confirmation with the exact unchecked hide-all checkbox, clear
+      thread-wide effects, stale-state recovery and confirmed-success handling.
 - [ ] Show private restricted-user guidance and deleted-own-opinion explanation.
 - [ ] Add Show deleted checkboxes, clear archived labels and read-only inspection with keyboard
       access, pagination, account-change clearing and late-response protection.
@@ -321,16 +391,24 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
 - [ ] Verify timeout boundaries with a controlled clock, custom bounds, change/ban transitions,
       unban/un-timeout and persistence across session reload and application restart.
 - [ ] Exercise every prohibited write for timed-out/banned users and allowed reading/follow/inbox
-      behavior, including privileged accounts. Check the documented in-flight request boundary.
+      behavior. Reject both CM and administrator targets through UI and direct APIs; test role
+      grants racing restrictions and both content-write/cleanup execution orders.
 - [ ] Reject anonymous/member/admin-only/revoked-CM moderation requests; prevent target spoofing,
-      cross-post comment targeting, self-restriction changes, stale state overwrites and private
+      cross-post comment targeting, privileged-target restrictions, stale state overwrites and private
       metadata leaks. Disambiguate same-name accounts in UI tests.
 - [ ] Race repeated deletions, concurrent restriction changes, edits and archive; verify atomic
       rollback of combined actions and event/detail consistency with no duplicate no-op events.
 - [ ] Verify exact fixture counts for combined actions, timeout changes/expiry, reversals,
       user-only actions, legacy events, archived sources and zero-count active restrictions.
       Verify grouped event filter/page boundaries and that deletion does not replenish quotas.
-- [ ] Exercise right-click and **…**, keyboard-only confirmation/reversal, focus after deletion,
+- [ ] Test permanent ban with checkbox unchecked/checked/cancelled, existing banned accounts,
+      mixed authors, locked/archived threads, reactions and historical official responses. Verify
+      original records survive, public/direct/inbox/count paths hide them, and unban restores none.
+- [ ] Verify ban/cleanup rollback, repeat cleanup no-ops, grouping/counts, large-history query
+      behavior, overlapping multi-user cleanups and no follower notifications or content snapshots
+      in event metadata. Test same-kind reaction reactivation and clearing an archived reaction.
+- [ ] Exercise right-click and **…**, keyboard-only immediate deletion/timeout and ban confirmation,
+      ensuring deletion/timeouts never prompt for confirmation; verify focus after deletion,
       optional-note preservation, failed refresh and uncertain mutation recovery in browser tests.
 - [ ] Register coverage in existing coherent suites in `tests/suites.ts`; use disposable databases.
 - [ ] Run lint, format, typecheck, unit/integration/E2E, Storybook typecheck/UI, and migration checks
@@ -360,7 +438,12 @@ storage, moderation, creation/editing and feed/count paths. Incorporated these f
   Updated following user direction: archived content is inspectable with Show deleted; ordinary
   views retain redaction. A follow-up consistency pass covered storage, UI, endpoints and tests.
 - Preserve creation-rate-limit accounting for deleted contributions.
-- Prohibit all self-targeted restriction changes, including self-reversal.
+- Exclude all CM/administrator targets from restrictions, including the acting CM. Updated
+  following user direction; remove the earlier restricted-privileged-user workflow.
+- Apply deletion/timeouts without confirmation; retain permanent-ban confirmation with optional
+  hide-all. A separate follow-up review checked cleanup scope, transaction races and event
+  counts; its findings added deterministic multi-post locking and precise archived-reaction
+  replacement/no-op semantics with regression TODOs.
 - Define grouping at event pagination/filter boundaries without adding group-level pagination.
 - Disambiguate equal display names with stable CM-only account references.
 
@@ -371,5 +454,6 @@ defaults remain proposed; implementation review and acceptance tests are still T
 
 Reports and appeals, automatic moderation, moderator role hierarchy, bulk user punishments,
 Discord bans or role synchronization, IP/device bans, content restoration, public disciplinary
-badges, official-response deletion, general event-log access and external notifications.
+badges, standalone official-response deletion, general event-log access and external notifications.
+Permanent-ban hide-all is included for one account; it is not bulk punishment of multiple users.
 Do not treat the dashboard as evidence of misconduct without reading the underlying actions.
