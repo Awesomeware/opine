@@ -2,10 +2,6 @@
 import type { ModerationResult } from '../../../shared/review/moderation-contracts'
 import type { FeedbackComment } from '../../../shared/discussion/contracts'
 import { computed, ref, watch, nextTick } from 'vue'
-import {
-  contributionTypes,
-  contributionFilterLabels,
-} from '../../../shared/discussion/contribution-types'
 import { useFeedbackDiscussion } from '../composables/useFeedbackDiscussion'
 import FeedbackContributionItem from './FeedbackContributionItem.vue'
 import FeedbackCommentComposer from './FeedbackCommentComposer.vue'
@@ -32,8 +28,6 @@ const {
   error,
   targetError,
   filter,
-  selectedTypes,
-  toggleType,
   visibleEntries,
   loadComments,
   retryComments,
@@ -115,20 +109,7 @@ defineExpose({ refresh: retryComments, focusComposer })
 </script>
 <template>
   <section class="participation" aria-labelledby="comments-heading">
-    <div class="participation-heading">
-      <h2 id="comments-heading" ref="heading" tabindex="-1">Community feedback</h2>
-      <fieldset v-if="opinions" class="opinion-filters">
-        <legend class="sr-only">Filter opinions</legend>
-        <label v-for="kind in contributionTypes" :key="kind">
-          <input
-            type="checkbox"
-            :checked="selectedTypes.includes(kind)"
-            @change="toggleType(kind)"
-          />
-          {{ contributionFilterLabels[kind] }}
-        </label>
-      </fieldset>
-    </div>
+    <h2 id="comments-heading" ref="heading" tabindex="-1">Community feedback</h2>
     <nav class="participation-views" aria-label="Participation views">
       <Button variant="tab" :aria-pressed="opinions" @click="selectFilter()">Opinions</Button>
       <Button
@@ -156,7 +137,6 @@ defineExpose({ refresh: retryComments, focusComposer })
         :owner="owner"
         :linked="false"
         :outside="false"
-        :outside-filter="false"
         @saved="refreshEditedComment"
       />
     </section>
@@ -177,7 +157,7 @@ defineExpose({ refresh: retryComments, focusComposer })
     </p>
     <p v-if="loading" role="status">Loading comments…</p>
     <p v-else-if="loaded && !entries.length" role="status">
-      {{ filter === 'discussion' ? 'No discussion yet.' : 'No opinions match these filters yet.' }}
+      {{ filter === 'discussion' ? 'No discussion yet.' : 'No opinions yet.' }}
     </p>
     <div ref="items">
       <template
@@ -196,9 +176,6 @@ defineExpose({ refresh: retryComments, focusComposer })
           :outside="
             target?.id === entry.comment.id &&
             !comments.some((comment) => comment.id === entry.comment.id)
-          "
-          :outside-filter="
-            entry.comment.type !== 'discussion' && !selectedTypes.includes(entry.comment.type)
           "
           @saved="refreshEditedComment"
         />
@@ -230,7 +207,7 @@ defineExpose({ refresh: retryComments, focusComposer })
 }
 h2 {
   font-size: 1.5rem;
-  margin: 0 0 0.75rem;
+  margin: 0;
 }
 .participation-views {
   display: flex;
@@ -239,41 +216,6 @@ h2 {
   padding: 0.75rem 0;
   border-bottom: 2px solid var(--color-border);
   margin-bottom: 1rem;
-}
-.participation-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
-}
-.participation-heading h2 {
-  margin: 0;
-}
-.opinion-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  min-width: 0;
-  font-size: 0.8rem;
-}
-.opinion-filters label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  cursor: pointer;
-}
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 .participation > .field-help {
   font-size: 0.8rem;

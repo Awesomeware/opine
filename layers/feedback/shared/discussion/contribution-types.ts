@@ -18,12 +18,6 @@ export const contributionLabels: Record<ContributionType, string> = {
   suggestion: 'Suggestion',
   same_experience: 'Same experience',
 }
-export const contributionFilterLabels: Record<ContributionType, string> = {
-  context: 'Context',
-  different_view: 'Different views',
-  suggestion: 'Suggestions',
-  same_experience: 'Same experiences',
-}
 export const contributionPrompts: Record<ContributionType, string> = {
   context: 'What context or example would help others understand this feedback?',
   different_view: 'What do you see differently, and why?',

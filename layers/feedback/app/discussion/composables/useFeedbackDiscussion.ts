@@ -5,11 +5,6 @@ import { getDiscussion } from '../api/discussion'
 import { feedbackFailure } from '../../api/errors'
 import { useRequestScope } from '../../composables/useRequestScope'
 import type { FeedbackComment, FeedbackDiscussionPage } from '../../../shared/discussion/contracts'
-import {
-  contributionTypes,
-  isContributionType,
-  type ContributionType,
-} from '../../../shared/discussion/contribution-types'
 
 /** Separate request streams prevent filter changes from invalidating permalink resolution. */
 export function useFeedbackDiscussion(postPublicId: string) {
@@ -31,17 +26,6 @@ export function useFeedbackDiscussion(postPublicId: string) {
   const filter = computed(() =>
     route.query.contribution === 'discussion' ? 'discussion' : undefined,
   )
-  const selectedTypes = computed<ContributionType[]>(() => {
-    if (typeof route.query.types === 'string') {
-      const selected = route.query.types.split(',')
-      return contributionTypes.filter((type) => selected.includes(type))
-    }
-    return isContributionType(route.query.contribution)
-      ? [route.query.contribution]
-      : [...contributionTypes]
-  })
-  const selectionKey = computed(() => selectedTypes.value.join(','))
-  let pendingTypes: ContributionType[] | null = null
 
   async function loadComments(more = false) {
     if (more && loading.value) {
@@ -58,7 +42,6 @@ export function useFeedbackDiscussion(postPublicId: string) {
         postPublicId,
         selected,
         more ? (nextCursor.value ?? undefined) : undefined,
-        selected === 'discussion' ? undefined : selectedTypes.value,
       )
       if (!current()) {
         return
@@ -99,7 +82,6 @@ export function useFeedbackDiscussion(postPublicId: string) {
             query: {
               ...route.query,
               contribution: isDiscussion ? 'discussion' : undefined,
-              types: selectionKey.value,
             },
           },
           { replace: true },
@@ -167,7 +149,7 @@ export function useFeedbackDiscussion(postPublicId: string) {
       if (
         filter.value === 'discussion'
           ? comment.type !== 'discussion'
-          : comment.type === 'discussion' || !selectedTypes.value.includes(comment.type)
+          : comment.type === 'discussion'
       )
         return []
       return [{ kind: 'comment' as const, comment }]
@@ -178,33 +160,11 @@ export function useFeedbackDiscussion(postPublicId: string) {
 
   async function selectFilter(value?: 'discussion') {
     await navigateTo({
-      query: { ...route.query, contribution: value, types: selectionKey.value, comment: undefined },
+      query: { ...route.query, contribution: value, comment: undefined },
     })
   }
 
-  async function toggleType(type: ContributionType) {
-    // Native inputs can change again before the previous route navigation commits.
-    const currentTypes = pendingTypes ?? selectedTypes.value
-    const selected = currentTypes.includes(type)
-      ? currentTypes.filter((value) => value !== type)
-      : contributionTypes.filter((value) => value === type || currentTypes.includes(value))
-    pendingTypes = selected
-    try {
-      await navigateTo({
-        query: {
-          ...route.query,
-          contribution: undefined,
-          types: selected.join(','),
-          comment: undefined,
-        },
-      })
-    } finally {
-      // A superseded navigation must not clear a newer input's pending selection.
-      if (pendingTypes === selected) pendingTypes = null
-    }
-  }
-
-  watch([filter, selectionKey], () => {
+  watch(filter, () => {
     entries.value = []
     nextCursor.value = null
     loaded.value = false
@@ -241,8 +201,6 @@ export function useFeedbackDiscussion(postPublicId: string) {
     error,
     targetError,
     filter,
-    selectedTypes,
-    toggleType,
     visibleEntries,
     loadComments,
     loadTarget,

@@ -28,7 +28,7 @@
 
 - [x] Apply the [copper/aquamarine theme and icon palette](design/README.md#copper-aquamarine-palette-and-icon-intent), with readable contrast and desktop/narrow verification. See [local evidence](release-acceptance.md#copper-aquamarine-refinement--2026-12-17).
 
-- [x] Independent paginated Official responses above Community feedback, with compact multi-select opinion filters and chronological mixed-type opinions. Verified locally, including response links, keyboard pagination, empty filters and publication recovery.
+- [x] Independent paginated Official responses above Community feedback, with chronological mixed-type opinions and no opinion-type filter controls. Verified locally, including response links, keyboard pagination and publication recovery.
 
 ## Opinions and Discussion — deployed
 
@@ -99,18 +99,18 @@ The participation foundation and structured contributions are implemented.
 
 - [x] Require an explicit choice of Same experience, Context or example, Different view, or Suggestion for new opinions.
 - [x] Show type-specific composer guidance and display the chosen type on each contribution.
-- [x] Add All opinions, Same experiences, Context, Different views and Suggestions filters with chronological, bounded pagination over matching opinions.
+- [x] Show all opinion types together with chronological, bounded pagination; no reader controls exclude individual types.
 - [x] Preserve stable contribution links and context when switching filters.
 - [x] Keep Agree / Disagree visually secondary to contributing and following the outcome; preserve separate counts and existing reaction behavior.
 - [x] Guard the prototype reset cutover rather than guessing how old comments map to opinions.
-- [x] Test required type selection, validation, filtering beyond the first page, direct links, and one-opinion eligibility and separate Discussion.
+- [x] Test required type selection, validation, mixed-type pagination beyond the first page, direct links, and one-opinion eligibility and separate Discussion.
 
 ## 5. Make the team response and outcome explicit
 
 - [x] Add a shared manager queue with tag/label filters, selectable sorting, and informational member-comment counts since the latest official response.
 - [x] Add explicit official responses, distinct from ordinary typed contributions even when authored by a CM.
 - [x] Present the proposal, an official-response indicator and latest official-response panel, then community contributions; show clearly when feedback has no official response without exposing private review progress.
-- [x] Provide an independent paginated Official responses section directly above Community feedback, unaffected by opinion filters.
+- [x] Provide an independent paginated Official responses section directly above Community feedback, independent of community navigation.
 - [x] Keep optional Needs action / Resolved labels and comments-since-response counts private. Support individual and bulk label changes, label filters and queue sorts; comments and publication never change labels.
 - [x] Add follow/unfollow controls and notifications so players can see the outcome.
 - [x] Verify the journey from typed contributions to independent private labels, official responses, and follower notifications, including the distinction between ordinary CM comments and official responses.

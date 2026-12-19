@@ -134,7 +134,7 @@ test('inline editors move focus in and return it when cancelled or saved', async
   }
 })
 
-test('keyboard contributions, reactions and filters expose their selected state without losing focus', async ({
+test('keyboard contributions, reactions and discussion views expose their selected state without losing focus', async ({
   page,
 }) => {
   const fixture = await feedback()
@@ -167,13 +167,20 @@ test('keyboard contributions, reactions and filters expose their selected state 
       'aria-pressed',
       'false',
     )
-    const filter = page.getByRole('checkbox', { name: 'Different views', exact: true })
-    await filter.focus()
-    await filter.press('Space')
-    await expect(filter).not.toBeChecked()
-    await filter.press('Space')
-    await expect(filter).toBeChecked()
-    await expect(filter).toBeFocused()
+    const discussion = page.getByRole('button', { name: 'Discussion', exact: true })
+    const opinions = page.getByRole('button', { name: 'Opinions', exact: true })
+    await activate(discussion)
+    await expect(discussion).toHaveAttribute('aria-pressed', 'true')
+    await expect(opinions).toHaveAttribute('aria-pressed', 'false')
+    await expect(discussion).toBeFocused()
+    await expect(page.getByRole('textbox', { name: 'Add a comment', exact: true })).toBeVisible()
+    await expect(
+      page.getByText('I find the existing cue useful at this scale.', { exact: true }),
+    ).toHaveCount(0)
+    await activate(opinions)
+    await expect(opinions).toHaveAttribute('aria-pressed', 'true')
+    await expect(discussion).toHaveAttribute('aria-pressed', 'false')
+    await expect(opinions).toBeFocused()
     await expect(
       page.getByText('I find the existing cue useful at this scale.', { exact: true }),
     ).toBeVisible()

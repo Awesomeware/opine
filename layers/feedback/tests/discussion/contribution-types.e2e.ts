@@ -132,8 +132,8 @@ test('one editable opinion stays separate from author Discussion, with keyboard 
     await expect(page.locator('article.comment')).toContainText(
       'An updated experience after waiting',
     )
-    await page.getByRole('checkbox', { name: 'Different views', exact: true }).uncheck()
-    await expect(page.getByRole('heading', { name: 'Your opinion', exact: true })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Filter opinions', exact: true })).toHaveCount(0)
+    await expect(page.locator('article.comment')).toHaveCount(1)
     await expect(page.getByRole('button', { name: 'Edit opinion', exact: true })).toBeVisible()
     const tab = page.getByRole('button', { name: 'Discussion', exact: true })
     await tab.focus()
@@ -195,7 +195,7 @@ test('a confirmed opinion remains saved when the following feed refresh fails', 
   }
 })
 
-test('opinion filters paginate across unique members and ignore Discussion entries', async ({
+test('all opinion types paginate chronologically while Discussion stays separate', async ({
   page,
 }) => {
   const { member, post, cleanup } = await fixture()
@@ -207,7 +207,9 @@ test('opinion filters paginate across unique members and ignore Discussion entri
         contributors.map((contributor, index) => ({
           postId: post.id,
           authorId: contributor.user.id,
-          type: index % 2 ? ('suggestion' as const) : ('context' as const),
+          type: (['same_experience', 'context', 'different_view', 'suggestion'] as const)[
+            index % 4
+          ]!,
           body: `Example ${index}`,
           createdAt: new Date(Date.UTC(2026, 0, 1, 10, index)),
         })),
@@ -218,7 +220,7 @@ test('opinion filters paginate across unique members and ignore Discussion entri
       type: 'discussion',
       body: 'A separate discussion',
     })
-    await page.goto(`/feedback/${post.publicId}?types=context,suggestion`)
+    await page.goto(`/feedback/${post.publicId}`)
     await expect(page.locator('article.comment')).toHaveCount(20)
     await page.getByRole('button', { name: 'Load more opinions', exact: true }).press('Enter')
     await expect(page.locator('article.comment')).toHaveCount(22)
@@ -226,35 +228,52 @@ test('opinion filters paginate across unique members and ignore Discussion entri
     for (let index = 0; index < 22; index++) {
       await expect(page.locator('article.comment').nth(index)).toContainText(`Example ${index}`)
     }
-    await page.getByRole('checkbox', { name: 'Suggestions', exact: true }).uncheck()
-    await expect(page.locator('article.comment')).toHaveCount(11)
-    await page.getByRole('checkbox', { name: 'Context', exact: true }).uncheck()
-    await expect(page.locator('article.comment')).toHaveCount(0)
-    await page.reload()
-    await expect(page.getByRole('checkbox', { name: 'Context', exact: true })).not.toBeChecked()
-    await page.getByRole('checkbox', { name: 'Context', exact: true }).check()
-    await expect(page.locator('article.comment')).toHaveCount(11)
+    await expect(page.getByRole('group', { name: 'Filter opinions', exact: true })).toHaveCount(0)
     await expect(page.getByText('A separate discussion', { exact: true })).toHaveCount(0)
+    await page.reload()
+    await expect(page.locator('article.comment')).toHaveCount(20)
     await page.getByRole('button', { name: 'Discussion', exact: true }).click()
     await expect(page.locator('article.comment')).toHaveCount(1)
+    await expect(page.getByText('A separate discussion', { exact: true })).toBeVisible()
     await page.goBack()
-    await expect(page.getByRole('checkbox', { name: 'Context', exact: true })).toBeChecked()
+    await expect(page.getByRole('button', { name: 'Opinions', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await expect(page.locator('article.comment')).toHaveCount(20)
+    await page.getByRole('button', { name: 'Load more opinions', exact: true }).press('Enter')
+    await expect(page.locator('article.comment')).toHaveCount(22)
   } finally {
     await cleanup()
     for (const contributor of contributors) await contributor.cleanup()
   }
 })
 
-test('opinion drafts and pending saves survive changes to opinion filters', async ({ page }) => {
+test('opinion drafts and pending saves survive loading more opinions', async ({ page }) => {
   const { member, post, cleanup } = await fixture()
+  const contributors = await Promise.all(Array.from({ length: 41 }, () => createMember()))
   let release = () => {}
   try {
+    await getDatabase()
+      .insert(feedbackComment)
+      .values(
+        contributors.map((contributor, index) => ({
+          postId: post.id,
+          authorId: contributor.user.id,
+          type: (['same_experience', 'context', 'different_view', 'suggestion'] as const)[
+            index % 4
+          ]!,
+          body: `Existing perspective ${index}`,
+          createdAt: new Date(Date.UTC(2026, 0, 1, 10, index)),
+        })),
+      )
     await page.context().addCookies([member.cookie])
     await page.goto(`/feedback/${post.publicId}`)
     const body = page.getByLabel('Your opinion', { exact: true })
     await body.fill('My perspective remains while browsing')
     await page.getByRole('radio', { name: 'Context or example', exact: true }).check()
-    await page.getByRole('checkbox', { name: 'Suggestions', exact: true }).uncheck()
+    await page.getByRole('button', { name: 'Load more opinions', exact: true }).click()
+    await expect(page.locator('article.comment')).toHaveCount(40)
     await expect(body).toHaveValue('My perspective remains while browsing')
     await expect(page.getByRole('radio', { name: 'Context or example', exact: true })).toBeChecked()
     let started = () => {}
@@ -273,7 +292,8 @@ test('opinion drafts and pending saves survive changes to opinion filters', asyn
     })
     await page.getByRole('button', { name: 'Submit opinion', exact: true }).click()
     await pending
-    await page.getByRole('checkbox', { name: 'Different views', exact: true }).uncheck()
+    await page.getByRole('button', { name: 'Load more opinions', exact: true }).press('Enter')
+    await expect(page.locator('article.comment')).toHaveCount(41)
     await expect(body).toHaveValue('My perspective remains while browsing')
     release()
     await expect(page.getByRole('button', { name: 'Submit opinion', exact: true })).toHaveCount(0)
@@ -283,6 +303,7 @@ test('opinion drafts and pending saves survive changes to opinion filters', asyn
   } finally {
     release()
     await cleanup()
+    for (const contributor of contributors) await contributor.cleanup()
   }
 })
 
@@ -355,44 +376,58 @@ test('a linked Discussion comment scrolls into view after its delayed feed settl
   }
 })
 
-test('rapid checkbox changes retain intent before navigation commits and restore from history', async ({
+test('keyboard Opinions and Discussion navigation restores the selected view from history', async ({
   page,
 }) => {
-  const { post, cleanup } = await fixture()
+  const { author, member, post, cleanup } = await fixture()
   try {
+    await getDatabase()
+      .insert(feedbackComment)
+      .values([
+        {
+          postId: post.id,
+          authorId: member.user.id,
+          type: 'context',
+          body: 'An opinion with supporting context.',
+        },
+        {
+          postId: post.id,
+          authorId: author.user.id,
+          type: 'discussion',
+          body: 'A separate author clarification.',
+        },
+      ])
     await page.goto(`/feedback/${post.publicId}`)
-    const filters = page.getByRole('group', { name: 'Filter opinions', exact: true })
-    const differentViews = filters.getByRole('checkbox', { name: 'Different views', exact: true })
-    await expect(differentViews).toBeChecked()
-    // One browser task guarantees both changes precede async router completion.
-    await differentViews.evaluate((input: HTMLInputElement) => {
-      input.click()
-      input.click()
-    })
-    await expect(page).toHaveURL(/types=same_experience,context,different_view,suggestion$/)
-    await expect(differentViews).toBeChecked()
-    await filters.getByRole('checkbox').evaluateAll((inputs) => {
-      for (const index of [1, 3]) {
-        const input = inputs[index]
-        if (!(input instanceof HTMLInputElement)) throw new Error('Expected opinion checkbox')
-        input.click()
-      }
-    })
-    await expect(page).toHaveURL(/types=same_experience,different_view$/)
-    await expect(filters.getByRole('checkbox', { name: 'Context', exact: true })).not.toBeChecked()
+    const opinions = page.getByRole('button', { name: 'Opinions', exact: true })
+    const discussion = page.getByRole('button', { name: 'Discussion', exact: true })
+    await expect(opinions).toHaveAttribute('aria-pressed', 'true')
     await expect(
-      filters.getByRole('checkbox', { name: 'Suggestions', exact: true }),
-    ).not.toBeChecked()
+      page.getByText('An opinion with supporting context.', { exact: true }),
+    ).toBeVisible()
+    await discussion.focus()
+    await discussion.press('Enter')
+    await expect(discussion).toHaveAttribute('aria-pressed', 'true')
+    await expect(discussion).toBeFocused()
+    await expect(opinions).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByText('A separate author clarification.', { exact: true })).toBeVisible()
+    await expect(
+      page.getByText('An opinion with supporting context.', { exact: true }),
+    ).toHaveCount(0)
     await page.goBack()
-    await expect(page).toHaveURL(/types=same_experience,context,different_view,suggestion$/)
-    await expect(filters.getByRole('checkbox', { name: 'Context', exact: true })).toBeChecked()
-    await expect(filters.getByRole('checkbox', { name: 'Suggestions', exact: true })).toBeChecked()
-    await page.goForward()
-    await expect(page).toHaveURL(/types=same_experience,different_view$/)
-    await expect(filters.getByRole('checkbox', { name: 'Context', exact: true })).not.toBeChecked()
+    await expect(opinions).toHaveAttribute('aria-pressed', 'true')
     await expect(
-      filters.getByRole('checkbox', { name: 'Suggestions', exact: true }),
-    ).not.toBeChecked()
+      page.getByText('An opinion with supporting context.', { exact: true }),
+    ).toBeVisible()
+    await page.goForward()
+    await expect(discussion).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('A separate author clarification.', { exact: true })).toBeVisible()
+    await opinions.focus()
+    await opinions.press('Space')
+    await expect(opinions).toBeFocused()
+    await expect(opinions).toHaveAttribute('aria-pressed', 'true')
+    await expect(
+      page.getByText('An opinion with supporting context.', { exact: true }),
+    ).toBeVisible()
   } finally {
     await cleanup()
   }

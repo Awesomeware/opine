@@ -46,7 +46,8 @@ test('moderators delete and timeout without confirmation, then inspect and rever
       .getByRole('link', { name: 'Opinion link', exact: true })
       .click({ button: 'right' })
     await expect(page.getByRole('menu')).toHaveCount(0)
-    const discussionReads = `**/api/feedback/posts/${post.publicId}/discussion?**`
+    const discussionReads = (url: URL) =>
+      url.pathname === `/api/feedback/posts/${post.publicId}/discussion`
     const linkedRead = `**/api/feedback/posts/${post.publicId}/comments/${opinion!.publicId}`
     await page.route(discussionReads, (route) => route.fulfill({ status: 503, json: {} }))
     await page.route(linkedRead, (route) => route.fulfill({ status: 503, json: {} }))

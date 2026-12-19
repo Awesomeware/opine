@@ -16,7 +16,6 @@ const props = defineProps<{
   owner: string | null
   linked: boolean
   outside: boolean
-  outsideFilter: boolean
 }>()
 const emit = defineEmits<{
   saved: [comment: FeedbackComment]
@@ -52,10 +51,7 @@ async function saved(comment: FeedbackComment) {
     :class="{ linked }"
     @contextmenu="openModeration"
   >
-    <p v-if="outside" class="field-help">
-      Linked comment ·
-      {{ outsideFilter ? 'outside the selected filter' : 'outside the current page' }}
-    </p>
+    <p v-if="outside" class="field-help">Linked comment · outside the current page</p>
     <header class="comment-header">
       <span class="author-initial" aria-hidden="true">
         {{ comment.author.name.trim().slice(0, 1).toUpperCase() }}

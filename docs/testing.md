@@ -74,7 +74,7 @@ The [restoration evidence](deployment.md#restoration-evidence) also records a su
 
 - Topic classification is covered within the existing feedback integration and application browser suites: catalog authorization, case-insensitive names, guarded prototype reset, required primary/intent, disabled assignments, atomic edits, ephemeral forms, catalog outages, lost replies, and persistence after restart. Reset/seed checks cover default topics and preservation of removed example assignments.
 
-- Participation browser checks cover separate feeds, own-opinion editing outside filters, author Discussion, invalid/duplicate opinion requests, opinion draft retention through filters and delayed saves, confirmed opinion/Discussion display when refresh fails, pagination, direct links and keyboard navigation.
+- Participation browser checks cover separate feeds, own-opinion editing outside the current page, author Discussion, invalid/duplicate opinion requests, opinion drafts and delayed saves, confirmed opinion/Discussion display when refresh fails, pagination, direct links and keyboard navigation.
 
 - Isolated Storybook checks exercise shared controls and representative feedback presentation without a database or Nuxt server. Checks include keyboard contribution and topic and intent selection, inactive topic retention, stable response links, official-response indicators, and long content at narrow widths. Stories cover supported states with deterministic data; see [UI development](ui.md). These checks complement the application journeys and do not establish screenshot regression baselines.
 

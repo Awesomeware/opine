@@ -85,7 +85,6 @@ test('a typed contribution receives an official outcome and followers can read i
     )
     const first = (await (await request.get(`${base}/outcome`)).json()).latestResponse
     await page.getByRole('button', { name: 'Opinions', exact: true }).click()
-    await page.getByRole('checkbox', { name: 'Context', exact: true }).uncheck()
     await expect(page.locator('article.official-response')).toContainText(first.body)
     await expect(page.locator(`#comment-${commentId}`)).toBeVisible()
     await page.evaluate(() => Reflect.set(window, 'opineResponseNavigationMarker', 'same-document'))
@@ -705,12 +704,15 @@ test('a confirmed official publication remains visible when history and permalin
     await page.context().addCookies([cm.cookie])
     await page.goto(`/feedback/${post.publicId}`)
     await expect(page.getByText('No official responses yet.', { exact: true })).toBeVisible()
-    await page.route(`**/api/feedback/posts/${post.publicId}/discussion?**`, (route) => {
-      if (new URL(route.request().url()).searchParams.get('type') === 'team') {
-        return route.fulfill({ status: 503, json: {} })
-      }
-      return route.continue()
-    })
+    await page.route(
+      (url) => url.pathname === `/api/feedback/posts/${post.publicId}/discussion`,
+      (route) => {
+        if (new URL(route.request().url()).searchParams.get('type') === 'team') {
+          return route.fulfill({ status: 503, json: {} })
+        }
+        return route.continue()
+      },
+    )
     await page.route(`**/api/feedback/posts/${post.publicId}/responses/*`, (route) =>
       route.fulfill({ status: 503, json: {} }),
     )
