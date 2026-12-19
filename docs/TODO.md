@@ -1,5 +1,15 @@
 # Implementation checklist
 
+## Planned: convenient moderation
+
+- [ ] Implement individual opinion/Discussion deletion, user timeouts and posting bans,
+      optional private moderator notes, a moderation event log, and feedback/user action
+      rankings with restriction reversal menus. See the [implementation plan](plans/moderation-tools.md)
+      for proposed behavior, acceptance criteria and phased TODOs. Design only; not implemented.
+
+The plan proposes replacing the corresponding moderation deferrals below. Existing behavior
+and release acceptance remain unchanged until implementation and canonical documentation updates.
+
 - [x] Add a public About page in the main navigation explaining the feedback, opinion,
       Discussion and official-response model.
 
