@@ -110,6 +110,7 @@ const emit = defineEmits<{ select: [selected: boolean]; change: [label: ReviewLa
   gap: var(--space-1);
   padding: 1px 6px;
   border-radius: var(--radius-small);
+  color: var(--color-badge-text);
   background: var(--color-badge-background);
 }
 .review-response a,
