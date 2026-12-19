@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ModerationResult } from '../../../shared/review/moderation-contracts'
 import type { FeedbackComment } from '../../../shared/discussion/contracts'
 import { computed, ref, watch, nextTick } from 'vue'
 import {
@@ -12,9 +13,12 @@ import FeedbackCommentComposer from './FeedbackCommentComposer.vue'
 const props = defineProps<{
   postPublicId: string
   owner: string | null
+  restricted?: boolean
+  manager?: boolean
   locked: boolean
   responsesSettled: boolean
 }>()
+const emit = defineEmits<{ moderated: [result: ModerationResult] }>()
 const route = useRoute()
 const {
   participation,
@@ -35,6 +39,7 @@ const {
   retryComments,
   selectFilter,
   applySavedComment,
+  applyModeration,
 } = useFeedbackDiscussion(props.postPublicId)
 const composer = ref<InstanceType<typeof FeedbackCommentComposer> | null>(null)
 const heading = ref<HTMLHeadingElement | null>(null)
@@ -75,6 +80,14 @@ async function refreshEditedComment(comment: FeedbackComment) {
   if (focusedElement && !focusedElement.isConnected && document.activeElement === document.body) {
     heading.value?.focus()
   }
+}
+
+async function moderated(result: ModerationResult) {
+  applyModeration(result)
+  emit('moderated', result)
+  await retryComments()
+  await nextTick()
+  heading.value?.focus()
 }
 
 async function focusComposer() {
@@ -137,6 +150,9 @@ defineExpose({ refresh: retryComments, focusComposer })
       <h3 id="own-opinion-heading" ref="ownOpinionHeading" tabindex="-1">Your opinion</h3>
       <FeedbackContributionItem
         :comment="participation.ownOpinion"
+        :manager="manager"
+        :restricted="restricted"
+        @moderated="moderated"
         :owner="owner"
         :linked="false"
         :outside="false"
@@ -146,6 +162,10 @@ defineExpose({ refresh: retryComments, focusComposer })
     </section>
     <p v-else-if="opinions && participation?.ownOpinion" ref="ownOpinionHeading" tabindex="-1">
       Your opinion is saved below. You can edit it.
+    </p>
+    <p v-if="opinions && participation?.hasArchivedOpinion" role="status">
+      Your opinion was removed by a moderator. You cannot submit a replacement opinion on this
+      feedback.
     </p>
     <p v-if="opinions && participation?.isPostAuthor" class="field-help">
       This is your feedback. You can edit the proposal or join Discussion; opinions are for other
@@ -168,6 +188,9 @@ defineExpose({ refresh: retryComments, focusComposer })
           tabindex="-1"
           v-if="entry.kind === 'comment'"
           :comment="entry.comment"
+          :manager="manager"
+          :restricted="restricted"
+          @moderated="moderated"
           :owner="owner"
           :linked="route.query.comment === entry.comment.publicId"
           :outside="
@@ -186,6 +209,7 @@ defineExpose({ refresh: retryComments, focusComposer })
     </Button>
     <FeedbackCommentComposer
       v-if="
+        !restricted &&
         !locked &&
         (filter === 'discussion' ||
           (opinions && participation && (!owner || participation.canOpine)))

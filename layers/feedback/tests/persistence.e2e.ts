@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { eq, inArray } from 'drizzle-orm'
 import { closeDatabase, getDatabase } from '../../../server/db/index.ts'
 import { eventLog } from '../../../server/events/schema.ts'
+import { rateLimit } from '../../auth/server/schema.ts'
 import { feedbackComment, feedbackPost } from '../server/schema.ts'
 import {
   persistenceContent as content,
@@ -17,6 +18,10 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
   request,
 }) => {
   const saved = await readPersistenceFixture()
+  // Earlier browser tests share this loopback address and can exhaust its auth
+  // request budget. Isolate that incidental traffic while retaining the saved
+  // sessions, content and row-based feedback creation cooldown across restart.
+  await getDatabase().delete(rateLimit)
 
   const base = `/api/feedback/posts/${saved.postPublicId}`
 

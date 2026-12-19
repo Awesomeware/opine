@@ -10,8 +10,15 @@ import Button from '../../../../ui/app/components/Button.vue'
 import FeedbackPostEditor from '../../posts/components/FeedbackPostEditor.vue'
 import { authClient } from '../../../../auth/app/auth-client'
 import type { PostLockResult, OfficialResponse } from '../../../shared/review/contracts'
+import type { ModerationResult } from '../../../shared/review/moderation-contracts'
 import type { FeedbackPost } from '../../../shared/posts/contracts'
 
+import { useFeedbackNavigation } from '../../composables/useFeedbackNavigation'
+
+import { useParticipationRestriction } from '../../review/composables/useParticipationRestriction'
+
+const { restriction, explanation } = useParticipationRestriction()
+const { manager } = useFeedbackNavigation()
 const route = useRoute()
 const session = authClient.useSession()
 const owner = computed(() => session.value.data?.user.id ?? null)
@@ -37,6 +44,12 @@ const post = computed(() => (error.value?.statusCode === 404 ? undefined : data.
 useHead(() => ({ title: post.value ? `${post.value.title} · Opine` : 'Feedback · Opine' }))
 
 const shareMessage = ref('')
+
+function refreshModerated(result: ModerationResult) {
+  // Ban cleanup may archive this proposal or its responses. Clear all retained child reads first.
+  if (result.hidden.posts || result.hidden.responses) data.value = undefined
+  void refresh()
+}
 
 function refreshPublished(response?: OfficialResponse) {
   officialResponses.value?.refresh(response)
@@ -89,6 +102,7 @@ async function copyLink() {
         <Button type="button" @click="refresh()">Retry</Button>
       </template>
     </div>
+    <p v-if="explanation" role="status">{{ explanation }}</p>
     <FeedbackOutcome
       v-if="post"
       :key="`outcome.${post.id}.${owner}.${post.lockedAt}`"
@@ -132,7 +146,7 @@ async function copyLink() {
             </template>
           </div>
           <FeedbackReactions
-            :locked="!!post.lockedAt"
+            :locked="!!post.lockedAt || !!restriction"
             :post-public-id="post.publicId"
             :owner="owner"
             @contribute="discussion?.focusComposer()"
@@ -143,7 +157,7 @@ async function copyLink() {
             </Button>
             <Button
               ref="editButton"
-              v-if="post.canEdit && owner && !editing"
+              v-if="post.canEdit && owner && !editing && !restriction"
               variant="quiet"
               @click="editing = true"
             >
@@ -163,6 +177,9 @@ async function copyLink() {
     />
     <FeedbackDiscussion
       ref="discussion"
+      @moderated="refreshModerated"
+      :manager="manager"
+      :restricted="!!restriction"
       :responses-settled="responsesSettled"
       v-if="post"
       :key="`${post.id}.${owner}.${post.lockedAt}`"

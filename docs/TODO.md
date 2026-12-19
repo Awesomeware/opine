@@ -1,17 +1,21 @@
 # Implementation checklist
 
-## Planned: convenient moderation
+## Convenient moderation — ready for local review
 
-- [ ] Implement individual opinion/Discussion deletion, user timeouts and posting bans,
-      optional private moderator notes, a moderation event log, and feedback/user action
-      rankings with restriction reversal menus. Exclude CM/admin restriction targets; apply
-      deletion/timeouts without confirmation and offer optional hide-all on permanent-ban
-      confirmation. Retain deleted content as archived database
-      records, with a CM-only Show deleted checkbox for inspection. See the [implementation plan](plans/moderation-tools.md)
-      for proposed behavior, acceptance criteria and phased TODOs. Design only; not implemented.
-
-The plan proposes replacing the corresponding moderation deferrals below. Existing behavior
-and release acceptance remain unchanged until implementation and canonical documentation updates.
+- [x] Implement individual opinion/Discussion archival, timeouts, posting bans, private notes,
+      permanent-ban confirmation with optional hide-all, and contextual reversal menus.
+      CM/admin targets cannot be restricted; deletion and timeouts need no confirmation.
+- [x] Add a CM-only moderation workspace with paginated history, action counts by feedback/user,
+      and explicit **Show deleted** inspection of retained content.
+- [x] Add local-only fictional banned/timed-out members, archived posts/comments, and temporary
+      demo login links. Reseeding preserves subsequent moderation changes.
+- [x] Pass automated verification: lint/format/types/build, unit/database/application/component
+      tests, migration preservation and restart checks. See the plan for evidence and fixed failures.
+- [ ] Complete the user's local manual review.
+- [ ] Finish advanced history/ranking filters, intervention grouping, inspection entrypoints in
+      the review queue, and remaining coverage in the [implementation plan](plans/moderation-tools.md).
+- [ ] Verify and authorize a deployment separately; old application versions cannot enforce the
+      new restrictions or hide archived contributions.
 
 - [x] Add a public About page in the main navigation explaining the feedback, opinion,
       Discussion and official-response model.
@@ -129,17 +133,17 @@ Opinions, Discussion and official response history are separate chronological vi
 
 ## 6. Add basic moderation
 
-Initial moderation is limited to CM lock/unlock and archive actions on whole feedback posts. The schema adds two nullable timestamps on `feedback_post`: `locked_at` and `archived_at`, plus an internal [event log](events.md) shared by business operations.
+The original moderation milestone provided CM lock/unlock and archive actions on whole feedback posts. The schema adds two nullable timestamps on `feedback_post`: `locked_at` and `archived_at`, plus an internal [event log](events.md) shared by business operations.
 
 - [x] Add CM lock/unlock controls and a visible Locked indicator. Locked posts remain readable; block post/comment edits, new comments, reaction changes, official publication until unlocked. Following/unfollowing and reading notifications remain available for locked posts.
 - [x] Add a CM archive action that sets `archived_at`, retaining the stored post and its related records. Archiving also makes all related content inaccessible through the application.
-- [x] Exclude archived posts from public lists/search, direct links, discussion/comment/response reads, outcome/reaction reads, CM review queues, notifications and unread counts. Direct links return the usual unavailable/not-found result, including for CMs. Do not add an archive browser or unarchive UI.
+- [x] Exclude archived posts from public lists/search, direct links, discussion/comment/response reads, outcome/reaction reads, CM review queues, notifications and unread counts. Direct links return the usual unavailable/not-found result, including for CMs. The new CM-only moderation workspace adds explicit archive inspection; restoration remains outside scope.
 - [x] Reject application writes to archived posts and their content, and prevent official-response notification fanout for archived posts. Lock/unlock/archive actions themselves do not notify followers.
 - [x] Keep these actions in the existing feedback review capability. Reuse post locking and ordinary transaction-taking operations to serialize content writes with lock/archive decisions; retain request-time CM authorization.
 - [x] Test CM-only actions, administrator-only denial, locked write rejection and unlocking, archive visibility across all affected reads, notification suppression, persistence and preservation of stored content.
-- [x] Append typed metadata for moderation and business mutations to `event_log` in the same transaction. Preserve human actor references; NULL identifies system actions. Keep the log internal, without content snapshots or an event-history UI.
+- [x] Append typed metadata for moderation and business mutations to `event_log` in the same transaction. Preserve human actor references; NULL identifies system actions. Keep the log private and without content snapshots; the moderation workspace exposes its authorized subset.
 
-Reports, individual comment/response hiding, account suspension, moderation reasons/history UI and appeals are deferred beyond this initial release scope.
+Reports, standalone official-response deletion and appeals remain deferred. Individual archival, restrictions and private moderation history are covered by the local implementation above.
 
 ## 7. Complete community configuration
 
@@ -197,7 +201,7 @@ The canonical product exclusions are in [Explicitly deferred](../requirements.md
 
 - Summaries, curated highlights, curator roles, nested replies and separate threads.
 - Duplicate suggestions/merging, related feedback, popularity rankings and advanced queue tools.
-- Reports/private report queues, individual contribution hiding/restoration, account suspensions, moderation reasons/action-history UI, appeals/review contact and an unarchive UI.
+- Reports/private report queues, contribution restoration, standalone official-response deletion, appeals/review contact and an unarchive UI.
 - Additional identity providers, Discord bots/imports/cross-posting, and email/push/Discord notifications.
 - Attachments, rich text, profile/branding editors, application-level exports and multi-community hosting.
 - Persisted drafts/offline replay, a separate mobile redesign and self-service account deletion.

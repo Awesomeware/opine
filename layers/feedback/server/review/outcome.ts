@@ -25,6 +25,7 @@ export async function getOfficialResponse(postId: string, responseId: string) {
         eq(feedbackOfficialResponse.postId, postId),
         eq(feedbackOfficialResponse.id, responseId),
         isNull(feedbackPost.archivedAt),
+        isNull(feedbackOfficialResponse.archivedAt),
       ),
     )
   return response
@@ -45,7 +46,12 @@ export async function getOutcome(postId: string, viewerId?: string) {
         .from(feedbackOfficialResponse)
         .innerJoin(user, eq(user.id, feedbackOfficialResponse.authorId))
         .innerJoin(feedbackPost, eq(feedbackPost.id, feedbackOfficialResponse.postId))
-        .where(eq(feedbackOfficialResponse.postId, postId))
+        .where(
+          and(
+            eq(feedbackOfficialResponse.postId, postId),
+            isNull(feedbackOfficialResponse.archivedAt),
+          ),
+        )
         .orderBy(desc(feedbackOfficialResponse.createdAt), desc(feedbackOfficialResponse.id))
         .limit(1)
       const follow = viewerId

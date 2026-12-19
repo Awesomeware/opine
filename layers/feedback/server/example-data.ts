@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm'
+import { seedModerationExamples } from './example-moderation.ts'
 import { defaultFeedbackTags } from './posts/tags.ts'
 import { getDatabase } from '../../../server/db/index.ts'
 import { user, userRole } from '../../auth/server/schema.ts'
@@ -431,6 +432,7 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
         })
       }
     }
+    if (localDemo) createdPosts += await seedModerationExamples(transaction, now)
     return { createdPosts }
   })
 }

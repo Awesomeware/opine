@@ -62,7 +62,7 @@ const response = await fetch('/api/access/roles', {
 console.log(response.status, await response.json())
 ```
 
-The browser sends the session cookie and same-origin `Origin` header. Success returns `200` with `{ "success": true }`; visitors receive `401`, non-administrators or invalid origins `403`, invalid input `400`, and unknown target IDs `404`. The endpoint reads and validates the request body before checking the session and administrator role. Authorization applies to that request: once authorized it may finish even if the actor's role is subsequently revoked; later requests must pass a fresh check. Role mutation itself does not recheck the caller or lock identities to coordinate revocation. The operator CLI invokes the same persistence operation using its database credentials.
+The browser sends the session cookie and same-origin `Origin` header. Success returns `200` with `{ "success": true }`; visitors receive `401`, non-administrators or invalid origins `403`, invalid input `400`, and unknown target IDs `404`. The endpoint reads and validates the request body before checking the session and administrator role. Authorization applies to that request: once authorized it may finish even if the actor's role is subsequently revoked; later requests must pass a fresh check. Role mutation does not recheck the caller. It locks the target account to coordinate privileged-role grants with posting restrictions; granting a privileged role to an actively restricted account is rejected until the restriction is lifted. This is target eligibility, not caller-role revocation coordination. The operator CLI invokes the same persistence operation using its database credentials.
 
 ## Sign-in rate limits
 

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { drizzle } from 'drizzle-orm/node-postgres'
 import {
   applyMigrations,
   withMigrationDatabase,
@@ -83,7 +82,6 @@ test('public ID upgrade preserves content, UUID references and events', async ()
     )
     assert.deepEqual((await database.query('select * from event_log order by id')).rows, events)
 
-    const orm = drizzle(database)
     // Exercise the current ID generator against the historical schema explicitly.
     const {
       rows: [post],
@@ -104,10 +102,17 @@ test('public ID upgrade preserves content, UUID references and events', async ()
         'question',
       ],
     )
-    const [response] = await orm
-      .insert(feedbackOfficialResponse)
-      .values({ postId: post.id, authorId: 'public-id-upgrade', body: 'New response' })
-      .returning()
+    const {
+      rows: [response],
+    } = await database.query(
+      'insert into feedback_official_response (public_id, post_id, author_id, body) values ($1, $2, $3, $4) returning public_id as "publicId"',
+      [
+        feedbackOfficialResponse.publicId.defaultFn!(),
+        post.id,
+        'public-id-upgrade',
+        'New response',
+      ],
+    )
     for (const row of [post, comment, response]) {
       assert.ok(row)
       assert.match(row.publicId, /^[A-Za-z0-9_-]{12}$/)

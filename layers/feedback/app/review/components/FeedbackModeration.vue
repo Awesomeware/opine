@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import type { PostLockResult } from '../../../shared/review/contracts'
-import { nextTick, onMounted, ref, useId } from 'vue'
+import { onMounted, ref, useId } from 'vue'
 import Button from '../../../../ui/app/components/Button.vue'
 import { usePostModeration } from '../composables/usePostModeration'
 
 const props = defineProps<{ postPublicId: string; lockedAt: string | null; autofocus?: boolean }>()
 const emit = defineEmits<{ locked: [result: PostLockResult]; archived: []; focused: [] }>()
-const confirmingArchive = ref(false)
-const confirmationId = useId()
+const note = ref('')
+const noteId = useId()
 const lockButton = ref<InstanceType<typeof Button> | null>(null)
-const archiveButton = ref<InstanceType<typeof Button> | null>(null)
-const confirmButton = ref<InstanceType<typeof Button> | null>(null)
 
 const { busy, error, setLocked, archive } = usePostModeration(
   props.postPublicId,
@@ -24,18 +22,6 @@ onMounted(() => {
     emit('focused')
   }
 })
-
-async function showArchiveConfirmation() {
-  confirmingArchive.value = true
-  await nextTick()
-  confirmButton.value?.focus()
-}
-
-async function cancelArchive() {
-  confirmingArchive.value = false
-  await nextTick()
-  archiveButton.value?.focus()
-}
 </script>
 
 <template>
@@ -48,38 +34,15 @@ async function cancelArchive() {
           : 'Lock to pause contributions and changes.'
       }}
     </p>
+    <label :for="noteId">Private moderator note (optional)</label>
+    <textarea :id="noteId" v-model="note" maxlength="2000" rows="2" :disabled="busy" />
     <div class="actions">
-      <Button ref="lockButton" :disabled="busy" @click="setLocked(!lockedAt)">
+      <Button ref="lockButton" :disabled="busy" @click="setLocked(!lockedAt, note || undefined)">
         {{ lockedAt ? 'Unlock feedback' : 'Lock feedback' }}
       </Button>
-      <Button
-        ref="archiveButton"
-        :disabled="busy"
-        :aria-expanded="confirmingArchive"
-        :aria-controls="confirmationId"
-        @click="showArchiveConfirmation"
-      >
-        Archive feedback
-      </Button>
+      <Button :disabled="busy" @click="archive(note || undefined)">Delete feedback</Button>
     </div>
-    <div v-show="confirmingArchive" :id="confirmationId" class="confirmation">
-      <p :id="`${confirmationId}-description`">
-        Archive this feedback and all its contributions? It will disappear for everyone, including
-        community managers. There is no restore option in the app.
-      </p>
-      <div class="actions">
-        <Button
-          ref="confirmButton"
-          :aria-describedby="`${confirmationId}-description`"
-          :busy="busy"
-          :disabled="busy"
-          @click="archive"
-        >
-          Confirm archive
-        </Button>
-        <Button :disabled="busy" variant="quiet" @click="cancelArchive">Cancel</Button>
-      </div>
-    </div>
+    <p class="field-help">Deleted feedback stays archived for moderator inspection.</p>
     <p v-if="error" role="alert">{{ error }}</p>
   </section>
 </template>

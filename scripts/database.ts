@@ -74,6 +74,9 @@ try {
             )
           console.log(`Member login: ${login.memberUrl}`)
           console.log(`Manager queue: ${login.queueUrl}`)
+          console.log(`Moderation workspace: ${login.moderationUrl}`)
+          for (const account of login.moderationLogins)
+            console.log(`${account.name} demo login: ${account.url}`)
           console.log(
             'Start the app separately with pnpm dev:local. Open a login link and confirm. Links are single-use and expire in 10 minutes; sessions last up to 2 hours. Keep this command running until you sign in; Ctrl-C closes it.',
           )

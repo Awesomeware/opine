@@ -59,9 +59,53 @@ Community managers can lock/unlock or archive a whole post from its manager cont
 
 A locked post remains readable and displays **Locked**. Until a CM unlocks it, the server rejects post and comment edits, new comments, reaction changes, official responses, including attempts by privileged users. Following/unfollowing and reading notifications remain available. Locking does not change internal review state or the author's edit marker. Internal review actions remain available while locked.
 
-Archiving sets `archived_at` and retains the post and related records. The post and all related content disappear from application reads, including public lists/search, CM review queues, direct post/comment/response links, discussion, outcome and reaction reads, inbox notifications and unread counts. Direct links return the usual unavailable/not-found result, including for CMs. Writes and following are rejected; official responses cannot publish or fan out notifications. Existing notification rows remain stored but hidden. There is no archive browser or unarchive UI.
+Archiving sets `archived_at` and retains the post and related records. The post and all related content disappear from ordinary application reads, including public lists/search, CM review queues, direct post/comment/response links, discussion, outcome and reaction reads, inbox notifications and unread counts. Direct links return the usual unavailable/not-found result, including for CMs. Writes and following are rejected; official responses cannot publish or fan out notifications. Existing notification rows remain stored but hidden. CM-only inspection may include archived content through an explicit Show deleted checkbox; there is no unarchive UI.
 
-Lock/unlock/archive actions do not notify followers. They append internal [application events](events.md), without creating content snapshots. Reports, individual contribution hiding, account suspension, moderation reasons/history UI, and appeals remain deferred.
+Lock/unlock/archive actions do not notify followers. They append internal [application events](events.md), without creating content snapshots. Reports, appeals and restoration remain deferred. Individual moderation is described below.
+
+## Individual moderation and posting restrictions
+
+CMs can use **…** or right-click on an opinion/Discussion comment to delete it, time out its
+author, or permanently ban its author. Deletion and timeout choices apply without a confirmation
+dialog. An optional private note can be entered before applying an action. A permanent ban has
+an explicit confirmation with **Also hide all user contributions on Opine**, unchecked by default.
+Accounts holding either CM or administrator roles cannot be timed out or banned; their ordinary
+contributions remain eligible for individual moderation. Administrator-only accounts cannot
+moderate. Restriction state is checked server-side, independently of visible controls.
+
+Deleted contributions retain their original rows and text with `archived_at`. Ordinary feeds,
+direct links, own-opinion projections, counts and review activity exclude them. A deleted opinion
+still consumes its author's one-opinion slot, with a private explanation instead of an editor.
+Archived rows still count toward posting limits. Individual deletion does not hide neighboring
+contributions or change review labels. It remains available on locked posts.
+
+Timeouts last a selected whole number of 24-hour days (1–365), with 1/3/7/30-day shortcuts.
+Expiry is stored in UTC and takes effect without a job; changing a timeout replaces the expiry.
+Bans do not expire. Restrictions block post/comment creation and editing, reactions and official
+publication; reading, following and notification management remain available. Unban and Remove
+timeout clear the matching current restriction without erasing history or restoring content.
+Granting a privileged role to an actively restricted account requires lifting the restriction
+first. Role grants and moderation coordinate target state; caller authorization stays request-scoped.
+
+Ban with hide-all archives the target's posts, opinions, Discussion comments, reactions and
+historical official responses in one transaction. Archiving an authored post also hides its
+whole thread, including others' replies, through normal parent visibility. All rows remain stored.
+Hidden official responses disappear from indicators, history and inbox counts; the latest visible
+response becomes the review baseline, or no baseline if none remain. Cleanup does not notify
+followers. Explicit new reactions after unban can replace an archived reaction; unban alone cannot.
+
+The CM-only **Moderation** workspace provides action counts by feedback and targeted user, private
+history, restriction reversal and a read-only content inspector. **Show deleted** is off by default;
+turning it on reveals retained content through separate authorized endpoints, never public APIs.
+Account changes or switching it off invalidate pending reads and clear archived content. A parent
+archive keeps all children private. Inspection changes no content, labels or notifications.
+
+Each changed resource or restriction produces a typed event, grouped by intervention. Hide-all
+summaries are not additional counted actions, and already-archived rows/no-op requests are not
+counted again. Timeout changes count toward timeout totals; automatic expiry does not. Reversals
+remain visible as separate actions. Counts describe moderation operations, not severity or a user
+reputation score. Notes are private and excluded from public responses. Advanced workspace filters
+and presentation refinements remain tracked in the [implementation plan](plans/moderation-tools.md).
 
 ## Topics and intent
 

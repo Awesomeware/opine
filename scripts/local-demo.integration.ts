@@ -154,7 +154,7 @@ test('local seed CLI adds scenarios, issues a working login and shuts down clean
         reject(new Error('Local seed CLI exited before login.'))
       })
     })
-    assert.equal((await getDatabase().select().from(feedbackPost)).length, 10)
+    assert.equal((await getDatabase().select().from(feedbackPost)).length, 14)
     const response = await fetch(loginUrl, {
       method: 'POST',
       headers: { origin: new URL(loginUrl).origin },
@@ -171,4 +171,32 @@ test('local seed CLI adds scenarios, issues a working login and shuts down clean
     const [code] = await closed
     assert.equal(code, 0)
   }
+})
+
+test('local moderation login links select seeded restricted accounts without changing their restrictions', async (t) => {
+  await seedExampleData({ localDemo: true })
+  const { postingRestriction } = await import('../server/participation/schema.ts')
+  const before = await getDatabase().select().from(postingRestriction)
+  const login = await startLocalDemoLogin()
+  t.after(() => new Promise<void>((resolve) => login.server.close(() => resolve())))
+  assert.deepEqual(
+    login.moderationLogins.map((account) => account.name),
+    ['Avery', 'Casey', 'Jordan'],
+  )
+  for (const account of login.moderationLogins) {
+    const response = await fetch(account.url, {
+      method: 'POST',
+      headers: { origin: new URL(account.url).origin },
+      redirect: 'manual',
+    })
+    assert.equal(response.status, 303)
+    const cookie = response.headers
+      .getSetCookie()
+      .map((value) => value.split(';')[0])
+      .join('; ')
+    const access = await getAccess(new Headers({ cookie }))
+    assert.equal(access?.user.id, `opine-example-${account.name.toLowerCase()}`)
+    assert.deepEqual(access?.roles, ['member'])
+  }
+  assert.deepEqual(await getDatabase().select().from(postingRestriction), before)
 })

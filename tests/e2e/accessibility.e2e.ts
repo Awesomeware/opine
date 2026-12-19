@@ -209,19 +209,8 @@ test('manager tools support keyboard disclosure, lock focus and archive confirma
     await activate(unlock)
     await expect(page.getByRole('button', { name: 'Lock feedback', exact: true })).toBeFocused()
 
-    const archive = page.getByRole('button', { name: 'Archive feedback', exact: true })
-    await activate(archive)
-    await expect(archive).toHaveAttribute('aria-expanded', 'true')
-    const confirmationId = await archive.getAttribute('aria-controls')
-    expect(confirmationId).toBeTruthy()
-    const confirmation = page.locator(`[id="${confirmationId}"]`)
-    await expect(confirmation).toContainText('There is no restore option')
-    await expect(page.getByRole('button', { name: 'Confirm archive', exact: true })).toBeFocused()
-    await activate(confirmation.getByRole('button', { name: 'Cancel', exact: true }))
-    await expect(archive).toBeFocused()
-    await expect(archive).toHaveAttribute('aria-expanded', 'false')
-    await activate(archive)
-    await page.keyboard.press('Enter')
+    // Deletion applies on keyboard activation without a confirmation step.
+    await activate(page.getByRole('button', { name: 'Delete feedback', exact: true }))
     await expect(page).toHaveURL('/feedback')
     await expect(page.getByRole('main')).toBeFocused()
   } finally {

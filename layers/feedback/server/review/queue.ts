@@ -14,8 +14,8 @@ import {
 import type { ReviewCursor } from './queue-cursor.ts'
 
 const latestActivityField = sql<string>`greatest(${feedbackPost.updatedAt},
-  (select max(c.created_at) from ${feedbackComment} c where c.post_id = ${feedbackPost.id}),
-  (select max(r.created_at) from ${feedbackOfficialResponse} r where r.post_id = ${feedbackPost.id}))`
+  (select max(c.created_at) from ${feedbackComment} c where c.post_id = ${feedbackPost.id} and c.archived_at is null),
+  (select max(r.created_at) from ${feedbackOfficialResponse} r where r.post_id = ${feedbackPost.id} and r.archived_at is null))`
 
 export async function listReviewQueue({
   queue = 'all',

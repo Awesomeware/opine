@@ -14,7 +14,7 @@ export function usePostModeration(
   const error = ref('')
   const scope = useRequestScope()
 
-  async function setLocked(value: boolean) {
+  async function setLocked(value: boolean, note?: string) {
     if (busy.value) {
       return
     }
@@ -22,7 +22,7 @@ export function usePostModeration(
     error.value = ''
 
     try {
-      const result = await setPostLock(postPublicId, value)
+      const result = await setPostLock(postPublicId, value, note)
       if (scope.isActive()) {
         locked(result)
       }
@@ -37,7 +37,7 @@ export function usePostModeration(
     }
   }
 
-  async function archive() {
+  async function archive(note?: string) {
     if (busy.value) {
       return
     }
@@ -45,7 +45,7 @@ export function usePostModeration(
     error.value = ''
 
     try {
-      await archivePost(postPublicId)
+      await archivePost(postPublicId, note)
       if (scope.isActive()) {
         archived()
       }

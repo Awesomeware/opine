@@ -364,7 +364,7 @@ test('CLI seed migrates a fresh database while invalid or unconfirmed commands l
 
 test('local demo adds populated manager queues and preserves later moderation and role changes', async () => {
   await seedExampleData()
-  assert.deepEqual(await seedExampleData({ localDemo: true }), { createdPosts: 3 })
+  assert.deepEqual(await seedExampleData({ localDemo: true }), { createdPosts: 7 })
   const initial = await listReviewQueue()
   assert.ok(initial.posts.some((post) => post.id === localDemoPostIds[0]))
   const followUp = await listReviewQueue({ queue: 'needs_action' })
@@ -392,4 +392,49 @@ test('local demo adds populated manager queues and preserves later moderation an
   const changed = await contents()
   await seedExampleData({ localDemo: true })
   assert.deepEqual(await contents(), changed)
+})
+
+test('local moderation examples preserve hidden content and do not reapply restrictions on reseed', async () => {
+  const { moderationDemoUsers, moderationDemoPostIds, moderationDemoCommentId } =
+    await import('../../layers/feedback/server/example-moderation.ts')
+  await seedExampleData({ localDemo: true })
+  const database = getDatabase()
+  const restrictions = await database.select().from(schema.postingRestriction)
+  assert.equal(restrictions.filter((row) => row.kind === 'ban').length, 2)
+  const timeout = restrictions.find((row) => row.userId === moderationDemoUsers[2].id)!
+  assert.equal(timeout.kind, 'timeout')
+  assert.ok(timeout.expiresAt!.getTime() > Date.now() + 6 * 24 * 60 * 60 * 1000)
+  for (const id of moderationDemoPostIds.slice(0, 2)) {
+    const [post] = await database
+      .select()
+      .from(schema.feedbackPost)
+      .where(eq(schema.feedbackPost.id, id))
+    assert.ok(post?.archivedAt)
+    assert.ok(post.description.includes('original text'))
+    await assert.rejects(getOutcome(id), /Feedback not found/)
+  }
+  const [comment] = await database
+    .select()
+    .from(schema.feedbackComment)
+    .where(eq(schema.feedbackComment.id, moderationDemoCommentId))
+  assert.ok(comment?.archivedAt)
+  assert.ok(comment.body.includes('archived off-topic'))
+  const feed = await listDiscussion(moderationDemoPostIds[3], { type: 'discussion' })
+  assert.equal(
+    feed.entries.some(
+      (entry) => entry.kind === 'comment' && entry.comment.id === moderationDemoCommentId,
+    ),
+    false,
+  )
+  await database
+    .update(schema.postingRestriction)
+    .set({ kind: null, expiresAt: null, version: 2 })
+    .where(eq(schema.postingRestriction.userId, moderationDemoUsers[0].id))
+  await database
+    .update(schema.postingRestriction)
+    .set({ expiresAt: new Date('2020-01-01T00:00:00Z') })
+    .where(eq(schema.postingRestriction.userId, moderationDemoUsers[2].id))
+  const before = await contents()
+  assert.deepEqual(await seedExampleData({ localDemo: true }), { createdPosts: 0 })
+  assert.deepEqual(await contents(), before)
 })

@@ -112,7 +112,7 @@ Open <http://localhost:3000/feedback>. The command applies pending migrations an
 
 ### Local manager demo
 
-Use `pnpm db:seed --local` to explore management without a Discord account. It adds the regular examples plus local scenarios with unlabelled feedback, a later member question after an official response, and a locked post ready to unlock. Existing content, role changes and moderation decisions are preserved on repeat runs.
+Use `pnpm db:seed --local` to explore management without a Discord account. It adds the regular examples plus local scenarios with unlabelled feedback, a later member question after an official response, and a locked post ready to unlock. Moderation examples add Avery (banned with archived content), Casey (banned with retained content), Jordan (a seven-day timeout from initial seeding), two archived posts and an archived comment. Separate temporary login links let you inspect each restricted account. Existing content, role changes, lifted restrictions and original timeout expiry are preserved on repeat runs.
 
 Set up `.env` from `.env.example` with a loopback `DATABASE_URL` and `BETTER_AUTH_URL=http://localhost:3000`. Set `BETTER_AUTH_SECRET` to the output of `openssl rand -base64 32`. For this local demo, `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` may both be `local-demo`; real Discord sign-in needs real credentials. The app and seed command must use the same environment.
 

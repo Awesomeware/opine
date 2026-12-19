@@ -45,6 +45,7 @@ export async function getComment(
         eq(feedbackComment.postId, postId),
         eq(feedbackComment.id, commentId),
         isNull(feedbackPost.archivedAt),
+        isNull(feedbackComment.archivedAt),
       ),
     )
     .limit(1)
@@ -79,6 +80,7 @@ export async function listComments(
       and(
         eq(feedbackComment.postId, postId),
         isNull(feedbackPost.archivedAt),
+        isNull(feedbackComment.archivedAt),
         types !== undefined
           ? inArray(feedbackComment.type, types)
           : type

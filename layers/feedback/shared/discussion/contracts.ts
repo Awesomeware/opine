@@ -33,5 +33,6 @@ export type FeedbackDiscussionPage = {
     canOpine: boolean
     isPostAuthor: boolean
     ownOpinion: FeedbackComment | null
+    hasArchivedOpinion: boolean
   }
 }

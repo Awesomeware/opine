@@ -1,6 +1,8 @@
+import type { ModerationResult } from '../../../shared/review/moderation-contracts'
 import { getComment } from '../api/comment-edits'
 import { ref, computed, watch, onMounted } from 'vue'
 import { getDiscussion } from '../api/discussion'
+import { feedbackFailure } from '../../api/errors'
 import { useRequestScope } from '../../composables/useRequestScope'
 import type { FeedbackComment, FeedbackDiscussionPage } from '../../../shared/discussion/contracts'
 import {
@@ -104,8 +106,10 @@ export function useFeedbackDiscussion(postPublicId: string) {
         )
       }
       if (current()) target.value = response.comment
-    } catch {
+    } catch (failure) {
       if (current()) {
+        // A failed refresh must not erase a confirmed save; only absence disproves it.
+        if (feedbackFailure(failure).status === 404) target.value = null
         targetError.value = 'The linked comment could not be loaded.'
       }
     }
@@ -125,6 +129,33 @@ export function useFeedbackDiscussion(postPublicId: string) {
     }
     return result
   })
+
+  function applyModeration(result: ModerationResult) {
+    // Confirmed archival must remain applied even if refresh fails or an older read finishes late.
+    commentsScope.startRequest()
+    targetScope.startRequest()
+    loading.value = false
+    const id = result.deletedCommentId
+    if (result.hidden.comments > 0) {
+      entries.value = []
+      target.value = null
+      participation.value = null
+      nextCursor.value = null
+    } else if (id) {
+      entries.value = entries.value.filter(
+        (entry) => entry.kind !== 'comment' || entry.comment.id !== id,
+      )
+      if (target.value?.id === id) target.value = null
+      if (participation.value?.ownOpinion?.id === id) {
+        participation.value = {
+          ...participation.value,
+          ownOpinion: null,
+          hasArchivedOpinion: true,
+          canOpine: false,
+        }
+      }
+    }
+  }
 
   function applySavedComment(comment: FeedbackComment) {
     // Invalidate reads started before the confirmed save without resetting pagination or filters.
@@ -218,5 +249,6 @@ export function useFeedbackDiscussion(postPublicId: string) {
     retryComments,
     selectFilter,
     applySavedComment,
+    applyModeration,
   }
 }

@@ -1,3 +1,4 @@
+import { lockActorCreations } from '../common/creation-limits.ts'
 import { isDeepStrictEqual } from 'node:util'
 import { validateClassificationAssignment } from './classification.ts'
 import { eq } from 'drizzle-orm'
@@ -12,6 +13,7 @@ import { replacePostTags } from './tags.ts'
 
 export async function editPost(actorId: string, postId: string, input: PostEditInput) {
   return getDatabase().transaction(async (transaction) => {
+    await lockActorCreations(transaction, actorId)
     const post = await lockPost(transaction, postId)
     if (post.authorId !== actorId) {
       throw new FeedbackWriteError(403, 'Only the author can edit this feedback.')

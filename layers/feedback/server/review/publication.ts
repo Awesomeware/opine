@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm'
+import { and, desc, eq, isNull } from 'drizzle-orm'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
 import type { OfficialResponseInput } from '../../shared/review/input.ts'
@@ -25,13 +25,18 @@ export async function publishResponse(
     const [latest] = await transaction
       .select({ createdAt: feedbackOfficialResponse.createdAt })
       .from(feedbackOfficialResponse)
-      .where(eq(feedbackOfficialResponse.postId, postId))
+      .where(
+        and(
+          eq(feedbackOfficialResponse.postId, postId),
+          isNull(feedbackOfficialResponse.archivedAt),
+        ),
+      )
       .orderBy(desc(feedbackOfficialResponse.createdAt))
       .limit(1)
     const [latestComment] = await transaction
       .select({ createdAt: feedbackComment.createdAt })
       .from(feedbackComment)
-      .where(eq(feedbackComment.postId, postId))
+      .where(and(eq(feedbackComment.postId, postId), isNull(feedbackComment.archivedAt)))
       .orderBy(desc(feedbackComment.createdAt))
       .limit(1)
     // The post lock orders publication after prior comments, including rounded timestamps.

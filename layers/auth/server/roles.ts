@@ -1,3 +1,7 @@
+import {
+  getPostingRestriction,
+  RestrictedRoleGrantError,
+} from '../../../server/participation/restrictions.ts'
 import { and, eq } from 'drizzle-orm'
 import { getDatabase } from '../../../server/db/index.ts'
 import { appendEvent } from '../../../server/events/repository.ts'
@@ -26,8 +30,16 @@ export async function setUserRole(
   if (!isPrivilegedRole(role)) throw new Error('Invalid privileged role.')
 
   return getDatabase().transaction(async (transaction) => {
-    const [target] = await transaction.select({ id: user.id }).from(user).where(eq(user.id, userId))
+    const [target] = await transaction
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.id, userId))
+      .for('no key update')
     if (!target) return false
+
+    if (grant && (await getPostingRestriction(transaction, userId)).restriction) {
+      throw new RestrictedRoleGrantError()
+    }
 
     const changed = grant
       ? await transaction

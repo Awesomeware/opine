@@ -4,7 +4,12 @@ import { appendEvent } from '../../../../server/events/repository.ts'
 import { feedbackPost } from '../schema.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 
-export async function setPostLocked(actorId: string, postId: string, locked: boolean) {
+export async function setPostLocked(
+  actorId: string,
+  postId: string,
+  locked: boolean,
+  note?: string,
+) {
   return getDatabase().transaction(async (transaction) => {
     const [post] = await transaction
       .select()
@@ -20,13 +25,13 @@ export async function setPostLocked(actorId: string, postId: string, locked: boo
     await appendEvent(transaction, {
       type: locked ? 'post.locked' : 'post.unlocked',
       actorId,
-      details: { postId },
+      details: { postId, ...(note ? { note } : {}) },
     })
     return { lockedAt, canEdit }
   })
 }
 
-export async function archivePost(actorId: string, postId: string) {
+export async function archivePost(actorId: string, postId: string, note?: string) {
   return getDatabase().transaction(async (transaction) => {
     const [post] = await transaction
       .select({ id: feedbackPost.id })
@@ -39,7 +44,11 @@ export async function archivePost(actorId: string, postId: string) {
       .update(feedbackPost)
       .set({ archivedAt: new Date() })
       .where(eq(feedbackPost.id, postId))
-    await appendEvent(transaction, { type: 'post.archived', actorId, details: { postId } })
+    await appendEvent(transaction, {
+      type: 'post.archived',
+      actorId,
+      details: { postId, ...(note ? { note } : {}) },
+    })
     return { archived: true as const }
   })
 }

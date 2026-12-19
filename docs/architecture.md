@@ -36,12 +36,12 @@ Use the native generator rather than maintaining a parallel `new-layer.sh`. It r
 
 The feedback layer contains four capability groups. These establish ownership inside the existing layer; they are not separate Nuxt layers or services. Promote a capability to its own layer when its dependencies and public contract support that boundary, rather than to balance folder sizes.
 
-| Capability      | Owns                                                                                |
-| --------------- | ----------------------------------------------------------------------------------- |
-| `posts`         | Post creation, author editing, browsing, tags, and availability checks              |
-| `discussion`    | Opinions, Discussion comments, editing, reactions, and separate participation feeds |
-| `review`        | Official publication, outcome display, review queue, and whole-post moderation      |
-| `subscriptions` | Following, notification delivery, and private inbox/read state                      |
+| Capability      | Owns                                                                                   |
+| --------------- | -------------------------------------------------------------------------------------- |
+| `posts`         | Post creation, author editing, browsing, tags, and availability checks                 |
+| `discussion`    | Opinions, Discussion comments, editing, reactions, and separate participation feeds    |
+| `review`        | Official publication, outcome display, review queue, moderation and private inspection |
+| `subscriptions` | Following, notification delivery, and private inbox/read state                         |
 
 ```text
 layers/feedback/
@@ -227,3 +227,11 @@ Keep architecture and module boundaries here. Feature READMEs list ownership and
 Feedback analytics lives in the feedback layer’s `shared/analytics`, `server/analytics` and `app/analytics` capability folders. One request validates filters, authorizes a community manager or administrator, then returns overview, subject ranking, period buckets and public result pagination from a repeatable-read, read-only snapshot. It uses no private review joins and changes no schema or events. The app container owns route filters and request lifetime; presentation and generic metric/chart components are also used in Storybook. See [dashboard domain rules](feedback.md#feedback-dashboard).
 
 Dashboard subject metadata is public build-time JSON, validated in feedback’s `shared/analytics/subject-config.ts` and reused by the API, presentation and Storybook. Both query aggregation and drilldowns derive source mappings from this configuration. `subject-names.ts` supplies shared literal delimiter and whitespace alphabets; configuration contains no executable expressions. See [configuration lifecycle](community.md#dashboard-subject-groups).
+
+### Shared participation eligibility
+
+`server/participation/` owns current posting restrictions and the restriction lookup used by auth
+role grants and feedback writes. This shared infrastructure avoids an auth-to-feedback dependency.
+Feedback review owns moderation transactions and private projections; auth retains role ownership.
+Target-account coordination protects restriction/role eligibility and cleanup consistency, while
+caller authorization remains request-scoped. See [moderation rules](feedback.md#individual-moderation-and-posting-restrictions).

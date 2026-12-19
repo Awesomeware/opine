@@ -4,7 +4,9 @@ import { once } from 'node:events'
 import { makeSignature } from 'better-auth/crypto'
 import { createAuth } from '../layers/auth/server/auth.ts'
 import { getUserRoles } from '../layers/auth/server/roles.ts'
-import { session } from '../layers/auth/server/schema.ts'
+import { session, user } from '../layers/auth/server/schema.ts'
+import { inArray } from 'drizzle-orm'
+import { moderationDemoUsers } from '../layers/feedback/server/example-moderation.ts'
 import { getDatabase } from '../server/db/index.ts'
 
 const loopbackHosts = ['localhost', '127.0.0.1', '[::1]']
@@ -72,6 +74,26 @@ export async function startLocalDemoLogin() {
       redirect: '/feedback/review',
     })
   }
+  const moderationAccounts = await getDatabase()
+    .select({ id: user.id })
+    .from(user)
+    .where(
+      inArray(
+        user.id,
+        moderationDemoUsers.map((account) => account.id),
+      ),
+    )
+  const moderationPaths = moderationDemoUsers
+    .filter((account) => moderationAccounts.some((existing) => existing.id === account.id))
+    .map((account) => {
+      const path = `/${randomBytes(32).toString('hex')}`
+      choices.set(path, {
+        userId: account.id,
+        label: `${account.name} (moderation demo)`,
+        redirect: '/feedback',
+      })
+      return { name: account.name, path }
+    })
   let origin = ''
   const expiresAt = Date.now() + loginWindowMs
   const server = createServer(async (request, response) => {
@@ -149,5 +171,7 @@ export async function startLocalDemoLogin() {
     memberUrl: `${origin}${memberPath}`,
     managerUrl: managerPath ? `${origin}${managerPath}` : null,
     queueUrl: new URL('/feedback/review', app).href,
+    moderationUrl: new URL('/feedback/moderation', app).href,
+    moderationLogins: moderationPaths.map(({ name, path }) => ({ name, url: `${origin}${path}` })),
   }
 }

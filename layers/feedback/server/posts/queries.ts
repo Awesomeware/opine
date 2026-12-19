@@ -17,7 +17,7 @@ const postSummaryFields = {
   title: feedbackPost.title,
   latestResponsePublicId: sql<
     string | null
-  >`(select r.public_id from ${feedbackOfficialResponse} r where r.post_id = ${feedbackPost.id} order by r.created_at desc, r.id desc limit 1)`,
+  >`(select r.public_id from ${feedbackOfficialResponse} r where r.post_id = ${feedbackPost.id} and r.archived_at is null order by r.created_at desc, r.id desc limit 1)`,
   createdAt: feedbackPost.createdAt,
   author: { name: user.name },
 }

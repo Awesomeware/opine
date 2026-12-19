@@ -1,3 +1,4 @@
+import { lockActorCreations } from '../common/creation-limits.ts'
 import { and, eq } from 'drizzle-orm'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
@@ -15,10 +16,11 @@ export async function editComment(
 ) {
   const where = and(eq(feedbackComment.postId, postId), eq(feedbackComment.id, commentId))
   return getDatabase().transaction(async (transaction) => {
+    await lockActorCreations(transaction, actorId)
     await requirePost(transaction, postId)
 
     const [comment] = await transaction.select().from(feedbackComment).where(where).for('update')
-    if (!comment) throw new FeedbackWriteError(404, 'Comment not found.')
+    if (!comment || comment.archivedAt) throw new FeedbackWriteError(404, 'Comment not found.')
     if (comment.authorId !== actorId) {
       throw new FeedbackWriteError(403, 'Only the author can edit this comment.')
     }

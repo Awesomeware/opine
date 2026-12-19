@@ -2,21 +2,36 @@
 import FeedbackText from '../../components/FeedbackText.vue'
 import { nextTick, ref } from 'vue'
 import Button from '../../../../ui/app/components/Button.vue'
+import type { ModerationResult } from '../../../shared/review/moderation-contracts'
 import type { FeedbackComment } from '../../../shared/discussion/contracts'
 import { contributionLabels } from '../../../shared/discussion/contribution-types'
 import FeedbackCommentEditor from './FeedbackCommentEditor.vue'
+import { preservesNativeContext } from '../../review/utils/native-context'
+import FeedbackUserModeration from '../../review/components/FeedbackUserModeration.vue'
 
-defineProps<{
+const props = defineProps<{
+  restricted?: boolean
+  manager?: boolean
   comment: FeedbackComment
   owner: string | null
   linked: boolean
   outside: boolean
   outsideFilter: boolean
 }>()
-const emit = defineEmits<{ saved: [comment: FeedbackComment] }>()
+const emit = defineEmits<{
+  saved: [comment: FeedbackComment]
+  moderated: [result: ModerationResult]
+}>()
+const moderation = ref<InstanceType<typeof FeedbackUserModeration> | null>(null)
 const route = useRoute()
 const editing = ref(false)
 const editButton = ref<InstanceType<typeof Button> | null>(null)
+
+function openModeration(event: MouseEvent) {
+  if (!props.manager || preservesNativeContext(event)) return
+  event.preventDefault()
+  moderation.value?.open()
+}
 
 async function closeEditor() {
   editing.value = false
@@ -31,7 +46,12 @@ async function saved(comment: FeedbackComment) {
 }
 </script>
 <template>
-  <article :id="`comment-${comment.publicId}`" class="comment" :class="{ linked }">
+  <article
+    :id="`comment-${comment.publicId}`"
+    class="comment"
+    :class="{ linked }"
+    @contextmenu="openModeration"
+  >
     <p v-if="outside" class="field-help">
       Linked comment ·
       {{ outsideFilter ? 'outside the selected filter' : 'outside the current page' }}
@@ -79,6 +99,14 @@ async function saved(comment: FeedbackComment) {
       @cancel="closeEditor"
     />
     <FeedbackText v-else :text="comment.body" />
+    <FeedbackUserModeration
+      v-if="manager"
+      ref="moderation"
+      :comment-id="comment.id"
+      :post-id="comment.postId"
+      :name="comment.author.name"
+      @changed="emit('moderated', $event)"
+    />
     <div class="comment-actions">
       <NuxtLink
         :to="{
@@ -96,7 +124,7 @@ async function saved(comment: FeedbackComment) {
       <Button
         ref="editButton"
         variant="quiet"
-        v-if="comment.canEdit && owner && !editing"
+        v-if="comment.canEdit && owner && !editing && !restricted"
         type="button"
         @click="editing = true"
       >

@@ -52,12 +52,12 @@ Post list/detail results include the selected topic catalog entries in `tags`, r
 
 Cross-capability endpoints are implemented in `server/review/`, `server/discussion/feed.ts`, and `server/subscriptions/`:
 
-- `PUT /api/feedback/posts/:id/lock` requires community-manager access and `{ locked: boolean }`.
-- `POST /api/feedback/posts/:id/archive` requires community-manager access and archives the whole post.
+- `PUT /api/feedback/posts/:id/lock` requires community-manager access and `{ locked: boolean, note?: string }`.
+- `POST /api/feedback/posts/:id/archive` requires community-manager access, accepts an optional `{ note }`, and archives the whole post.
 - `GET /api/feedback/posts/:id/outcome` returns only `latestResponse`, viewer `following`, `canRespond`, and `canModerate`. A locked post disables response publication without removing CM moderation controls.
 - `POST /api/feedback/posts/:id/responses` requires current community-manager access and `{ body }`. It returns `{ id, publicId }`. Publication does not change the private label. Ordinary privileged comments are never automatically official.
 - `GET /api/feedback/posts/:id/responses/:responseId` returns the immutable public response for direct links.
-- `GET /api/feedback/posts/:id/discussion` returns opinions by default, filtered opinions for comma-separated `types` (an empty value selects none), legacy single opinion `type`, Discussion for `type=discussion`, or response history for `type=team`. It returns `entries`, `nextCursor` and `participation: { canOpine, isPostAuthor, ownOpinion }`. The saved own opinion uses the public comment projection and is independent of the current filter/page. Feed and eligibility share one consistent snapshot; the spaces never merge.
+- `GET /api/feedback/posts/:id/discussion` returns opinions by default, filtered opinions for comma-separated `types` (an empty value selects none), legacy single opinion `type`, Discussion for `type=discussion`, or response history for `type=team`. It returns `entries`, `nextCursor` and `participation: { canOpine, isPostAuthor, ownOpinion, hasArchivedOpinion }`. The saved own opinion uses the public comment projection and is independent of the current filter/page. Feed and eligibility share one consistent snapshot; the spaces never merge.
 - `PUT /api/feedback/posts/:id/follow` accepts `{ following: boolean }` and sets the member's subscription explicitly.
 - `GET /api/feedback/notifications` is private to the session owner. It accepts `unread=true|false`, cursor, and limit; returns notifications and the owner's total `unreadCount`. `PATCH /api/feedback/notifications/:notificationId` accepts `{ read: true }` and cannot read another member's item.
 - `GET /api/feedback/posts/:id/review` requires community-manager access and returns `{ label, commentsSinceResponse }`. `PUT` accepts `{ label }`, where label is `needs_action`, `resolved`, or `null`. Neither endpoint is a public post projection; changing a label does not require loading or acknowledging comments.
@@ -95,3 +95,23 @@ For product scope and deferred work, see [requirements](../../requirements.md) a
 The dashboard belongs to `app/analytics/`, with the route in `app/pages/feedback/dashboard.vue`. Its container owns URL state and request lifetimes; `FeedbackDashboard.vue` is presentation shared with Storybook. Browser-safe filter/response contracts and date/input validation live in `shared/analytics/`. `server/analytics/` owns snapshot-consistent aggregation and public result pagination, exposed through `server/api/feedback/analytics.get.ts`. This endpoint permits community managers or administrators without exposing private review data. See [dashboard rules](../../docs/feedback.md#feedback-dashboard) and the [approved visual target](../../docs/design/README.md#feedback-dashboard-target).
 
 Subject groups are configured in `config/feedback-analytics.json`, validated by `shared/analytics/subject-config.ts` and bundled into Nuxt and Storybook. `subject-names.ts` owns the shared delimiter/whitespace rules used by exact-name validation and SQL grouping. See [operator configuration](../../docs/community.md#dashboard-subject-groups).
+
+## Individual moderation
+
+`server/review/moderation-actions.ts` owns atomic archival, restrictions and optional ban cleanup;
+`moderation-queries.ts` owns private history/rankings, and `inspection.ts` owns read-only archive
+inspection. Contracts and input validation live in `shared/review/`. The contextual controls,
+workspace and inspection views live in `app/review/`; `/feedback/moderation` requires CM access.
+
+- `POST /api/feedback/moderation/actions` accepts a validated action, target, expected restriction
+  version, optional source/comment, duration, hide-all choice and private note. The server verifies
+  source ownership and target eligibility. Results contain confirmed target state and affected counts.
+- `GET /api/feedback/moderation/users/:id` and `comments/:id/target` resolve CM-only target context.
+- `GET /api/feedback/moderation/overview` and `events` provide rankings and paginated private history.
+- `GET /api/feedback/moderation/content` and `content/:id` provide CM-only retained-content inspection,
+  with explicit `showDeleted=true` and bounded pagination. Ordinary reads never expose archived rows.
+- `GET /api/feedback/participation` exposes only the current member's posting restriction.
+
+Shared restriction storage and role-grant eligibility live in root `server/participation/`.
+Feedback's `server/common/creation-limits.ts` serializes participation writes with moderation on
+account identity before resource locks. See [moderation rules](../../docs/feedback.md#individual-moderation-and-posting-restrictions).

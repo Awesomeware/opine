@@ -75,3 +75,17 @@ The walkthrough requires no curator, summary, duplicate merge, or Discord bot in
 As a community manager or administrator, open **Dashboard**. Choose Last 7 days or Last month (30 days) and verify the rolling UTC date range ending now, total feedback, author-declared bug reports and named-subject coverage. Switch between weekly and monthly trends, then activate a bar to list the corresponding bug reports. Choose a zone, item, class or ability to list distinct matching posts across intents. Search a name such as Druid to find public prose and contextual mentions beyond explicitly named class fields. Follow a result to its feedback page and use Back to restore the applied filters.
 
 Try a narrow viewport, keyboard selections, pagination, an empty search and a failed request followed by Retry. Anonymous/member accounts cannot read analytics; administrator-only accounts can read the dashboard but still cannot read private review data or use manager actions. The [approved dashboard target](docs/design/README.md#feedback-dashboard-target) and [domain rules](docs/feedback.md#feedback-dashboard) define counting and filter behavior.
+
+## Moderate individual contributions
+
+- As a CM, open an opinion or Discussion comment's **…** menu (or right-click it), optionally
+  enter a private note, and delete or select a timeout without another confirmation step.
+- Permanently ban a non-privileged account through confirmation. Compare leaving its previous
+  contributions visible with selecting **Also hide all user contributions on Opine**.
+- Open **Moderation** to inspect targeted-user and feedback action counts, drill into history,
+  and remove a timeout or ban. CM/admin targets have no restriction actions.
+- Enable **Show deleted** to read retained archived posts and comments; disable it and verify
+  those bodies disappear. Ordinary users and administrator-only users cannot inspect them.
+- Sign in as a restricted demo member: reading/following remains available while new posts,
+  comments, edits and reactions are denied. After a CM lifts the restriction, participation
+  resumes but archived content stays archived. Reseeding does not reapply a lifted restriction.

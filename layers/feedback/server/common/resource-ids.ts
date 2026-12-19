@@ -16,7 +16,13 @@ export async function resolveCommentId(postId: string, publicId: string) {
   const [comment] = await getDatabase()
     .select({ id: feedbackComment.id })
     .from(feedbackComment)
-    .where(and(eq(feedbackComment.publicId, publicId), eq(feedbackComment.postId, postId)))
+    .where(
+      and(
+        eq(feedbackComment.publicId, publicId),
+        eq(feedbackComment.postId, postId),
+        isNull(feedbackComment.archivedAt),
+      ),
+    )
     .limit(1)
   return comment?.id
 }
@@ -29,6 +35,7 @@ export async function resolveResponseId(postId: string, publicId: string) {
       and(
         eq(feedbackOfficialResponse.publicId, publicId),
         eq(feedbackOfficialResponse.postId, postId),
+        isNull(feedbackOfficialResponse.archivedAt),
       ),
     )
     .limit(1)

@@ -113,6 +113,7 @@ export const feedbackComment = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'restrict' }),
     body: text('body').notNull(),
+    archivedAt: timestamp('archived_at', { withTimezone: true, precision: 3 }),
     type: feedbackContributionType('type').notNull(),
     editedAt: timestamp('edited_at', { withTimezone: true, precision: 3 }),
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
@@ -149,6 +150,7 @@ export const feedbackReaction = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     kind: feedbackReactionKind('kind').notNull(),
+    archivedAt: timestamp('archived_at', { withTimezone: true, precision: 3 }),
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
@@ -170,6 +172,7 @@ export const feedbackOfficialResponse = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'restrict' }),
     body: text('body').notNull(),
+    archivedAt: timestamp('archived_at', { withTimezone: true, precision: 3 }),
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
   (table) => [

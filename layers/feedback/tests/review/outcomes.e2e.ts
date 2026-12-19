@@ -532,11 +532,7 @@ test('community managers pause contributions, reopen them, and archive feedback 
     await page.getByRole('button', { name: 'Discussion', exact: true }).click()
     await expect(page.getByLabel('Add a comment', { exact: true })).toBeVisible()
     await expect(page.getByText('Publish an official response', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Archive feedback', exact: true }).click()
-    await expect(
-      page.getByText('There is no restore option in the app.', { exact: false }),
-    ).toBeVisible()
-    await page.getByRole('button', { name: 'Confirm archive', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete feedback', exact: true }).click()
     await expect(page).toHaveURL('/feedback')
     await expect(page.getByRole('link', { name: post.title, exact: true })).toHaveCount(0)
     await page.goto(`/feedback/${post.publicId}`)

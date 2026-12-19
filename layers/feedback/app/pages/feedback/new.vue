@@ -5,9 +5,11 @@ import FeedbackClassificationForm from '../../posts/components/FeedbackClassific
 import Notice from '../../../../ui/app/components/Notice.vue'
 import { useFeedbackSubmission } from '../../posts/composables/useFeedbackSubmission'
 import { feedbackIntents } from '../../../shared/posts/classification'
+import { useParticipationRestriction } from '../../review/composables/useParticipationRestriction'
 import { postLimits } from '../../../shared/posts/input'
 
 useHead({ title: 'Share feedback · Opine' })
+const { restriction, explanation } = useParticipationRestriction()
 const classificationPending = ref(false)
 const { data: community } = useCommunity()
 const route = useRoute()
@@ -72,6 +74,7 @@ async function publish() {
         Sign in with Discord to post
       </Button>
     </div>
+    <p v-else-if="restriction" role="status">{{ explanation }}</p>
     <form v-else class="panel feedback-form" novalidate @submit.prevent="publish">
       <p class="field-help">
         Topic, intent, title and feedback are required. All other details are optional.

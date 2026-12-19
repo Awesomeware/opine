@@ -11,7 +11,7 @@ import {
 import { responseFields } from '../review/outcome.ts'
 import { feedbackComment, feedbackOfficialResponse, feedbackPost } from '../schema.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
-import { commentFields, listComments } from './comment-queries.ts'
+import { getComment, listComments } from './comment-queries.ts'
 
 export async function listDiscussion(
   postId: string,
@@ -35,7 +35,7 @@ export async function listDiscussion(
       if (!post) throw new FeedbackWriteError(404, 'Feedback not found.')
       const [ownOpinion] = viewerId
         ? await db
-            .select(commentFields(viewerId))
+            .select({ id: feedbackComment.id, archivedAt: feedbackComment.archivedAt })
             .from(feedbackComment)
             .innerJoin(user, eq(user.id, feedbackComment.authorId))
             .innerJoin(feedbackPost, eq(feedbackPost.id, feedbackComment.postId))
@@ -51,7 +51,11 @@ export async function listDiscussion(
       const participation = {
         canOpine: !!viewerId && !isPostAuthor && !post.lockedAt && !ownOpinion,
         isPostAuthor,
-        ownOpinion: ownOpinion ?? null,
+        ownOpinion:
+          ownOpinion && !ownOpinion.archivedAt
+            ? ((await getComment(postId, ownOpinion.id, viewerId, db)) ?? null)
+            : null,
+        hasArchivedOpinion: !!ownOpinion?.archivedAt,
       }
       if (type !== 'team') {
         const page = await listComments(postId, { cursor, limit, type, types }, viewerId, db)
@@ -67,7 +71,7 @@ export async function listDiscussion(
         .from(t)
         .innerJoin(user, eq(user.id, t.authorId))
         .innerJoin(feedbackPost, eq(feedbackPost.id, t.postId))
-        .where(and(eq(t.postId, postId), cursorCondition(t, cursor, 'asc')))
+        .where(and(eq(t.postId, postId), isNull(t.archivedAt), cursorCondition(t, cursor, 'asc')))
         .orderBy(asc(t.createdAt), asc(t.id))
         .limit(limit + 1)
       const page = paginateRows(rows, limit)

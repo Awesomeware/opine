@@ -14,9 +14,9 @@ import type { FeedbackTransaction } from '../common/database.ts'
 export const commentsSinceResponseField = sql<number | null>`(
   select case when max(r.created_at) is null then null else (
     select count(*)::integer from ${feedbackComment} c
-    where c.post_id = ${feedbackPost.id} and c.created_at > max(r.created_at)
+    where c.post_id = ${feedbackPost.id} and c.archived_at is null and c.created_at > max(r.created_at)
       and not exists (select 1 from ${userRole} ur where ur.user_id = c.author_id and ur.role = 'community-manager')
-  ) end from ${feedbackOfficialResponse} r where r.post_id = ${feedbackPost.id}
+  ) end from ${feedbackOfficialResponse} r where r.post_id = ${feedbackPost.id} and r.archived_at is null
 )`
 
 export async function getReview(

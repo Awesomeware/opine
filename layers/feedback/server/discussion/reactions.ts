@@ -1,3 +1,4 @@
+import { lockActorCreations } from '../common/creation-limits.ts'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
@@ -9,12 +10,13 @@ import { participationCountFields } from './counts.ts'
 
 export async function setReaction(actorId: string, postId: string, kind: ReactionKind | null) {
   return getDatabase().transaction(async (transaction) => {
+    await lockActorCreations(transaction, actorId)
     await lockPost(transaction, postId)
     const [previous] = await transaction
-      .select({ kind: feedbackReaction.kind })
+      .select({ kind: feedbackReaction.kind, archivedAt: feedbackReaction.archivedAt })
       .from(feedbackReaction)
       .where(and(eq(feedbackReaction.postId, postId), eq(feedbackReaction.userId, actorId)))
-    const from = previous?.kind ?? null
+    const from = previous?.archivedAt ? null : (previous?.kind ?? null)
     if (from === kind) return { id: postId }
 
     if (kind === null) {
@@ -27,7 +29,7 @@ export async function setReaction(actorId: string, postId: string, kind: Reactio
         .values({ postId, userId: actorId, kind })
         .onConflictDoUpdate({
           target: [feedbackReaction.postId, feedbackReaction.userId],
-          set: { kind, updatedAt: new Date() },
+          set: { kind, archivedAt: null, updatedAt: new Date() },
         })
     }
 
@@ -48,7 +50,7 @@ export async function getReactions(postId: string, viewerId?: string) {
       agree: agreeCount,
       disagree: disagreeCount,
       mine: viewerId
-        ? sql<ReactionKind | null>`(select ${feedbackReaction.kind} from ${feedbackReaction} where ${feedbackReaction.postId} = ${feedbackPost}.id and ${feedbackReaction.userId} = ${viewerId})`
+        ? sql<ReactionKind | null>`(select ${feedbackReaction.kind} from ${feedbackReaction} where ${feedbackReaction.postId} = ${feedbackPost}.id and ${feedbackReaction.userId} = ${viewerId} and ${feedbackReaction.archivedAt} is null)`
         : sql<null>`null`,
     })
     .from(feedbackPost)

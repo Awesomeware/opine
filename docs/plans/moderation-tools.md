@@ -1,6 +1,6 @@
 # Convenient moderation and moderation history
 
-Status: proposed implementation plan; no application behavior is implemented by this document.
+Status: first moderation slice implemented and verified locally; ready for manual review. Remaining scope is tracked below; no deployment is authorized.
 
 ## Outcome and scope
 
@@ -270,22 +270,21 @@ disciplinary target. Hide-all resource actions use each affected resource’s ow
   and write paths for archive visibility; moderation performs no physical content deletion.
   Add archive timestamps to reactions and official responses for ban cleanup, retaining their
   original rows and references. All public projections and shared counts honor these markers.
-- Store current participation restriction in a feedback-owned table keyed by auth's internal
-  user ID, with restriction kind, optional timeout expiry, changed timestamp and a pointer
-  to the last restriction event. Keep a row after clearing restrictions for conflict detection.
+- Store current participation restriction in shared server infrastructure keyed by auth's internal
+  user ID, with restriction kind, optional timeout expiry and a monotonically increasing state version. Keep a row after clearing restrictions for conflict detection.
   Missing rows mean unrestricted. Use constraints to reject invalid kind/expiry combinations.
 - Extend the existing typed `event_log` vocabulary with contribution deletion and restriction
   apply/change/remove/ban/unban events, cleanup summary and reaction/response archival events;
   preserve existing whole-post event names and group cleanup resource events consistently.
-- Add a feedback-owned one-to-one moderation detail record keyed by event ID for private note,
-  optional targeted user, optional source post/comment IDs, and a grouping ID for combined
-  actions. Store restriction before/after facts as typed event metadata. Notes are deliberate
-  moderator-authored records, not copied contribution bodies or arbitrary request snapshots.
-  This extends [event policy](../events.md); do not silently add free text to general event JSON.
-- Mutation, current restriction/tombstone, typed event and private detail commit in the same
-  transaction. Historical counts derive from events, not mutable current restriction rows.
-  Preserve actor/target identity references and human-versus-system attribution under retention.
-- Join legacy moderation events without detail rows; do not reconstruct missing notes, targets
+- Store optional private moderator notes and typed target/source/group identifiers in the
+  moderation event metadata. This uses the existing append-only log without a separate
+  one-to-one detail table. Only private CM projections expose notes; no contribution-body
+  snapshots or complete requests are stored. Shared participation state lives under
+  `server/participation/` so auth role grants and feedback writes remain acyclic.
+- Mutation, current restriction/archive state and typed events commit in the same transaction.
+  Historical counts derive from events, not mutable current restriction rows. Preserve actor
+  and target identity and human-versus-system attribution under retention.
+- Include legacy moderation events without new metadata; do not reconstruct missing notes, targets
   or grouped interventions. Add indexes for actual time/user/post queries and verify query plans.
 
 ### Server and client ownership
@@ -321,12 +320,12 @@ disciplinary target. Hide-all resource actions use each affected resource’s ow
 - Moderation mutations serialize changes to the target user's state, then source post/comment
   when applicable, consistently with existing actor-before-post locking. Serialize delete/edit
   and delete/archive races through existing resource locks. Cleanup acquires multiple resource
-  locks in deterministic post-ID/resource-ID order. Use the last restriction event as
+  locks in deterministic post-ID/resource-ID order. Use the restriction version as
   an expected-state token for moderation only; a stale action gets a conflict and fresh state.
   Do not add request receipts, retry infrastructure or versions to ordinary author edits.
 - A combined deletion/restriction action either completes entirely or changes nothing. Validate
   target, current restriction and post availability inside its explicit transaction. Return the
-  confirmed affected identities, deleted state, restriction and event IDs for immediate UI updates.
+  confirmed affected identities, deleted state, restriction and affected identities for immediate UI updates.
 - Extend existing lock/unlock/archive controls/endpoints with the same optional note.
   Whole-post deletion/archiving also applies directly without a confirmation dialog. Repeating
   an unchanged action does not append a note-only event; standalone note editing is outside scope.
@@ -335,35 +334,35 @@ disciplinary target. Hide-all resource actions use each affected resource’s ow
 
 ### 1. Contracts and canonical scope
 
-- [ ] Update requirements, journeys and the deferred-feature list for this bounded moderation scope.
-- [ ] Document deletion retention, opinion-slot behavior, restriction write coverage, expiry,
+- [x] Update requirements, journeys and the deferred-feature list for this bounded moderation scope.
+- [x] Document deletion retention, opinion-slot behavior, restriction write coverage, expiry,
       privileged-target exclusion, confirmation-free deletion/timeouts, permanent-ban hide-all,
       note privacy and explicit CM archive inspection in owning documents.
-- [ ] Specify typed action requests/results, conflict/error responses, event types and counting rules.
-- [ ] Map every existing comment read/count/edit and participation-write entrypoint before editing.
+- [x] Specify typed action requests/results, conflict/error responses, event types and counting rules.
+- [x] Map every existing comment read/count/edit and participation-write entrypoint before editing.
 
 ### 2. Schema, mutation rules and enforcement
 
-- [ ] Add comment archive timestamp, current restriction and private event-detail schema;
+- [x] Add comment archive timestamp, current restriction and typed moderation-event metadata;
       generate/review migration without deleting existing content.
-- [ ] Implement contribution deletion, restriction apply/change/lift, and atomic combined actions.
-- [ ] Reject privileged restriction targets and enforce the role-grant eligibility invariant
+- [x] Implement contribution deletion, restriction apply/change/lift, and atomic combined actions.
+- [x] Reject privileged restriction targets and enforce the role-grant eligibility invariant
       through administrator API and operator CLI, including concurrent changes.
-- [ ] Implement permanent-ban cleanup, archival markers, grouped events, affected counts and
+- [x] Implement permanent-ban cleanup, archival markers, grouped events, affected counts and
       transaction rollback; update reaction/official-response/inbox projections and review baselines.
-- [ ] Append events and notes in the mutation transaction; support notes on whole-post actions.
-- [ ] Enforce restrictions across every listed participation write, including direct API calls.
-- [ ] Correct feeds, direct links, own-opinion eligibility, shared totals, queue counts and activity.
-- [ ] Expose safe current-viewer restrictions and CM-only target context; preserve role boundaries.
+- [x] Append events and notes in the mutation transaction; support notes on whole-post actions.
+- [x] Enforce restrictions across every listed participation write, including direct API calls.
+- [x] Correct feeds, direct links, own-opinion eligibility, shared totals, queue counts and activity.
+- [x] Expose safe current-viewer restrictions and CM-only target context; preserve role boundaries.
 
 ### 3. Convenient moderation interactions
 
-- [ ] Implement shared contextual menu behavior for contribution and moderator user-row surfaces.
-- [ ] Implement inline optional notes and immediate delete/timeout/reversal actions, timeout
+- [x] Implement shared contextual menu behavior for contribution and moderator user-row surfaces.
+- [x] Implement inline optional notes and immediate delete/timeout/reversal actions, timeout
       presets/custom days and combined selection, without confirmation dialogs.
-- [ ] Implement permanent-ban confirmation with the exact unchecked hide-all checkbox, clear
+- [x] Implement permanent-ban confirmation with the exact unchecked hide-all checkbox, clear
       thread-wide effects, stale-state recovery and confirmed-success handling.
-- [ ] Show private restricted-user guidance and deleted-own-opinion explanation.
+- [x] Show private restricted-user guidance and deleted-own-opinion explanation.
 - [ ] Add Show deleted checkboxes, clear archived labels and read-only inspection with keyboard
       access, pagination, account-change clearing and late-response protection.
 - [ ] Add Storybook states and keyboard/touch/narrow-screen/light/dark coverage.
@@ -371,9 +370,9 @@ disciplinary target. Hide-all resource actions use each affected resource’s ow
 ### 4. History and dashboard
 
 - [ ] Build CM-only paginated event log, grouped interventions and filter/deep-link behavior.
-- [ ] Build snapshot-consistent overview totals, non-zero feedback ranking and user ranking.
+- [x] Build snapshot-consistent overview totals, non-zero feedback ranking and user ranking.
 - [ ] Add count drill-downs, user search, active-restriction filters and inline reversal menus.
-- [ ] Preserve truthful legacy events and private notes; reveal archived sources only through
+- [x] Preserve truthful legacy events and private notes; reveal archived sources only through
       explicit CM inspection and otherwise show unavailable placeholders.
 - [ ] Verify query plans/indexes on representative larger data; avoid per-row requests.
 
@@ -397,7 +396,7 @@ disciplinary target. Hide-all resource actions use each affected resource’s ow
       cross-post comment targeting, privileged-target restrictions, stale state overwrites and private
       metadata leaks. Disambiguate same-name accounts in UI tests.
 - [ ] Race repeated deletions, concurrent restriction changes, edits and archive; verify atomic
-      rollback of combined actions and event/detail consistency with no duplicate no-op events.
+      rollback of combined actions and event/state consistency with no duplicate no-op events.
 - [ ] Verify exact fixture counts for combined actions, timeout changes/expiry, reversals,
       user-only actions, legacy events, archived sources and zero-count active restrictions.
       Verify grouped event filter/page boundaries and that deletion does not replenish quotas.
@@ -410,9 +409,17 @@ disciplinary target. Hide-all resource actions use each affected resource’s ow
 - [ ] Exercise right-click and **…**, keyboard-only immediate deletion/timeout and ban confirmation,
       ensuring deletion/timeouts never prompt for confirmation; verify focus after deletion,
       optional-note preservation, failed refresh and uncertain mutation recovery in browser tests.
-- [ ] Register coverage in existing coherent suites in `tests/suites.ts`; use disposable databases.
-- [ ] Run lint, format, typecheck, unit/integration/E2E, Storybook typecheck/UI, and migration checks
+- [x] Register coverage in existing coherent suites in `tests/suites.ts`; use disposable databases.
+- [x] Run lint, format, typecheck, unit/integration/E2E, Storybook typecheck/UI, and migration checks
       per [verification](../../.agents/skills/opine-verify/SKILL.md). E2E supplies the production build.
+
+### Local manual-review fixtures
+
+- [x] Seed two banned fictional members (Avery with archived content, Casey with content retained),
+      one timed-out member (Jordan), two archived posts and an archived comment with retained text.
+- [x] Provide temporary restricted-account login links through the existing loopback demo helper.
+- [x] Verify reseeding preserves edited content, lifted bans and the original timeout expiry.
+- [x] Prepare a running local review entrypoint and concrete checks after automated validation.
 
 ### 6. Migration, release and closure
 
@@ -447,8 +454,8 @@ storage, moderation, creation/editing and feed/count paths. Incorporated these f
 - Define grouping at event pagination/filter boundaries without adding group-level pagination.
 - Disambiguate equal display names with stable CM-only account references.
 
-No application behavior or implementation tests have been executed for this plan. Product
-defaults remain proposed; implementation review and acceptance tests are still TODOs above.
+This review preceded implementation. The local checkpoint below records the implemented subset;
+unchecked TODOs remain outstanding and do not imply release readiness.
 
 ## Explicitly outside this slice
 
@@ -457,3 +464,60 @@ Discord bans or role synchronization, IP/device bans, content restoration, publi
 badges, standalone official-response deletion, general event-log access and external notifications.
 Permanent-ban hide-all is included for one account; it is not bulk punishment of multiple users.
 Do not treat the dashboard as evidence of misconduct without reading the underlying actions.
+
+## Local implementation checkpoint — 2026-12-19
+
+The first working slice implements archival and restrictions, atomic ban cleanup, staff-target
+exclusion, participation enforcement, private notes/history, fixed all-time/7-day/30-day ranges,
+count drill-downs, feedback/user rankings and reversal menus. A separate CM-only retained-content
+inspector is available from the moderation workspace. The local seed includes two banned fictional
+users, one seven-day timeout, two deleted posts and a deleted comment; reseeding never reapplies a
+lifted restriction or extends the fixture timeout.
+
+Implementation deliberately uses a shared restriction table with a version counter and typed
+metadata on the existing event log. A restrictive target-user foreign key preserves account history.
+The version guards moderator state changes; ordinary author edits keep their existing semantics.
+
+Remaining after this review checkpoint: custom dates, moderator/user search and active-state filters,
+alternate ranking sorts, intervention continuation across filtered pages, direct archived-contribution links and Show
+deleted entrypoints in the review queue. Dedicated Storybook states and broader visual/accessibility,
+large-history query-plan and release verification remain on the checklist. The plan stays open.
+
+Local verification: lint, formatting, full TypeScript checks, 65 unit tests, 105 isolated database
+tests, migration history checks, Storybook typecheck and 58 component-browser tests pass. Database
+coverage includes an existing-data upgrade, retained bodies/identities, rollback, protected-role
+coordination, both concurrent posting/cleanup orders and seed idempotence. Independent backend,
+visibility/UI and fixture review findings were addressed. Initial browser testing caught a confirmed
+Discussion comment disappearing after failed follow-up reads; the fix preserves confirmed content
+unless moderation or a 404 establishes deletion. The corrected suite passes all 79 browser journeys, including local demo and application/database
+restart. The restart test now clears incidental authentication rate-limit buckets from prior rapid
+loopback test traffic; production limits and saved content/session/cooldown assertions are unchanged.
+
+The local Compose database received the additive migration and four new fixture posts without a
+reset. Local readiness returns OK. Desktop and 375px workspace screenshots were inspected; the
+narrow layout has no horizontal overflow. Hosted behavior and the remaining plan scope are unverified.
+
+### Manual review for this checkpoint
+
+Start with the temporary manager login printed by `pnpm db:seed --local`, then open
+`http://localhost:3000/feedback/moderation`. The development app must also be running.
+
+1. Review Avery (banned, content hidden), Casey (banned, content retained), and Jordan (timed out).
+   Compare their action/timeout/ban counts and click a count to filter the event log.
+2. Right-click a user row or use **…** to unban Casey or remove Jordan's timeout. Check that the
+   current state changes while the historical counts and events remain.
+3. Enable **Show deleted** and inspect Avery's deleted posts and comment. Disable it again and
+   confirm retained text disappears. Ordinary public links should still report deleted posts
+   unavailable, even when signed in as Morgan.
+4. Open ordinary feedback, right-click an opinion/comment or use **…**, add an optional private
+   note via options, and delete or timeout its author. There should be no confirmation dialog;
+   deleting one contribution should preserve neighboring contributions.
+5. Try a permanent ban. Confirm that the hide-all checkbox starts unchecked and Cancel changes
+   nothing. Try both retaining content and hiding it; unban afterward and verify hidden content
+   remains hidden. Staff contributions allow deletion but have no timeout/ban options.
+6. Use a separate browser profile with the printed Avery/Casey/Jordan login links to check the
+   private restriction explanation and blocked contribution controls. Reading and following
+   remain available; lifting a restriction should allow participation after refresh.
+
+Local actions persist. Repeating the seed command creates fresh login links without restoring
+lifted restrictions, extending the timeout, or replacing edited/deleted fixture content.

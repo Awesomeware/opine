@@ -4,11 +4,32 @@ import type { getDatabase } from '../db/index.ts'
 import { eventLog } from './schema.ts'
 
 type Transaction = Parameters<Parameters<ReturnType<typeof getDatabase>['transaction']>[0]>[0]
-type PostDetails = { postId: string }
+type ModerationDetails = {
+  interventionId?: string
+  targetUserId?: string
+  note?: string
+  postId?: string
+  commentId?: string
+  responseId?: string
+  from?: string | null
+  to?: string | null
+  expiresAt?: string | null
+  hidden?: { posts: number; comments: number; reactions: number; responses: number }
+}
+type PostDetails = { postId: string; note?: string; interventionId?: string; targetUserId?: string }
 type CommentDetails = PostDetails & { commentId: string }
 type Reaction = 'agree' | 'disagree' | null
 
 type EventDetails = {
+  'comment.archived': ModerationDetails
+  'reaction.archived': ModerationDetails
+  'official_response.archived': ModerationDetails
+  'user.timed_out': ModerationDetails
+  'user.timeout_changed': ModerationDetails
+  'user.timeout_removed': ModerationDetails
+  'user.banned': ModerationDetails
+  'user.unbanned': ModerationDetails
+  'user.contributions_hidden': ModerationDetails
   'post.created': PostDetails
   'post.edited': PostDetails & { changedFields: string[] }
   'post.locked': PostDetails
@@ -42,5 +63,6 @@ export async function appendEvent(transaction: Transaction, event: ApplicationEv
     eventType: event.type,
     actorId: event.actorId,
     details: event.details,
+    targetUserId: 'targetUserId' in event.details ? event.details.targetUserId : null,
   })
 }

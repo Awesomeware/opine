@@ -98,3 +98,16 @@ This authorization applies only to the old prototype records. Once new feedback 
 Migration `0018_opinions_and_discussion.sql` refuses to run while comments exist. It replaces the old contribution enum, makes comment type required, and adds a partial unique index for one opinion per member/post. It never silently deletes or converts existing comments. The user has accepted discarding prototype data for this change; no automatic reset runs at startup or deployment.
 
 For the explicitly targeted disposable prototype installation, follow the stop/drain, target verification and `pnpm db:reset --confirm <database-name>` procedure in [Classification prototype cutover](#classification-prototype-cutover). Reset clears application rows before migration and reinstalls the topic catalog; optionally seed the revised examples afterward. Use the matching application/schema pair, discard old sessions/open forms, and re-establish required roles. Verify author Discussion, another member's single editable opinion, official history and readiness before reopening traffic. Hosted reset and deployment are separate operational actions; local tests use only disposable suite databases.
+
+## Moderation retention upgrade
+
+Migration `0019_moderation_tools.sql` preserves existing rows and adds nullable contribution
+archive timestamps, current posting restrictions and retained moderation-target references.
+Existing contributions remain visible and existing users remain unrestricted. It requires no reset.
+
+Schema compatibility alone is insufficient for release: old application code ignores the new
+restriction and archive state. Before deploying, compare against the revision actually live and
+follow the [maintenance procedure](render.md#breaking-change-releases) when old readers/writers
+could overlap enabled moderation. Do not roll back to code that exposes archived content or lets
+restricted accounts contribute. Keep traffic blocked until a compatible enforcing version is
+verified. Local migration and fixture setup do not authorize a hosted rollout.

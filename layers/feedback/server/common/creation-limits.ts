@@ -1,11 +1,12 @@
 import { and, count, eq, gte } from 'drizzle-orm'
+import { getPostingRestriction } from '../../../../server/participation/restrictions.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { feedbackComment, feedbackOfficialResponse } from '../schema.ts'
 import { FeedbackWriteError } from './errors.ts'
 import { positiveInteger } from './config.ts'
 import type { FeedbackTransaction } from './database.ts'
 
-// Serialize creation limits for an actor; NO KEY UPDATE permits notification fanout.
+// Serialize author writes, creation limits and moderation cleanup; NO KEY UPDATE permits notification fanout.
 export async function lockActorCreations(transaction: FeedbackTransaction, actorId: string) {
   const [actor] = await transaction
     .select({ id: user.id })
@@ -13,6 +14,14 @@ export async function lockActorCreations(transaction: FeedbackTransaction, actor
     .where(eq(user.id, actorId))
     .for('no key update')
   if (!actor) throw new FeedbackWriteError(401, 'Sign in to participate.')
+  const { restriction } = await getPostingRestriction(transaction, actorId)
+  if (restriction)
+    throw new FeedbackWriteError(
+      403,
+      restriction.kind === 'ban'
+        ? 'Your account cannot post on Opine.'
+        : `Your account cannot post until ${restriction.expiresAt}.`,
+    )
 }
 
 export async function enforceContributionLimit(

@@ -8,19 +8,19 @@ import { FeedbackWriteError } from '../common/errors.ts'
 export function participationCountFields() {
   return {
     opinionCount:
-      sql<number>`(select count(*) from ${feedbackComment} where ${feedbackComment.postId} = ${feedbackPost}.id and ${feedbackComment.type} <> 'discussion')`.mapWith(
+      sql<number>`(select count(*) from ${feedbackComment} where ${feedbackComment.postId} = ${feedbackPost}.id and ${feedbackComment.archivedAt} is null and ${feedbackComment.type} <> 'discussion')`.mapWith(
         Number,
       ),
     discussionCount:
-      sql<number>`(select count(*) from ${feedbackComment} where ${feedbackComment.postId} = ${feedbackPost}.id and ${feedbackComment.type} = 'discussion')`.mapWith(
+      sql<number>`(select count(*) from ${feedbackComment} where ${feedbackComment.postId} = ${feedbackPost}.id and ${feedbackComment.archivedAt} is null and ${feedbackComment.type} = 'discussion')`.mapWith(
         Number,
       ),
     agreeCount:
-      sql<number>`(select count(*) from ${feedbackReaction} where ${feedbackReaction.postId} = ${feedbackPost}.id and ${feedbackReaction.kind} = 'agree')`.mapWith(
+      sql<number>`(select count(*) from ${feedbackReaction} where ${feedbackReaction.postId} = ${feedbackPost}.id and ${feedbackReaction.archivedAt} is null and ${feedbackReaction.kind} = 'agree')`.mapWith(
         Number,
       ),
     disagreeCount:
-      sql<number>`(select count(*) from ${feedbackReaction} where ${feedbackReaction.postId} = ${feedbackPost}.id and ${feedbackReaction.kind} = 'disagree')`.mapWith(
+      sql<number>`(select count(*) from ${feedbackReaction} where ${feedbackReaction.postId} = ${feedbackPost}.id and ${feedbackReaction.archivedAt} is null and ${feedbackReaction.kind} = 'disagree')`.mapWith(
         Number,
       ),
   }

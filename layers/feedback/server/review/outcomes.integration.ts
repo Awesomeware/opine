@@ -464,7 +464,12 @@ test('official history uses one snapshot when publication commits after the post
     assert.deepEqual(await pending, {
       entries: [],
       nextCursor: null,
-      participation: { canOpine: false, isPostAuthor: false, ownOpinion: null },
+      participation: {
+        canOpine: false,
+        isPostAuthor: false,
+        ownOpinion: null,
+        hasArchivedOpinion: false,
+      },
     })
     const nextRead = await listDiscussion(post.id, { type: 'team', limit: 1 })
     assert.equal(nextRead.entries[0]?.kind, 'response')

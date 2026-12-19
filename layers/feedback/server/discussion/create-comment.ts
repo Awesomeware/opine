@@ -20,7 +20,7 @@ export async function createComment(actorId: string, postId: string, input: Comm
         )
       }
       const [existing] = await transaction
-        .select({ id: feedbackComment.id })
+        .select({ id: feedbackComment.id, archivedAt: feedbackComment.archivedAt })
         .from(feedbackComment)
         .where(
           and(
@@ -32,7 +32,9 @@ export async function createComment(actorId: string, postId: string, input: Comm
       if (existing) {
         throw new FeedbackWriteError(
           409,
-          'You already have an opinion on this feedback. Edit your opinion instead.',
+          existing.archivedAt
+            ? 'Your opinion was deleted by a moderator. You can still join Discussion unless restricted.'
+            : 'You already have an opinion on this feedback. Edit your opinion instead.',
         )
       }
     }
