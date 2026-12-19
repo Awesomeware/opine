@@ -336,3 +336,183 @@ for (const first of ['write', 'cleanup'] as const) {
     }
   })
 }
+
+test('user ranking filters and literal searches apply before paging, with effective current restrictions', async () => {
+  const database = getDatabase()
+  const alpha = (await createMember({ name: 'Workspace Alpha%' })).user.id
+  const beta = (await createMember({ name: 'Workspace Beta_' })).user.id
+  const gamma = (await createMember({ name: 'Workspace Gamma' })).user.id
+  const delta = (await createMember({ name: 'Workspace Delta' })).user.id
+  const zeta = (await createMember({ name: 'Workspace Zeta' })).user.id
+  const histories = [
+    {
+      id: alpha,
+      actions: [
+        'user.timed_out',
+        'user.timeout_changed',
+        'user.timeout_removed',
+        'comment.archived',
+      ],
+    },
+    { id: beta, actions: ['user.banned', 'user.banned', 'user.banned'] },
+    { id: gamma, actions: ['user.timed_out', 'user.timeout_changed'] },
+    { id: delta, actions: ['user.timeout_removed'] },
+  ]
+  await database.insert(eventLog).values(
+    histories.flatMap(({ id, actions }) =>
+      actions.map((eventType) => ({
+        eventType,
+        actorId: null,
+        targetUserId: id,
+        details: { targetUserId: id },
+      })),
+    ),
+  )
+  await database.insert(eventLog).values({
+    eventType: 'user.banned',
+    targetUserId: zeta,
+    createdAt: new Date(Date.now() - 90 * 86400000),
+    details: { targetUserId: zeta },
+  })
+  await database.insert(postingRestriction).values([
+    { userId: alpha, kind: 'timeout', expiresAt: new Date(Date.now() - 86400000) },
+    { userId: beta, kind: 'ban' },
+    { userId: gamma, kind: 'timeout', expiresAt: new Date(Date.now() + 86400000) },
+    { userId: delta, kind: null },
+    { userId: zeta, kind: 'ban' },
+  ])
+  const overview = (query: Record<string, string>) =>
+    getModerationOverview(parseModerationQuery({ days: '7', userQuery: 'Workspace', ...query }))
+  const first = await overview({ limit: '1' })
+  assert.deepEqual(
+    first.users.map((row) => row.userId),
+    [alpha],
+  )
+  assert.equal(first.nextUserOffset, 1)
+  assert.deepEqual(
+    (await overview({ limit: '1', userOffset: '1' })).users.map((row) => row.userId),
+    [beta],
+  )
+  assert.deepEqual(
+    (await overview({ userQuery: '  zEtA ', limit: '1' })).users.map((row) => [
+      row.userId,
+      row.totalActions,
+      row.restriction?.kind,
+    ]),
+    [[zeta, 0, 'ban']],
+  )
+  assert.deepEqual(
+    (await overview({ userQuery: alpha.toUpperCase(), limit: '1' })).users.map((row) => row.userId),
+    [alpha],
+  )
+  assert.deepEqual(
+    (await overview({ userQuery: '%' })).users.map((row) => row.userId),
+    [alpha],
+  )
+  assert.deepEqual(
+    (await overview({ userQuery: '_' })).users.map((row) => row.userId),
+    [beta],
+  )
+  assert.deepEqual(
+    (await overview({ restriction: 'timeout', limit: '1' })).users.map((row) => row.userId),
+    [gamma],
+  )
+  assert.deepEqual(
+    (await overview({ restriction: 'none' })).users.map((row) => [row.userId, row.restriction]),
+    [
+      [alpha, null],
+      [delta, null],
+    ],
+  )
+  assert.deepEqual(
+    (await overview({ restriction: 'ban', limit: '1', userOffset: '1' })).users.map(
+      (row) => row.userId,
+    ),
+    [zeta],
+  )
+  const timeoutOrder = [alpha, gamma].sort()
+  assert.deepEqual(
+    (await overview({ userSort: 'timeouts', limit: '1' })).users.map((row) => row.userId),
+    timeoutOrder.slice(0, 1),
+  )
+  assert.deepEqual(
+    (await overview({ userSort: 'timeouts', limit: '1', userOffset: '1' })).users.map(
+      (row) => row.userId,
+    ),
+    timeoutOrder.slice(1),
+  )
+  assert.deepEqual(
+    (await overview({ userSort: 'bans', limit: '1' })).users.map((row) => row.userId),
+    [beta],
+  )
+  assert.deepEqual(
+    (await overview({ targetUserId: zeta })).users.map((row) => row.userId),
+    [zeta],
+  )
+  assert.deepEqual(
+    (await overview({ action: 'user.timeout_changed' })).users.find((row) => row.userId === alpha)
+      ?.totalActions,
+    1,
+  )
+})
+
+test('feedback title search filters before paging and cannot match archived titles without Show deleted', async () => {
+  const database = getDatabase()
+  const author = (await createMember()).user.id
+  const primary = await createFeedbackPost({ authorId: author, title: 'Workspace public_ first' })
+  const secondary = await createFeedbackPost({
+    authorId: author,
+    title: 'Workspace public% second',
+  })
+  const archived = await createFeedbackPost({
+    authorId: author,
+    title: 'Workspace Secret hidden',
+    archivedAt: new Date(),
+  })
+  await createFeedbackPost({ authorId: author, title: 'Workspace public with no actions' })
+  for (const [post, count] of [
+    [primary, 3],
+    [archived, 2],
+    [secondary, 1],
+  ] as const) {
+    await database.insert(eventLog).values(
+      Array.from({ length: count }, () => ({
+        eventType: 'post.locked',
+        details: { postId: post.id },
+      })),
+    )
+  }
+  const overview = (query: Record<string, string>) =>
+    getModerationOverview(parseModerationQuery(query))
+  const first = await overview({ feedbackQuery: '  PUBLIC ', limit: '1' })
+  assert.deepEqual(
+    first.feedback.map((row) => row.postId),
+    [primary.id],
+  )
+  assert.equal(first.nextFeedbackOffset, 1)
+  const second = await overview({ feedbackQuery: 'public', limit: '1', feedbackOffset: '1' })
+  assert.deepEqual(
+    second.feedback.map((row) => row.postId),
+    [secondary.id],
+  )
+  assert.equal(second.nextFeedbackOffset, null)
+  assert.deepEqual(
+    (await overview({ feedbackQuery: '%' })).feedback.map((row) => row.postId),
+    [secondary.id],
+  )
+  assert.deepEqual(
+    (await overview({ feedbackQuery: '_' })).feedback.map((row) => row.postId),
+    [primary.id],
+  )
+  assert.deepEqual((await overview({ feedbackQuery: 'secret' })).feedback, [])
+  assert.deepEqual(
+    (await overview({ feedbackQuery: 'secret', showDeleted: 'true' })).feedback.map((row) => [
+      row.postId,
+      row.title,
+      row.archived,
+    ]),
+    [[archived.id, archived.title, true]],
+  )
+  assert.equal((await overview({})).feedback.find((row) => row.postId === archived.id)?.title, null)
+  assert.deepEqual((await overview({ feedbackQuery: 'no actions' })).feedback, [])
+})

@@ -94,8 +94,15 @@ Hidden official responses disappear from indicators, history and inbox counts; t
 response becomes the review baseline, or no baseline if none remain. Cleanup does not notify
 followers. Explicit new reactions after unban can replace an archived reaction; unban alone cannot.
 
-The CM-only **Moderation** workspace provides action counts by feedback and targeted user, private
-history, restriction reversal and a read-only content inspector. **Show deleted** is off by default;
+The CM-only **Moderation** workspace has three tabs: **Users** (default), **Feedback** and
+**Event log**. Only the active panel is shown. Compact tables provide action counts, current
+restrictions, private history and row menus. User search matches literal name/account text;
+status filters use current effective restrictions, and Actions/Timeouts/Bans headers select
+count-descending order with a stable account-ID tie-breaker. Feedback search matches permitted
+titles. Filters apply before pagination. Event log offers action filtering and count drill-downs;
+private notes expand within a row. Each table has bounded pages. The URL retains the active tab.
+
+Read-only retained-content inspection opens on demand from Feedback. **Show deleted** is off by default;
 turning it on reveals retained content through separate authorized endpoints, never public APIs.
 Account changes or switching it off invalidate pending reads and clear archived content. A parent
 archive keeps all children private. Inspection changes no content, labels or notifications.
@@ -104,8 +111,8 @@ Each changed resource or restriction produces a typed event, grouped by interven
 summaries are not additional counted actions, and already-archived rows/no-op requests are not
 counted again. Timeout changes count toward timeout totals; automatic expiry does not. Reversals
 remain visible as separate actions. Counts describe moderation operations, not severity or a user
-reputation score. Notes are private and excluded from public responses. Advanced workspace filters
-and presentation refinements remain tracked in the [implementation plan](plans/moderation-tools.md).
+reputation score. Notes are private and excluded from public responses. Remaining workspace filters
+and inspection entrypoints remain tracked in the [implementation plan](plans/moderation-tools.md).
 
 ## Topics and intent
 

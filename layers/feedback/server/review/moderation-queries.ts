@@ -37,6 +37,10 @@ export type ModerationQuery = {
   limit: number
   feedbackOffset: number
   userOffset: number
+  userQuery: string
+  restriction: 'all' | 'none' | 'timeout' | 'ban'
+  userSort: 'actions' | 'timeouts' | 'bans'
+  feedbackQuery: string
 }
 export function parseModerationQuery(input: unknown): ModerationQuery {
   if (!input || typeof input !== 'object' || Array.isArray(input))
@@ -52,6 +56,10 @@ export function parseModerationQuery(input: unknown): ModerationQuery {
     'limit',
     'feedbackOffset',
     'userOffset',
+    'userQuery',
+    'restriction',
+    'userSort',
+    'feedbackQuery',
   ]
   if (
     Object.entries(query).some(
@@ -75,6 +83,22 @@ export function parseModerationQuery(input: unknown): ModerationQuery {
     !moderationEventTypes.includes(query.action as (typeof moderationEventTypes)[number])
   )
     throw new Error('Invalid action filter.')
+  if (
+    query.restriction !== undefined &&
+    !['all', 'none', 'timeout', 'ban'].includes(String(query.restriction))
+  )
+    throw new Error('Invalid restriction filter.')
+  if (
+    query.userSort !== undefined &&
+    !['actions', 'timeouts', 'bans'].includes(String(query.userSort))
+  )
+    throw new Error('Invalid user ranking.')
+  const search = (value: unknown) => {
+    const text = typeof value === 'string' ? value.trim() : ''
+    if (text.length > 200 || text.includes('\0'))
+      throw new Error('Search must be at most 200 characters.')
+    return text
+  }
   const offset = (value: unknown) => {
     if (value === undefined) return 0
     if (!/^\d+$/.test(String(value)) || Number(value) > 1000000)
@@ -93,6 +117,10 @@ export function parseModerationQuery(input: unknown): ModerationQuery {
     }),
     feedbackOffset: offset(query.feedbackOffset),
     userOffset: offset(query.userOffset),
+    userQuery: search(query.userQuery),
+    restriction: (query.restriction ?? 'all') as ModerationQuery['restriction'],
+    userSort: (query.userSort ?? 'actions') as ModerationQuery['userSort'],
+    feedbackQuery: search(query.feedbackQuery),
   }
 }
 function eventFilter(query: ModerationQuery) {
@@ -196,7 +224,15 @@ export async function getModerationOverview(query: ModerationQuery): Promise<Mod
             query.showDeleted ? undefined : sql`${feedbackPost.archivedAt} is null`,
           ),
         )
-        .where(and(counted, sql`${eventLog.details}->>'postId' is not null`))
+        .where(
+          and(
+            counted,
+            sql`${eventLog.details}->>'postId' is not null`,
+            query.feedbackQuery
+              ? sql`strpos(lower(${feedbackPost.title}), lower(${query.feedbackQuery})) > 0`
+              : undefined,
+          ),
+        )
         .groupBy(
           sql`${eventLog.details}->>'postId'`,
           feedbackPost.title,
@@ -206,6 +242,19 @@ export async function getModerationOverview(query: ModerationQuery): Promise<Mod
         .orderBy(sql`count(*) desc`, sql`${eventLog.details}->>'postId' asc`)
         .limit(query.limit + 1)
         .offset(query.feedbackOffset)
+      const effectiveRestriction = sql`case when r.kind = 'ban' or r.expires_at > now() then r.kind else null end`
+      const userRanking =
+        query.userSort === 'timeouts'
+          ? sql`coalesce(a.timeouts, 0)`
+          : query.userSort === 'bans'
+            ? sql`coalesce(a.bans, 0)`
+            : sql`coalesce(a.total, 0)`
+      const restrictionFilter =
+        query.restriction === 'all'
+          ? sql``
+          : query.restriction === 'none'
+            ? sql`and ${effectiveRestriction} is null`
+            : sql`and ${effectiveRestriction} = ${query.restriction}`
       const userRows = await transaction.execute<{
         userId: string
         name: string
@@ -224,11 +273,13 @@ export async function getModerationOverview(query: ModerationQuery): Promise<Mod
         from ${eventLog} where ${counted} and ${eventLog.targetUserId} is not null group by 1
       )
       select u.id as "userId", u.name, exists(select 1 from ${userRole} where user_id = u.id) as protected,
-        coalesce(r.version, 0)::int as version, case when r.kind = 'ban' or r.expires_at > now() then r.kind else null end as kind, r.expires_at as "expiresAt", coalesce(a.total, 0)::int as "totalActions", coalesce(a.timeouts, 0)::int as "timeoutCount", coalesce(a.bans, 0)::int as "banCount"
+        coalesce(r.version, 0)::int as version, ${effectiveRestriction} as kind, r.expires_at as "expiresAt", coalesce(a.total, 0)::int as "totalActions", coalesce(a.timeouts, 0)::int as "timeoutCount", coalesce(a.bans, 0)::int as "banCount"
       from ${user} u left join actions a on a.user_id = u.id left join posting_restriction r on r.user_id = u.id
       where (a.user_id is not null or r.kind = 'ban' or (r.kind = 'timeout' and r.expires_at > now()))
       ${query.targetUserId ? sql`and u.id = ${query.targetUserId}` : sql``}
-      order by coalesce(a.total, 0) desc, u.id asc limit ${query.limit + 1} offset ${query.userOffset}
+      ${query.userQuery ? sql`and (strpos(lower(u.name), lower(${query.userQuery})) > 0 or strpos(lower(u.id), lower(${query.userQuery})) > 0)` : sql``}
+      ${restrictionFilter}
+      order by ${userRanking} desc, u.id asc limit ${query.limit + 1} offset ${query.userOffset}
     `)
       const users = userRows.rows.slice(0, query.limit).map(({ kind, expiresAt, ...row }) => ({
         ...row,

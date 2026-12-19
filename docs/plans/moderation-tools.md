@@ -235,8 +235,8 @@ URLs carry identifiers and filters, never moderator notes.
 ## Counting contract
 
 One successfully changed domain action equals one event and one moderation-action count.
-Delete plus timeout therefore counts as **two actions**, grouped as one intervention. Keep
-that explanation visible in the dashboard. No-op requests, rejected requests and automatic
+Delete plus timeout therefore counts as **two actions**, grouped as one intervention.
+The workspace shows compact counts without an explanatory paragraph. No-op requests, rejected requests and automatic
 timeout expiry produce neither events nor counts.
 
 For permanent-ban cleanup, each newly archived post, comment, reaction or official response
@@ -371,7 +371,7 @@ disciplinary target. Hide-all resource actions use each affected resource’s ow
 
 - [ ] Build CM-only paginated event log, grouped interventions and filter/deep-link behavior.
 - [x] Build snapshot-consistent overview totals, non-zero feedback ranking and user ranking.
-- [ ] Add count drill-downs, user search, active-restriction filters and inline reversal menus.
+- [x] Add count drill-downs, user search, active-restriction filters and inline reversal menus.
 - [x] Preserve truthful legacy events and private notes; reveal archived sources only through
       explicit CM inspection and otherwise show unavailable placeholders.
 - [ ] Verify query plans/indexes on representative larger data; avoid per-row requests.
@@ -478,9 +478,9 @@ Implementation deliberately uses a shared restriction table with a version count
 metadata on the existing event log. A restrictive target-user foreign key preserves account history.
 The version guards moderator state changes; ordinary author edits keep their existing semantics.
 
-Remaining after this review checkpoint: custom dates, moderator/user search and active-state filters,
-alternate ranking sorts, intervention continuation across filtered pages, direct archived-contribution links and Show
-deleted entrypoints in the review queue. Dedicated Storybook states and broader visual/accessibility,
+Remaining after this review checkpoint: custom dates, moderator filters, intervention continuation
+across filtered pages, direct archived-contribution links and Show
+deleted entrypoints in the review queue. Broader moderation-menu visual/accessibility,
 large-history query-plan and release verification remain on the checklist. The plan stays open.
 
 Local verification: lint, formatting, full TypeScript checks, 65 unit tests, 105 isolated database
@@ -506,7 +506,7 @@ Start with the temporary manager login printed by `pnpm db:seed --local`, then o
    Compare their action/timeout/ban counts and click a count to filter the event log.
 2. Right-click a user row or use **…** to unban Casey or remove Jordan's timeout. Check that the
    current state changes while the historical counts and events remain.
-3. Enable **Show deleted** and inspect Avery's deleted posts and comment. Disable it again and
+3. Open **Feedback**, enable **Show deleted**, and use a row's **Inspect** action to read Avery's deleted posts and comment. Disable it again and
    confirm retained text disappears. Ordinary public links should still report deleted posts
    unavailable, even when signed in as Morgan.
 4. Open ordinary feedback, right-click an opinion/comment or use **…**, add an optional private
@@ -521,3 +521,51 @@ Start with the temporary manager login printed by `pnpm db:seed --local`, then o
 
 Local actions persist. Repeating the seed command creates fresh login links without restoring
 lifted restrictions, extending the timeout, or replacing edited/deleted fixture content.
+
+## Moderation workspace redesign — 2026-12-19
+
+Requested: remove explanatory slogans and the descriptor after the action total; replace the
+stacked sections with one active tab: Users, Feedback, Event log. Users is the default.
+Use compact semantic tables with aligned numeric columns, readable headers, restrained status
+labels and consistent row actions. Preserve optional notes, archive inspection and restriction
+reversal behavior. Keep the existing app palette and avoid new dependencies or schema changes.
+
+- Users: server-side literal name/account search, current restriction filter, sortable total,
+  timeout and ban counts; bounded paging. Include active restrictions with zero selected-period
+  events, preserving existing ranking semantics.
+- Feedback: server-side title search over permitted titles, non-zero action rows, bounded paging,
+  action-count drill-down to Event log. Show deleted remains explicit for archive titles/inspection.
+- Event log: compact chronological table with action filter, targeted feedback/user drill-downs,
+  actor, date, source and expandable private notes; bounded paging rather than an ever-growing list.
+- Tabs use tablist/tab/tabpanel semantics, arrow/Home/End keyboard navigation and a visible focus
+  state. URL stores the active tab; filters remain in-memory unless explicitly represented there.
+  Only the active panel is rendered. Switching tabs or filters invalidates pending reads.
+- Small screens scroll the table within its labelled container, without page-level overflow.
+  Menus remain usable at the edges; private content clears when Show deleted is disabled or
+  access changes. Confirmed mutation state remains distinct from failed refreshes.
+- Cover server filter/sort/pagination behavior and browser tab/keyboard/search/status/drill-down/
+  archive workflows. Inspect desktop and narrow layouts in light/dark palettes.
+
+Design review: filtering must happen before pagination; filtering a page in the browser would
+miss accounts and misrepresent results. Archived-title searching must obey Show deleted to avoid
+revealing hidden titles through matches. Retain the existing CM authorization and separate
+inspection endpoints; this redesign needs no new permissions, tables or migrations.
+
+Implementation review: preserved confirmed restriction changes and their saved status when a
+follow-up read fails. Sorting keeps headers mounted without moving focus after delayed responses;
+count drill-downs focus the destination tab, and closing inspection restores its opener. Event
+disclosures retain the full intervention reference so related cleanup actions remain identifiable.
+The first browser run found an unban assertion matching the filter option and ambiguous select
+labelling. The assertion now scopes the affected row; explicit labels name the filter controls.
+
+The local review now starts on Users. Try name/account search, current-status filters and sorting
+the numeric headers. Open a count to view its events, then switch to Feedback and enable Show
+deleted to inspect retained content. Tables use bounded pages and sticky headers; long notes stay
+collapsed until opened. Desktop light/dark and narrow screenshots were inspected, with no
+page-level horizontal overflow.
+
+Redesign verification: lint, formatting, application/test and Storybook typechecks pass, along
+with 67 unit tests, 107 isolated database tests, 80 application browser journeys (including
+demo login and restart), and 64 component browser checks. The browser command includes the
+production build. Corrected browser failures and the delayed-sort focus regression pass on the
+final rerun. Local Markdown links were checked. No schema or deployment changes were made.

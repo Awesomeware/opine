@@ -64,6 +64,12 @@ The [restoration evidence](deployment.md#restoration-evidence) also records a su
 
 ## Current coverage
 
+- Moderation workspace checks cover literal server-side user/title filters before pagination,
+  effective restriction status, count ranking and archived-title privacy. Browser journeys exercise
+  the three tabs, keyboard navigation, count drill-downs, paging and retained-content inspection.
+  Pure table stories cover dense rows, long identities, sorting, private-note disclosures, empty
+  states and narrow layouts in light/dark palettes.
+
 - Dashboard analytics uses the existing feedback integration and application browser suites. Coverage checks exact named-subject and bug-bucket drilldowns, whitespace/case normalization, class combinations, UTC boundaries, pagination, edits and archive exclusion, public-only projections, either privileged role and revocation, URL history, retry and superseded responses. Storybook uses the production metric/chart/dashboard components and covers empty/error states, keyboard focus through loading and narrow layouts.
 
 - Topic classification is covered within the existing feedback integration and application browser suites: catalog authorization, case-insensitive names, guarded prototype reset, required primary/intent, disabled assignments, atomic edits, ephemeral forms, catalog outages, lost replies, and persistence after restart. Reset/seed checks cover default topics and preservation of removed example assignments.

@@ -1,0 +1,123 @@
+.table-scroll {
+  overflow: auto;
+  max-height: min(65vh, 48rem);
+  max-width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 650px;
+  font-size: 0.85rem;
+  text-align: left;
+}
+th,
+td {
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+tbody th {
+  font-weight: var(--font-weight-normal);
+}
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sort-button,
+.count-link {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0.2rem 0;
+  cursor: pointer;
+  font: inherit;
+}
+.count-link {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.identity strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.identity {
+  max-width: 15rem;
+}
+small {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  font-weight: var(--font-weight-normal);
+}
+.identity small {
+  max-width: 15rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.status {
+  display: inline-block;
+  font-size: 0.78rem;
+}
+.status.ban,
+.status.timeout {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  padding: 0.1rem 0.4rem;
+}
+.menu-cell {
+  width: 2.5rem;
+}
+.feedback-title {
+  min-width: 11rem;
+  max-width: 24rem;
+  overflow-wrap: anywhere;
+}
+.event-table {
+  min-width: 860px;
+}
+.event-table td {
+  max-width: 18rem;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.event-details {
+  min-width: 12rem;
+  max-width: 24rem;
+}
+.event-details p {
+  margin: 0.4rem 0;
+  overflow-wrap: anywhere;
+}
+.note {
+  white-space: pre-wrap;
+}
+.empty {
+  text-align: center;
+  padding: 1.5rem;
+  color: var(--color-text-muted);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

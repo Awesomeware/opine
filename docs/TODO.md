@@ -7,12 +7,14 @@
       CM/admin targets cannot be restricted; deletion and timeouts need no confirmation.
 - [x] Add a CM-only moderation workspace with paginated history, action counts by feedback/user,
       and explicit **Show deleted** inspection of retained content.
+- [x] Organize Users, Feedback and Event log into compact tables on separate tabs, with
+      server-side search/status filters, sortable user counts and on-demand inspection.
 - [x] Add local-only fictional banned/timed-out members, archived posts/comments, and temporary
       demo login links. Reseeding preserves subsequent moderation changes.
 - [x] Pass automated verification: lint/format/types/build, unit/database/application/component
       tests, migration preservation and restart checks. See the plan for evidence and fixed failures.
-- [ ] Complete the user's local manual review.
-- [ ] Finish advanced history/ranking filters, intervention grouping, inspection entrypoints in
+- [ ] Complete the user's local manual review, including the compact three-tab table redesign.
+- [ ] Finish custom date/moderator filters, intervention grouping, inspection entrypoints in
       the review queue, and remaining coverage in the [implementation plan](plans/moderation-tools.md).
 - [ ] Verify and authorize a deployment separately; old application versions cannot enforce the
       new restrictions or hide archived contributions.

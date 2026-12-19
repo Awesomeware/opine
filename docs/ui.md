@@ -185,7 +185,7 @@ Use native HTML first. Follow the [W3C page structure](https://www.w3.org/WAI/tu
 - Use explicit labels, native `required` attributes, and `fieldset`/`legend` for related choices. Associate help and errors through `aria-describedby`; set `aria-invalid` when validation fails. Keep entered values after validation errors and focus the error summary or invalid field. Custom validation forms use `novalidate` so the application can present its complete error summary.
 - Keep native keyboard behavior and visible focus. Do not add positive `tabindex` values. Open inline editors at their primary input and return focus when they close. If a refreshed list removes the focused row, move focus to a stable nearby heading or filter. `Button` and `Notice` expose `focus()` for this purpose; components own focus, not API composables.
 - On a pathname change, focus the new main content after rendering. The main container is a navigation target without a page-sized outline; controls, skip links and error summaries retain visible focus. Query/filter changes retain focus on the initiating control. Keep `NuxtRouteAnnouncer` for page-title announcements; it does not move focus. See [Nuxt accessibility](https://nuxt.com/docs/4.x/guide/best-practices/accessibility).
-- Prefer native `details`/`summary` for disclosures. Custom disclosure buttons expose `aria-expanded` and `aria-controls`. The archive confirmation is inline content, not a modal dialog: preserve normal tab order and return focus on cancellation.
+- Prefer native `details`/`summary` for disclosures. Custom disclosure buttons expose `aria-expanded` and `aria-controls`. Permanent bans use a confirmation dialog with focus restoration on cancellation; deletion and timeouts apply without a confirmation dialog.
 - Use `role="status"` for concise asynchronous progress/results and `role="alert"` for errors requiring attention. Do not make whole discussions live regions. Keep visual labels for status, official responses and selected actions; color and decorative icons alone cannot convey those states. Filter/reaction buttons use `aria-pressed`; native radios and checkboxes expose their own state.
 - Check normal text at 4.5:1 contrast, essential control boundaries and focus indicators at 3:1 against adjacent colors. Decorative separators need not identify a control. Preserve simple reflow without page-level horizontal scrolling at narrow widths. See [text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) and [non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
 
@@ -224,3 +224,14 @@ The feedback dashboard separates its Nuxt route/session/request container from i
 ### Participation spaces
 
 Feedback pages default to Opinions. A single navigation row distinguishes Opinions and Discussion. Native checkbox opinion filters align to the right of the Community feedback heading and wrap on narrow screens. All four types are selected initially; selections match any checked type and none produces an empty list. A separate Discussion composer has no opinion type choice. Post authors receive a Discussion invitation; a member with an opinion sees their saved opinion and edit action even outside the selected opinion filter/page. Apply a confirmed new opinion before refreshing so a failed read cannot reopen its creation form. Direct links select the owning space, and manual space switches clear incompatible linked targets. The independent Official responses section sits after management controls, directly before Community feedback, and paginates all responses. Response permalinks never switch the community view.
+
+### Moderation workspace
+
+Moderation uses a compact three-tab layout (Users, Feedback, Event log) with one active panel.
+Use semantic tables, clear column headings, right-aligned tabular numbers and per-row actions.
+Search and current-state filters apply before pagination; do not filter only loaded rows. Count
+headers expose the selected sorting with `aria-sort`. Tabs support arrows, Home/End and visible
+focus. Tab-specific filters and paging remain in their panels; avoid duplicated headings and
+explanatory paragraphs above operational data. Long notes use an explicit disclosure within the
+row, and retained-content inspection opens on demand. Tables scroll inside a labelled container
+on narrow screens while the surrounding page reflows.
