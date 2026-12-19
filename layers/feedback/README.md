@@ -119,6 +119,6 @@ account identity before resource locks. See [moderation rules](../../docs/feedba
 The moderation overview accepts `userQuery` (literal name/account search), `restriction`
 (`all`, `none`, `timeout`, `ban`), `userSort` (`actions`, `timeouts`, `bans`) and `feedbackQuery`
 (literal visible-title search), alongside existing range and pagination parameters. Filtering and
-ranking happen before pagination. Archived titles are searchable only with `showDeleted=true`.
+ranking happen before pagination. Archived feedback rows are excluded unless `showDeleted=true`.
 The workspace separates Users, Feedback and Event log into one active tab and opens retained-content
 inspection on demand; event filters and cursors retain their existing private API contracts.

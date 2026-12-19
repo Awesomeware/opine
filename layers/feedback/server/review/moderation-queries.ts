@@ -217,7 +217,7 @@ export async function getModerationOverview(query: ModerationQuery): Promise<Mod
           count: sql<number>`count(*)::int`,
         })
         .from(eventLog)
-        .leftJoin(
+        .innerJoin(
           feedbackPost,
           and(
             sql`${feedbackPost.id}::text = ${eventLog.details}->>'postId'`,

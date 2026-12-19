@@ -99,7 +99,8 @@ The CM-only **Moderation** workspace has three tabs: **Users** (default), **Feed
 restrictions, private history and row menus. User search matches literal name/account text;
 status filters use current effective restrictions, and Actions/Timeouts/Bans headers select
 count-descending order with a stable account-ID tie-breaker. Feedback search matches permitted
-titles. Filters apply before pagination. Event log offers action filtering and count drill-downs;
+titles. Deleted feedback rows are excluded unless **Show deleted** is checked. Filters apply
+before pagination. Event log offers action filtering and count drill-downs;
 private notes expand within a row. Each table has bounded pages. The URL retains the active tab.
 
 Read-only retained-content inspection opens on demand from Feedback. **Show deleted** is off by default;

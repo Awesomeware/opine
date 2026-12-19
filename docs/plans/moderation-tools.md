@@ -80,9 +80,10 @@ user instructions; promote them into the canonical documents with the implementa
   moderation history. Inspect the retained body, author and surrounding context without making
   the content public again. An archived parent makes all its children private, even if a child
   has no individual archive timestamp. Existing archived posts are inspectable too.
-- From history or dashboard rows, checking Show deleted reveals archived source titles and
-  links to CM-only inspection, including the targeted archived contribution. Without the
-  checkbox, retain opaque references and **Unavailable feedback/contribution** placeholders.
+- The Feedback table excludes archived feedback rows unless Show deleted is checked; apply
+  this before pagination. Checking it includes those rows with titles and CM-only inspection.
+  In event history, unchecked archived sources retain opaque references and
+  **Unavailable feedback/contribution** placeholders.
   Historical action counts are unchanged by this display preference.
 - All inspection reads use separate CM-authorized, uncached endpoints with an explicit
   include-archived flag. Filter before pagination; return moderator-visible counts separately
@@ -227,9 +228,9 @@ URLs carry identifiers and filters, never moderator notes.
   review-label changes, official publication, role administration and ordinary content edits.
   Include hide-all summaries and their grouped per-resource archival events.
   Existing events have no note or reliable target-user association; show absent data honestly.
-- Without Show deleted, archived sources use private opaque references and unavailable
+- In event history, without Show deleted, archived sources use private opaque references and unavailable
   placeholders; do not fetch their titles, bodies or content links. With it checked, allow
-  CM-only inspection as specified above. Apply this consistently to overview rows, drill-downs,
+  CM-only inspection as specified above. Feedback overview rows are excluded instead. Apply title privacy to drill-downs,
   filter labels and target-context reads. Moderator notes remain visible in either state.
 
 ## Counting contract
@@ -569,3 +570,10 @@ with 67 unit tests, 107 isolated database tests, 80 application browser journeys
 demo login and restart), and 64 component browser checks. The browser command includes the
 production build. Corrected browser failures and the delayed-sort focus regression pass on the
 final rerun. Local Markdown links were checked. No schema or deployment changes were made.
+
+Checkbox follow-up: the Feedback table now excludes deleted rows before pagination when Show
+deleted is off, rather than returning unnamed placeholders. Regression checks cover both checkbox
+states and page boundaries. Verification also exposed an existing event-order assertion without
+an SQL ordering; that test now explicitly reads events chronologically.
+The rerun passes lint, formatting, typecheck, production build, all 107 database tests and all
+80 browser journeys, including checkbox toggling and restart.

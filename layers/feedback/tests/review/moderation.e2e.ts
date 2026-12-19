@@ -227,6 +227,19 @@ test('permanent ban requires confirmation with optional hide-all and staff canno
     await expect(
       page.getByText('Private note: Repeated disruptive contributions in this test.').first(),
     ).toBeVisible()
+    await page.getByRole('tab', { name: 'Feedback', exact: true }).click()
+    const feedbackTable = page.getByRole('region', { name: 'Moderated feedback' })
+    await expect(feedbackTable).toBeVisible()
+    await expect(feedbackTable.getByText('Unavailable feedback', { exact: true })).toHaveCount(0)
+    await expect(feedbackTable.getByRole('row').filter({ hasText: ownPost.title })).toHaveCount(0)
+    await page.getByRole('checkbox', { name: 'Show deleted', exact: true }).check()
+    await expect(feedbackTable.getByRole('row').filter({ hasText: ownPost.title })).toContainText(
+      'Deleted',
+    )
+    await page.getByRole('checkbox', { name: 'Show deleted', exact: true }).uncheck()
+    await expect(feedbackTable).toBeVisible()
+    await expect(feedbackTable.getByRole('row').filter({ hasText: ownPost.title })).toHaveCount(0)
+    await expect(feedbackTable.getByText('Unavailable feedback', { exact: true })).toHaveCount(0)
     await page.getByRole('tab', { name: 'Users', exact: true }).click()
     await page.getByRole('button', { name: 'Moderate Ban confirmation participant' }).click()
     await page.getByRole('menuitem', { name: 'Unban user', exact: true }).click()

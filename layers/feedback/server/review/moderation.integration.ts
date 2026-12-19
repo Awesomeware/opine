@@ -148,7 +148,10 @@ test('ban cleanup archives each owned resource once and hides parent thread with
   const overview = await getModerationOverview(parseModerationQuery({}))
   assert.equal(overview.users[0]?.totalActions, 5)
   assert.equal(overview.users[0]?.banCount, 1)
-  assert.equal(overview.feedback.find((row) => row.postId === ownPost.id)?.title, null)
+  assert.equal(
+    overview.feedback.some((row) => row.postId === ownPost.id),
+    false,
+  )
   assert.ok(
     (await getModerationOverview(parseModerationQuery({ showDeleted: 'true' }))).feedback.find(
       (row) => row.postId === ownPost.id,
@@ -513,6 +516,21 @@ test('feedback title search filters before paging and cannot match archived titl
     ]),
     [[archived.id, archived.title, true]],
   )
-  assert.equal((await overview({})).feedback.find((row) => row.postId === archived.id)?.title, null)
+  assert.deepEqual(
+    (await overview({})).feedback.map((row) => row.postId),
+    [primary.id, secondary.id],
+  )
+  const visiblePage = await overview({ limit: '1', feedbackOffset: '1' })
+  assert.deepEqual(
+    visiblePage.feedback.map((row) => row.postId),
+    [secondary.id],
+  )
+  assert.equal(visiblePage.nextFeedbackOffset, null)
+  const deletedPage = await overview({ showDeleted: 'true', limit: '1', feedbackOffset: '1' })
+  assert.deepEqual(
+    deletedPage.feedback.map((row) => row.postId),
+    [archived.id],
+  )
+  assert.equal(deletedPage.nextFeedbackOffset, 2)
   assert.deepEqual((await overview({ feedbackQuery: 'no actions' })).feedback, [])
 })

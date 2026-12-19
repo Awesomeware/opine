@@ -796,9 +796,9 @@ test('private labels are optional, independent of activity, and absent from ever
   }
   await setPostLocked(manager.user.id, post.id, true)
   assert.equal((await updateReview(manager.user.id, post.id, { label: null })).label, null)
-  const events = (await getDatabase().select().from(eventLog)).filter(
-    (event) => event.eventType === 'feedback_review.updated',
-  )
+  const events = (
+    await getDatabase().select().from(eventLog).orderBy(eventLog.createdAt, eventLog.id)
+  ).filter((event) => event.eventType === 'feedback_review.updated')
   assert.deepEqual(
     events.map((event) => event.details),
     [
