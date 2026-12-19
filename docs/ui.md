@@ -203,6 +203,30 @@ Keep form input in memory for the current mount. Do not generate request keys or
 
 Vue templates use Oxfmt's whitespace-insensitive layout so nested elements remain readable. `FeedbackText.vue` is deliberately excluded: its adjacent link/text segments must preserve the user's exact whitespace. The component test checks the full text content to protect this exception. Review rendered spacing when changing templates with inline text.
 
+### Shareable page state
+
+Use URL query arguments for applied filters, tabs, sorting, drill-down targets and pagination.
+The route is the source of truth: opening a copied link, reloading and using Back/Forward must
+restore the controls and their results. Keep unsaved form input, search drafts and open menus local.
+
+Keep the implementation explicit and small:
+
+- A browser-safe typed parser supplies defaults and validates query values; a matching serializer
+  writes supported arguments and omits defaults. Colocate these with the feature and test round trips.
+- The page/container derives applied state from the route and passes it to presentation components.
+  Controls emit changes; one update function writes the next query. Preserve other tabs' state,
+  merge rapid changes against the latest intended query, and reset only affected pagination.
+- Push intentional state changes so Back/Forward works; replace malformed/noncanonical URLs without
+  creating history loops. Do not fetch invalid query values or silently turn repeated booleans on.
+- Watch normalized applied state to fetch the current view. Invalidate superseded reads and keep
+  focus on the initiating control. A URL change never replays a mutation.
+- Use stable IDs for drill-downs. Resolve labels from authorized data; do not copy private notes or
+  fetched titles into query arguments. URL arguments never grant access to data.
+
+Use the moderation query helper/workspace and analytics container as concrete examples. Prefer
+plain typed functions and ordinary router navigation over a generic filter framework or a second
+persistent client store. Existing pages can adopt this pattern when their view-state behavior changes.
+
 ## Stories and checks
 
 Colocate `*.stories.ts` with components. Nuxt discovers only Vue component files in these layers; stories are development inputs and must not enter the production component registry. Use stable, realistic fixtures and explicit examples for relevant states such as disabled, busy, error, long content, and narrow layouts. Keep server factories and real account data out of stories.

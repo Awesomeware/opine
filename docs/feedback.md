@@ -101,7 +101,12 @@ status filters use current effective restrictions, and Actions/Timeouts/Bans hea
 count-descending order with a stable account-ID tie-breaker. Feedback search matches permitted
 titles. Deleted feedback rows are excluded unless **Show deleted** is checked. Filters apply
 before pagination. Event log offers action filtering and count drill-downs;
-private notes expand within a row. Each table has bounded pages. The URL retains the active tab.
+private notes expand within a row. Each table has bounded pages. Applied filters, active tab,
+sorting, drill-down target IDs and pagination are URL-backed, so copied links, reload and browser
+Back/Forward restore the same view. Switching tabs preserves their filters. Searches enter the
+URL on submission; unsaved drafts and open inspections remain local. Event links carry a cursor
+and direction rather than a cursor history; Previous works from a freshly opened later-page link.
+Labels are resolved from authorized results, never copied into drill-down query arguments.
 
 Read-only retained-content inspection opens on demand from Feedback. **Show deleted** is off by default;
 turning it on reveals retained content through separate authorized endpoints, never public APIs.

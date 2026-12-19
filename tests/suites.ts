@@ -46,6 +46,7 @@ export const suites: Record<'integration' | 'e2e', TestSuite[]> = {
         'layers/feedback/tests/discussion/contribution-types.e2e.ts',
         'layers/feedback/tests/review/outcomes.e2e.ts',
         'layers/feedback/tests/review/moderation.e2e.ts',
+        'layers/feedback/tests/review/moderation-url.e2e.ts',
         'layers/feedback/tests/review/inspection.e2e.ts',
         'layers/feedback/tests/review/queue.e2e.ts',
         'layers/feedback/tests/analytics/dashboard.e2e.ts',

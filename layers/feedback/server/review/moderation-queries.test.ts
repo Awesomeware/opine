@@ -43,3 +43,29 @@ test('moderation table filters reject unsupported enums and unsafe or oversized 
   for (const userSort of ['actions', 'timeouts', 'bans'])
     assert.equal(parseModerationQuery({ userSort }).userSort, userSort)
 })
+
+test('event paging validates direction and requires a bounded cursor for previous pages', () => {
+  const cursor = Buffer.from(
+    JSON.stringify({
+      createdAt: '2026-12-19T12:00:00.000Z',
+      id: '00000000-0000-4000-8000-000000000001',
+    }),
+  ).toString('base64url')
+  assert.equal(parseModerationQuery({}).direction, 'next')
+  assert.equal(parseModerationQuery({ direction: 'next' }).direction, 'next')
+  const previous = parseModerationQuery({ direction: 'previous', cursor, limit: '2' })
+  assert.equal(previous.direction, 'previous')
+  assert.equal(previous.cursor?.id, '00000000-0000-4000-8000-000000000001')
+  assert.equal(previous.limit, 2)
+  for (const input of [
+    { direction: 'previous' },
+    { direction: 'previous', cursor: '' },
+    { direction: 'previous', cursor: 'not-a-cursor' },
+    { direction: 'backward', cursor },
+    { direction: ['next', 'previous'], cursor },
+    { direction: '', cursor },
+    { direction: 'previous', cursor, limit: '0' },
+    { direction: 'previous', cursor, limit: '51' },
+  ])
+    assert.throws(() => parseModerationQuery(input))
+})

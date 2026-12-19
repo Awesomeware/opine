@@ -534,3 +534,152 @@ test('feedback title search filters before paging and cannot match archived titl
   assert.equal(deletedPage.nextFeedbackOffset, 2)
   assert.deepEqual((await overview({ feedbackQuery: 'no actions' })).feedback, [])
 })
+
+test('event pages navigate both directions through timestamp ties without skipping filtered rows', async () => {
+  const database = getDatabase()
+  const target = (await createMember()).user.id
+  const other = (await createMember()).user.id
+  const post = await createFeedbackPost({
+    authorId: target,
+    title: 'Private archived source',
+    archivedAt: new Date(),
+  })
+  const otherPost = await createFeedbackPost({ authorId: other })
+  const createdAt = new Date()
+  const id = (number: number) => `fae00000-0000-4000-8000-${number.toString().padStart(12, '0')}`
+  const matchingIds = [1, 3, 5, 7, 9, 11, 13].map(id)
+  await database.insert(eventLog).values(
+    matchingIds.map((eventId) => ({
+      id: eventId,
+      eventType: 'user.banned',
+      targetUserId: target,
+      createdAt,
+      details: { targetUserId: target, postId: post.id },
+    })),
+  )
+  await database.insert(eventLog).values([
+    {
+      id: id(2),
+      eventType: 'user.unbanned',
+      targetUserId: target,
+      createdAt,
+      details: { targetUserId: target, postId: post.id },
+    },
+    {
+      id: id(4),
+      eventType: 'user.banned',
+      targetUserId: other,
+      createdAt,
+      details: { targetUserId: other, postId: post.id },
+    },
+    {
+      id: id(6),
+      eventType: 'user.banned',
+      targetUserId: target,
+      createdAt,
+      details: { targetUserId: target, postId: otherPost.id },
+    },
+    {
+      id: id(8),
+      eventType: 'user.banned',
+      targetUserId: target,
+      createdAt: new Date(Date.now() - 90 * 86400000),
+      details: { targetUserId: target, postId: post.id },
+    },
+  ])
+  const page = (query: Record<string, string> = {}) =>
+    listModerationEvents(
+      parseModerationQuery({
+        days: '7',
+        postId: post.id,
+        targetUserId: target,
+        action: 'user.banned',
+        limit: '2',
+        ...query,
+      }),
+    )
+  const first = await page()
+  assert.deepEqual(
+    first.items.map((row) => row.id),
+    [id(13), id(11)],
+  )
+  assert.equal(first.previousCursor, null)
+  assert.ok(first.nextCursor)
+  const second = await page({ cursor: first.nextCursor })
+  assert.deepEqual(
+    second.items.map((row) => row.id),
+    [id(9), id(7)],
+  )
+  assert.ok(second.previousCursor)
+  assert.ok(second.nextCursor)
+  const third = await page({ cursor: second.nextCursor })
+  assert.deepEqual(
+    third.items.map((row) => row.id),
+    [id(5), id(3)],
+  )
+  assert.ok(third.previousCursor)
+  assert.ok(third.nextCursor)
+  const last = await page({ cursor: third.nextCursor })
+  assert.deepEqual(
+    last.items.map((row) => row.id),
+    [id(1)],
+  )
+  assert.equal(last.nextCursor, null)
+  assert.ok(last.previousCursor)
+  for (const result of [first, second, third, last]) {
+    assert.ok(result.items.length <= 2)
+    assert.ok(
+      result.items.every((row) => row.post === null),
+      'Archived source metadata stays hidden in every forward page',
+    )
+  }
+  assert.deepEqual(
+    [...first.items, ...second.items, ...third.items, ...last.items].map((row) => row.id),
+    matchingIds.toReversed(),
+  )
+
+  // A shared later-page cursor works independently, without a client cursor stack.
+  const previous = await page({ cursor: third.previousCursor, direction: 'previous' })
+  assert.deepEqual(
+    previous.items.map((row) => row.id),
+    second.items.map((row) => row.id),
+  )
+  assert.ok(previous.previousCursor)
+  assert.ok(previous.nextCursor)
+  assert.ok(previous.items.every((row) => row.post === null))
+  const roundTrip = await page({ cursor: previous.nextCursor })
+  assert.deepEqual(
+    roundTrip.items.map((row) => row.id),
+    third.items.map((row) => row.id),
+  )
+  const latest = await page({ cursor: previous.previousCursor, direction: 'previous' })
+  assert.deepEqual(
+    latest.items.map((row) => row.id),
+    first.items.map((row) => row.id),
+  )
+  assert.equal(latest.previousCursor, null)
+  assert.ok(latest.nextCursor)
+  assert.deepEqual(
+    (await page({ cursor: latest.nextCursor })).items.map((row) => row.id),
+    second.items.map((row) => row.id),
+  )
+
+  const revealed = await page({
+    cursor: last.previousCursor,
+    direction: 'previous',
+    showDeleted: 'true',
+  })
+  assert.deepEqual(
+    revealed.items.map((row) => row.id),
+    third.items.map((row) => row.id),
+  )
+  assert.ok(revealed.items.every((row) => row.post?.title === post.title && row.post.archived))
+  const empty = await page({
+    cursor: third.previousCursor,
+    direction: 'previous',
+    action: 'user.timeout_changed',
+  })
+  assert.deepEqual(empty.items, [])
+  assert.equal(empty.previousCursor, null)
+  assert.equal(empty.nextCursor, null)
+})

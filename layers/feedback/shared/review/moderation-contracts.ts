@@ -55,4 +55,8 @@ export type ModerationEvent = {
     hidden?: { posts: number; comments: number; reactions: number; responses: number }
   }
 }
-export type ModerationEventsPage = { items: ModerationEvent[]; nextCursor: string | null }
+export type ModerationEventsPage = {
+  items: ModerationEvent[]
+  nextCursor: string | null
+  previousCursor: string | null
+}

@@ -539,7 +539,7 @@ reversal behavior. Keep the existing app palette and avoid new dependencies or s
 - Event log: compact chronological table with action filter, targeted feedback/user drill-downs,
   actor, date, source and expandable private notes; bounded paging rather than an ever-growing list.
 - Tabs use tablist/tab/tabpanel semantics, arrow/Home/End keyboard navigation and a visible focus
-  state. URL stores the active tab; filters remain in-memory unless explicitly represented there.
+  state. The URL stores the active tab, applied filters, sorting, drill-downs and pagination.
   Only the active panel is rendered. Switching tabs or filters invalidates pending reads.
 - Small screens scroll the table within its labelled container, without page-level overflow.
   Menus remain usable at the edges; private content clears when Show deleted is disabled or
@@ -577,3 +577,56 @@ states and page boundaries. Verification also exposed an existing event-order as
 an SQL ordering; that test now explicitly reads events chronologically.
 The rerun passes lint, formatting, typecheck, production build, all 107 database tests and all
 80 browser journeys, including checkbox toggling and restart.
+
+## Shareable moderation views — implemented
+
+Make the URL the source of truth for the three-tab workspace: active tab, applied user/feedback
+searches, current restriction, count sort, common period/deleted visibility, event action and
+post/account targets, and each table's current page. Tab changes retain the other tabs' filters.
+Search typing stays a local draft until submitted. Each applied change pushes browser history;
+reload, copied links and Back/Forward restore the same applied view. Omit defaults from generated
+URLs, normalize malformed/duplicate values safely, and reset affected pagination on filter changes.
+
+Use existing overview offsets and a single event cursor/direction.
+Add reverse event cursor pagination so Previous works after opening a shared later-page link;
+do not serialize a growing cursor stack or replay every preceding page. Event filtering precedes
+both forward and reverse pagination. Stable timestamp/ID ordering and existing authorization,
+archive privacy and bounded page sizes remain unchanged. No database migration or dependency.
+
+Store target IDs, never target names, archived titles, moderator notes or unsaved moderation forms.
+Resolve drill-down labels from authorized results, with a clear ID fallback when no events match.
+Retained-content inspection remains on-demand ephemeral UI rather than a table filter.
+Keep confirmed mutation status separate from refresh failures, and preserve focus without letting
+late navigation/read responses overwrite a newer selection or steal focus. Switching off deleted
+visibility clears retained inspection immediately. Invalid URL input must not produce server errors.
+
+Acceptance: direct links for all three tabs; feedback/user count drill-down links; reload and
+Back/Forward; searches, selects, sorting and pagination reflected in the URL; reverse event pages
+from a fresh browser context; malformed/repeated parameters; rapid filter changes and stale reads;
+CM-only access and archived-source privacy. Update domain/UI/entrypoint docs after verification.
+
+Design review resolved: reverse queries fetch ascending, trim the sentinel, then reverse for
+display; paging availability comes from returned cursors. Event pagination uses Latest/Earlier
+events rather than a synthetic page ordinal. Invalid cursor/direction resets to latest. Invalid
+or repeated scalar values normalize to safe defaults through history replacement; intentional
+changes push only when different. Merge rapid actions against the latest intended state.
+User search/status/sort resets user offset; feedback search resets feedback offset; event
+action/target resets cursor/direction; period resets all; deleted visibility resets feedback/events
+and closes inspection, including Back/Forward. Tab changes preserve filters and pagination.
+
+Follow the existing page/container convention: a small browser-safe typed query parser/serializer,
+route-owned applied state, local search drafts, explicit change events and request invalidation.
+Document this as the standard app pattern. Avoid bespoke persistence stores, growing cursor stacks,
+generic filter frameworks, or a broad rewrite of unrelated pages.
+
+Implementation review resolved a combined-filter label issue: links containing both a user and
+feedback target show both constraints. A Latest button recovers an empty/stale cursor without
+requiring browser history. The standard page-state pattern is documented in [UI conventions](../ui.md#shareable-page-state).
+
+URL-state verification passes lint, formatting, application/test and Storybook typechecks,
+production build, 73 unit tests, 108 isolated database tests, 83 application browser journeys
+(including restart) and 64 component checks. The first browser run exhausted the shared-loopback
+session-check rate limit, causing three later accessibility failures. The new reload-heavy test
+file now clears its incidental auth rate-limit state after running, following the existing restart
+suite convention; all browser checks pass on the final rerun. Production limits are unchanged.
+Local Markdown links were checked. No migration or deployment was performed.

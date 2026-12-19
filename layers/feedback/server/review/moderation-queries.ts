@@ -1,11 +1,11 @@
 import { isUuid } from '../../shared/input.ts'
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDatabase } from '../../../../server/db/index.ts'
 import { eventLog } from '../../../../server/events/schema.ts'
 import {
   cursorCondition,
-  paginateRows,
+  cursorFor,
   parsePaginationInput,
   type PageCursor,
 } from '../../../../server/pagination.ts'
@@ -34,6 +34,7 @@ export type ModerationQuery = {
   targetUserId?: string
   action?: string
   cursor?: PageCursor
+  direction: 'next' | 'previous'
   limit: number
   feedbackOffset: number
   userOffset: number
@@ -53,6 +54,7 @@ export function parseModerationQuery(input: unknown): ModerationQuery {
     'targetUserId',
     'action',
     'cursor',
+    'direction',
     'limit',
     'feedbackOffset',
     'userOffset',
@@ -93,6 +95,14 @@ export function parseModerationQuery(input: unknown): ModerationQuery {
     !['actions', 'timeouts', 'bans'].includes(String(query.userSort))
   )
     throw new Error('Invalid user ranking.')
+  if (query.direction !== undefined && !['next', 'previous'].includes(String(query.direction)))
+    throw new Error('Invalid event page direction.')
+  const pagination = parsePaginationInput({
+    ...(query.cursor ? { cursor: query.cursor } : {}),
+    ...(query.limit ? { limit: query.limit } : {}),
+  })
+  if (query.direction === 'previous' && !pagination.cursor)
+    throw new Error('A previous event page requires a cursor.')
   const search = (value: unknown) => {
     const text = typeof value === 'string' ? value.trim() : ''
     if (text.length > 200 || text.includes('\0'))
@@ -111,10 +121,8 @@ export function parseModerationQuery(input: unknown): ModerationQuery {
     postId: query.postId as string | undefined,
     targetUserId: query.targetUserId as string | undefined,
     action: query.action as string | undefined,
-    ...parsePaginationInput({
-      ...(query.cursor ? { cursor: query.cursor } : {}),
-      ...(query.limit ? { limit: query.limit } : {}),
-    }),
+    ...pagination,
+    direction: (query.direction ?? 'next') as ModerationQuery['direction'],
     feedbackOffset: offset(query.feedbackOffset),
     userOffset: offset(query.userOffset),
     userQuery: search(query.userQuery),
@@ -135,6 +143,8 @@ function eventFilter(query: ModerationQuery) {
   )
 }
 export async function listModerationEvents(query: ModerationQuery) {
+  const previous = query.direction === 'previous'
+  const order = previous ? asc : desc
   const actor = alias(user, 'moderation_actor')
   const target = alias(user, 'moderation_target')
   const rows = await getDatabase()
@@ -162,13 +172,19 @@ export async function listModerationEvents(query: ModerationQuery) {
         query.showDeleted ? undefined : sql`${feedbackPost.archivedAt} is null`,
       ),
     )
-    .where(and(eventFilter(query), cursorCondition(eventLog, query.cursor, 'desc')))
-    .orderBy(desc(eventLog.createdAt), desc(eventLog.id))
+    .where(
+      and(eventFilter(query), cursorCondition(eventLog, query.cursor, previous ? 'asc' : 'desc')),
+    )
+    .orderBy(order(eventLog.createdAt), order(eventLog.id))
     .limit(query.limit + 1)
-  const page = paginateRows(rows, query.limit)
+  // Trim the sentinel in query order before reversing the nearest newer page.
+  const items = rows.slice(0, query.limit)
+  if (previous) items.reverse()
+  const hasMore = rows.length > query.limit
   return {
-    ...page,
-    items: page.items.map((row) => ({
+    previousCursor: cursorFor(items[0], previous ? hasMore : Boolean(query.cursor)),
+    nextCursor: cursorFor(items.at(-1), previous ? Boolean(query.cursor) : hasMore),
+    items: items.map((row) => ({
       ...row,
       createdAt: row.createdAt.toISOString(),
       post: row.post

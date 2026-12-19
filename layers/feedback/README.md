@@ -121,4 +121,13 @@ The moderation overview accepts `userQuery` (literal name/account search), `rest
 (literal visible-title search), alongside existing range and pagination parameters. Filtering and
 ranking happen before pagination. Archived feedback rows are excluded unless `showDeleted=true`.
 The workspace separates Users, Feedback and Event log into one active tab and opens retained-content
-inspection on demand; event filters and cursors retain their existing private API contracts.
+inspection on demand. Event queries accept `direction=next|previous` (default `next`);
+`previous` requires a cursor. Responses include `previousCursor` and `nextCursor` for bounded,
+bidirectional navigation in descending timestamp/ID order.
+
+Moderation view URLs use `tab` plus the applied API filter names: `days`, `showDeleted`,
+`userQuery`, `restriction`, `userSort`, `feedbackQuery`, `userOffset`, `feedbackOffset`,
+`postId`, `targetUserId`, `action`, `cursor` and `direction`. Defaults are omitted. The browser-safe
+query helper owns parsing/serialization; the workspace derives applied state from the route and
+keeps search drafts local. Follow the [shareable-page pattern](../../docs/ui.md#shareable-page-state)
+when adding controls rather than creating a separate persisted store.

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, type ComponentPublicInstance } from 'vue'
 import { moderationActionOptions as actionOptions } from '../utils/moderation-labels'
+import {
+  parseModerationQuery,
+  serializeModerationQuery,
+  moderationQueryKey,
+  type ModerationView,
+} from '../utils/moderation-query'
 import FeedbackModerationUserTable from './FeedbackModerationUserTable.vue'
 import FeedbackModerationFeedbackTable from './FeedbackModerationFeedbackTable.vue'
 import FeedbackModerationEventTable from './FeedbackModerationEventTable.vue'
@@ -21,30 +27,13 @@ const tabs = [
   { id: 'feedback', label: 'Feedback' },
   { id: 'events', label: 'Event log' },
 ] as const
-type Tab = (typeof tabs)[number]['id']
-type UserSort = 'actions' | 'timeouts' | 'bans'
 const route = useRoute()
-const tab = computed<Tab>(() =>
-  route.query.tab === 'feedback' || route.query.tab === 'events' ? route.query.tab : 'users',
-)
+const view = computed(() => parseModerationQuery(route.query))
+const tab = computed(() => view.value.tab)
+const userQuery = ref('')
+const feedbackQuery = ref('')
 const tabButtons = ref<HTMLButtonElement[]>([])
 const userMenus = new Map<string, InstanceType<typeof FeedbackUserModeration>>()
-const showDeleted = ref(false)
-const days = ref('')
-const userQuery = ref('')
-const appliedUserQuery = ref('')
-const restriction = ref('all')
-const userSort = ref<UserSort>('actions')
-const feedbackQuery = ref('')
-const appliedFeedbackQuery = ref('')
-const action = ref('')
-const postId = ref('')
-const targetUserId = ref('')
-const filteredName = ref('')
-const feedbackOffset = ref(0)
-const userOffset = ref(0)
-const eventCursors = ref<(string | undefined)[]>([undefined])
-const eventPage = ref(0)
 const overview = ref<ModerationOverview | null>(null)
 const events = ref<ModerationEventsPage | null>(null)
 const error = ref('')
@@ -55,7 +44,34 @@ let inspectionOpener: HTMLElement | null = null
 const inspectionOpen = ref(false)
 const selectedInspection = ref<string | undefined>()
 const pageSize = 25
+// Merge rapid actions before the router commits; applied state still belongs to the URL.
+let intended: ModerationView | null = null
+let navigation = 0
+let previousView: ModerationView | undefined
+let retainOnNavigation = false
 
+async function changeView(patch: Partial<ModerationView>, retainUsers = false) {
+  const next = parseModerationQuery(
+    serializeModerationQuery({ ...(intended ?? view.value), ...patch }),
+  )
+  const query = serializeModerationQuery(next)
+  if (
+    moderationQueryKey(query) ===
+    moderationQueryKey(serializeModerationQuery(intended ?? view.value))
+  )
+    return false
+  intended = next
+  const request = ++navigation
+  retainOnNavigation = retainUsers
+  scope.startRequest()
+  if (!next.showDeleted || next.tab !== view.value.tab) inspectionOpen.value = false
+  try {
+    await navigateTo({ query })
+    return request === navigation && moderationQueryKey(route.query) === moderationQueryKey(query)
+  } finally {
+    if (request === navigation) intended = null
+  }
+}
 function setUserMenu(id: string, value: Element | ComponentPublicInstance | null) {
   if (value) userMenus.set(id, value as InstanceType<typeof FeedbackUserModeration>)
   else userMenus.delete(id)
@@ -65,8 +81,8 @@ function openUserMenu(event: MouseEvent, id: string) {
   event.preventDefault()
   userMenus.get(id)?.open()
 }
-async function selectTab(value: Tab) {
-  await navigateTo({ query: { ...route.query, tab: value } })
+function selectTab(value: ModerationView['tab']) {
+  return changeView({ tab: value })
 }
 async function tabKeydown(event: KeyboardEvent, index: number) {
   let next = index
@@ -76,44 +92,51 @@ async function tabKeydown(event: KeyboardEvent, index: number) {
   else if (event.key === 'End') next = tabs.length - 1
   else return
   event.preventDefault()
-  await selectTab(tabs[next]!.id)
-  await nextTick()
-  tabButtons.value[next]?.focus()
+  if (await selectTab(tabs[next]!.id)) {
+    await nextTick()
+    tabButtons.value[next]?.focus()
+  }
 }
 async function fetchPanel(retainUsers = false) {
   const current = scope.startRequest()
+  const selected = view.value
   if (!retainUsers) overview.value = null
   events.value = null
   error.value = ''
   loading.value = true
   try {
     const common = {
-      showDeleted: showDeleted.value,
-      days: days.value || undefined,
+      showDeleted: selected.showDeleted,
+      days: selected.days || undefined,
       limit: pageSize,
     }
-    if (tab.value === 'events') {
+    if (selected.tab === 'events') {
       const result = await $fetch<ModerationEventsPage>('/api/feedback/moderation/events', {
         query: {
           ...common,
-          postId: postId.value || undefined,
-          targetUserId: targetUserId.value || undefined,
-          action: action.value || undefined,
-          cursor: eventCursors.value[eventPage.value],
+          postId: selected.postId || undefined,
+          targetUserId: selected.targetUserId || undefined,
+          action: selected.action || undefined,
+          cursor: selected.cursor || undefined,
+          direction: selected.cursor ? selected.direction : undefined,
         },
       })
       if (current()) events.value = result
     } else {
+      const query =
+        selected.tab === 'users'
+          ? {
+              userOffset: selected.userOffset,
+              userQuery: selected.userQuery || undefined,
+              restriction: selected.restriction === 'all' ? undefined : selected.restriction,
+              userSort: selected.userSort,
+            }
+          : {
+              feedbackOffset: selected.feedbackOffset,
+              feedbackQuery: selected.feedbackQuery || undefined,
+            }
       const result = await $fetch<ModerationOverview>('/api/feedback/moderation/overview', {
-        query: {
-          ...common,
-          feedbackOffset: feedbackOffset.value,
-          userOffset: userOffset.value,
-          userQuery: appliedUserQuery.value || undefined,
-          restriction: restriction.value === 'all' ? undefined : restriction.value,
-          userSort: userSort.value,
-          feedbackQuery: appliedFeedbackQuery.value || undefined,
-        },
+        query: { ...common, ...query },
       })
       if (current()) overview.value = result
     }
@@ -132,93 +155,112 @@ function load() {
 async function applyConfirmed(result: ModerationResult) {
   scope.startRequest()
   confirmed.value = result
-  if (overview.value) {
+  if (overview.value)
     overview.value = {
       ...overview.value,
       users: overview.value.users.map((user) =>
         user.userId === result.target.userId ? { ...user, ...result.target } : user,
       ),
     }
-  }
+  const currentNavigation = navigation
+  const mutationPath = route.fullPath
   await fetchPanel(true)
   await nextTick()
-  if (document.activeElement === document.body)
+  if (
+    navigation === currentNavigation &&
+    route.fullPath === mutationPath &&
+    document.activeElement === document.body
+  )
     tabButtons.value[tabs.findIndex((item) => item.id === tab.value)]?.focus()
 }
-function resetEventPage() {
-  eventCursors.value = [undefined]
-  eventPage.value = 0
+function changePeriod(event: Event) {
+  const days = parseModerationQuery({ days: (event.target as HTMLSelectElement).value }).days
+  void changeView({ days, userOffset: 0, feedbackOffset: 0, cursor: '', direction: 'next' })
 }
-function changeCommonFilter() {
-  if (!showDeleted.value && postId.value) filteredName.value = 'Selected feedback'
-  userOffset.value = 0
-  feedbackOffset.value = 0
-  resetEventPage()
+function changeDeleted(event: Event) {
   inspectionOpen.value = false
-  void load()
+  void changeView({
+    showDeleted: (event.target as HTMLInputElement).checked,
+    feedbackOffset: 0,
+    cursor: '',
+    direction: 'next',
+  })
 }
 function searchUsers() {
-  appliedUserQuery.value = userQuery.value.trim()
-  userOffset.value = 0
-  void load()
+  void changeView({ userQuery: userQuery.value.trim(), userOffset: 0 })
 }
-function sortUsers(value: UserSort) {
-  userSort.value = value
-  userOffset.value = 0
-  // Keep the header mounted without moving focus after a delayed response.
-  void fetchPanel(true)
+function changeRestriction(event: Event) {
+  const restriction = parseModerationQuery({
+    restriction: (event.target as HTMLSelectElement).value,
+  }).restriction
+  void changeView({ restriction, userOffset: 0 })
+}
+function sortUsers(userSort: ModerationView['userSort']) {
+  void changeView({ userSort, userOffset: 0 }, true)
 }
 function searchFeedback() {
-  appliedFeedbackQuery.value = feedbackQuery.value.trim()
-  feedbackOffset.value = 0
-  void load()
+  void changeView({ feedbackQuery: feedbackQuery.value.trim(), feedbackOffset: 0 })
 }
-async function drilldown(post: string, user: string, name: string) {
-  postId.value = post
-  targetUserId.value = user
-  filteredName.value = name
-  action.value = ''
-  resetEventPage()
-  if (tab.value === 'events') void load()
-  else await selectTab('events')
-  await nextTick()
-  tabButtons.value[2]?.focus()
+async function drilldown(postId: string, targetUserId: string) {
+  if (
+    await changeView({
+      tab: 'events',
+      postId,
+      targetUserId,
+      action: '',
+      cursor: '',
+      direction: 'next',
+    })
+  ) {
+    await nextTick()
+    tabButtons.value[2]?.focus()
+  }
 }
 function clearDrilldown() {
-  postId.value = ''
-  targetUserId.value = ''
-  filteredName.value = ''
-  resetEventPage()
-  void load()
+  void changeView({ postId: '', targetUserId: '', cursor: '', direction: 'next' })
 }
-function changeAction() {
-  resetEventPage()
-  void load()
+function changeAction(event: Event) {
+  const action = parseModerationQuery({ action: (event.target as HTMLSelectElement).value }).action
+  void changeView({ action, cursor: '', direction: 'next' })
+}
+async function latestEvents() {
+  if (await changeView({ cursor: '', direction: 'next' })) {
+    await nextTick()
+    tabButtons.value[2]?.focus()
+  }
 }
 function movePage(direction: -1 | 1) {
-  if (tab.value === 'users')
-    userOffset.value =
-      direction === 1
-        ? (overview.value?.nextUserOffset ?? userOffset.value)
-        : Math.max(0, userOffset.value - pageSize)
-  else if (tab.value === 'feedback')
-    feedbackOffset.value =
-      direction === 1
-        ? (overview.value?.nextFeedbackOffset ?? feedbackOffset.value)
-        : Math.max(0, feedbackOffset.value - pageSize)
+  const selected = intended ?? view.value
+  if (selected.tab === 'users')
+    void changeView({
+      userOffset:
+        direction === 1
+          ? (overview.value?.nextUserOffset ?? selected.userOffset)
+          : Math.max(0, selected.userOffset - pageSize),
+    })
+  else if (selected.tab === 'feedback')
+    void changeView({
+      feedbackOffset:
+        direction === 1
+          ? (overview.value?.nextFeedbackOffset ?? selected.feedbackOffset)
+          : Math.max(0, selected.feedbackOffset - pageSize),
+    })
   else {
-    if (direction === 1 && events.value?.nextCursor)
-      eventCursors.value[eventPage.value + 1] = events.value.nextCursor
-    eventPage.value = Math.max(0, eventPage.value + direction)
+    const cursor = direction === 1 ? events.value?.nextCursor : events.value?.previousCursor
+    if (cursor) void changeView({ cursor, direction: direction === 1 ? 'next' : 'previous' })
   }
-  void load()
 }
-const pageNumber = computed(() =>
-  tab.value === 'users'
-    ? userOffset.value / pageSize + 1
-    : tab.value === 'feedback'
-      ? feedbackOffset.value / pageSize + 1
-      : eventPage.value + 1,
+const pageLabel = computed(() =>
+  tab.value === 'events'
+    ? events.value?.previousCursor
+      ? 'Earlier events'
+      : 'Latest events'
+    : `Page ${Math.floor((tab.value === 'users' ? view.value.userOffset : view.value.feedbackOffset) / pageSize) + 1}`,
+)
+const hasPrevious = computed(() =>
+  tab.value === 'events'
+    ? !!events.value?.previousCursor
+    : (tab.value === 'users' ? view.value.userOffset : view.value.feedbackOffset) > 0,
 )
 const hasNext = computed(() =>
   tab.value === 'users'
@@ -227,24 +269,55 @@ const hasNext = computed(() =>
       ? overview.value?.nextFeedbackOffset != null
       : !!events.value?.nextCursor,
 )
+const filteredName = computed(() => {
+  const selected = view.value
+  const labels: string[] = []
+  if (selected.targetUserId)
+    labels.push(
+      events.value?.items.find((event) => event.target?.id === selected.targetUserId)?.target
+        ?.name ?? `Account ${selected.targetUserId}`,
+    )
+  if (selected.postId)
+    labels.push(
+      events.value?.items.find((event) => event.post?.id === selected.postId)?.post?.title ??
+        `Feedback ${selected.postId}`,
+    )
+  return labels.join(' · ')
+})
 function inspect(publicId?: string) {
   inspectionOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null
   selectedInspection.value = publicId
   inspectionOpen.value = true
 }
-
 async function closeInspection() {
   inspectionOpen.value = false
   await nextTick()
   if (inspectionOpener?.isConnected) inspectionOpener.focus()
   else tabButtons.value[1]?.focus()
 }
-
 watch(
-  tab,
+  () => route.fullPath,
   () => {
-    inspectionOpen.value = false
-    void load()
+    const next = view.value
+    const canonical = serializeModerationQuery(next)
+    scope.startRequest()
+    if (!next.showDeleted || previousView?.tab !== next.tab) inspectionOpen.value = false
+    if (moderationQueryKey(route.query) !== moderationQueryKey(canonical)) {
+      overview.value = null
+      events.value = null
+      void navigateTo({ query: canonical }, { replace: true })
+      return
+    }
+    if (previousView?.userQuery !== next.userQuery) userQuery.value = next.userQuery
+    if (previousView?.feedbackQuery !== next.feedbackQuery) feedbackQuery.value = next.feedbackQuery
+    previousView = next
+    const retain =
+      retainOnNavigation &&
+      next.tab === 'users' &&
+      intended !== null &&
+      moderationQueryKey(canonical) === moderationQueryKey(serializeModerationQuery(intended))
+    retainOnNavigation = false
+    void fetchPanel(retain)
   },
   { immediate: true },
 )
@@ -291,8 +364,8 @@ watch(
             <span id="moderation-status-label">Status</span>
             <select
               aria-labelledby="moderation-status-label"
-              v-model="restriction"
-              @change="searchUsers"
+              :value="view.restriction"
+              @change="changeRestriction"
             >
               <option value="all">All statuses</option>
               <option value="none">Unrestricted</option>
@@ -320,7 +393,11 @@ watch(
         </form>
         <label v-else>
           <span id="moderation-action-label">Action</span>
-          <select aria-labelledby="moderation-action-label" v-model="action" @change="changeAction">
+          <select
+            aria-labelledby="moderation-action-label"
+            :value="view.action"
+            @change="changeAction"
+          >
             <option value="">All actions</option>
             <option v-for="[value, name] in actionOptions" :key="value" :value="value">
               {{ name }}
@@ -331,8 +408,8 @@ watch(
           <span id="moderation-period-label">Period</span>
           <select
             aria-labelledby="moderation-period-label"
-            v-model="days"
-            @change="changeCommonFilter"
+            :value="view.days"
+            @change="changePeriod"
           >
             <option value="">All time</option>
             <option value="7">Last 7 days</option>
@@ -340,18 +417,18 @@ watch(
           </select>
         </label>
         <label v-if="tab !== 'users'" class="checkbox-label">
-          <input v-model="showDeleted" type="checkbox" @change="changeCommonFilter" />
+          <input :checked="view.showDeleted" type="checkbox" @change="changeDeleted" />
           Show deleted
         </label>
         <Button :disabled="loading" variant="quiet" @click="load">Refresh</Button>
       </div>
       <div class="result-line">
         <span v-if="overview">{{ overview.totalActions.toLocaleString() }} moderation actions</span>
-        <span v-if="tab === 'events' && (postId || targetUserId)" class="drilldown">
-          {{ filteredName || (postId ? 'Selected feedback' : 'Selected account') }}
+        <span v-if="tab === 'events' && (view.postId || view.targetUserId)" class="drilldown">
+          {{ filteredName }}
           <Button variant="quiet" @click="clearDrilldown">Clear filter</Button>
         </span>
-        <Button v-if="tab === 'feedback' && showDeleted" variant="quiet" @click="inspect()">
+        <Button v-if="tab === 'feedback' && view.showDeleted" variant="quiet" @click="inspect()">
           Browse retained content
         </Button>
       </div>
@@ -373,9 +450,9 @@ watch(
       <FeedbackModerationUserTable
         v-if="tab === 'users' && overview"
         :users="overview.users"
-        :sort="userSort"
+        :sort="view.userSort"
         @sort="sortUsers"
-        @drilldown="drilldown('', $event.userId, $event.name)"
+        @drilldown="drilldown('', $event.userId)"
         @contextmenu="openUserMenu"
       >
         <template #menu="{ user }">
@@ -390,8 +467,8 @@ watch(
       <FeedbackModerationFeedbackTable
         v-else-if="tab === 'feedback' && overview"
         :feedback="overview.feedback"
-        :show-deleted="showDeleted"
-        @drilldown="drilldown($event.postId, '', $event.title ?? 'Unavailable feedback')"
+        :show-deleted="view.showDeleted"
+        @drilldown="drilldown($event.postId, '')"
         @inspect="inspect"
       >
         <template #link="{ post }">
@@ -400,14 +477,22 @@ watch(
       </FeedbackModerationFeedbackTable>
       <FeedbackModerationEventTable v-else-if="tab === 'events' && events" :events="events.items" />
       <nav class="pagination" aria-label="Moderation pages">
-        <Button :disabled="loading || pageNumber === 1" variant="quiet" @click="movePage(-1)">
+        <Button
+          v-if="tab === 'events' && view.cursor"
+          :disabled="loading"
+          variant="quiet"
+          @click="latestEvents"
+        >
+          Latest
+        </Button>
+        <Button :disabled="loading || !hasPrevious" variant="quiet" @click="movePage(-1)">
           Previous
         </Button>
-        <span>Page {{ pageNumber }}</span>
+        <span>{{ pageLabel }}</span>
         <Button :disabled="loading || !hasNext" variant="quiet" @click="movePage(1)">Next</Button>
       </nav>
       <FeedbackModerationInspection
-        v-if="tab === 'feedback' && showDeleted && inspectionOpen"
+        v-if="tab === 'feedback' && view.showDeleted && inspectionOpen"
         :key="selectedInspection ?? 'browse'"
         :post-public-id="selectedInspection"
         @close="closeInspection"

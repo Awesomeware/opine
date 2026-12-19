@@ -9,6 +9,8 @@
       and explicit **Show deleted** inspection of retained content.
 - [x] Organize Users, Feedback and Event log into compact tables on separate tabs, with
       server-side search/status filters, sortable user counts and on-demand inspection.
+- [x] Make moderation filters, sorting, drill-downs and pagination shareable through the URL,
+      following the standard page-query pattern with reload and browser-history coverage.
 - [x] Add local-only fictional banned/timed-out members, archived posts/comments, and temporary
       demo login links. Reseeding preserves subsequent moderation changes.
 - [x] Pass automated verification: lint/format/types/build, unit/database/application/component

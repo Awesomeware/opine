@@ -390,6 +390,12 @@ test('workspace tabs request server filters, sort counts and replace paginated e
     post: null,
     details: {},
   })
+  const nextCursor = Buffer.from(
+    JSON.stringify({
+      id: '00000000-0000-4000-8000-000000000001',
+      createdAt: '2026-12-19T10:00:00.000Z',
+    }),
+  ).toString('base64url')
   try {
     await page.context().addCookies([manager.cookie])
     await page.route('**/api/feedback/moderation/overview?**', async (route) => {
@@ -423,8 +429,21 @@ test('workspace tabs request server filters, sort counts and replace paginated e
       }
       await route.fulfill({
         json: {
-          items: [event(url.searchParams.has('cursor') ? 'second-page' : 'first-page')],
-          nextCursor: url.searchParams.has('cursor') ? null : 'next-page',
+          items: [
+            event(
+              url.searchParams.has('cursor') && url.searchParams.get('direction') !== 'previous'
+                ? 'second-page'
+                : 'first-page',
+            ),
+          ],
+          nextCursor:
+            url.searchParams.has('cursor') && url.searchParams.get('direction') !== 'previous'
+              ? null
+              : nextCursor,
+          previousCursor:
+            url.searchParams.has('cursor') && url.searchParams.get('direction') !== 'previous'
+              ? nextCursor
+              : null,
         },
       })
     })
@@ -469,7 +488,7 @@ test('workspace tabs request server filters, sort counts and replace paginated e
     await expect(page.getByRole('row', { name: /Event first-page/ })).toBeVisible()
     await page.getByRole('combobox', { name: 'Action', exact: true }).selectOption('user.banned')
     await expect.poll(() => queries.at(-1)?.searchParams.get('action')).toBe('user.banned')
-    await expect(page.getByText('Page 1', { exact: true })).toBeVisible()
+    await expect(page.getByText('Latest events', { exact: true })).toBeVisible()
     await page.getByRole('tab', { name: 'Event log', exact: true }).focus()
     await page.keyboard.press('Home')
     await expect(page.getByRole('tab', { name: 'Users', exact: true })).toBeFocused()
