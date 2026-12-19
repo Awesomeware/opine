@@ -10,7 +10,8 @@ of a feedback conversation. Moderation must preserve room for criticism and disa
 
 The requested scope is individual opinion/Discussion deletion, configurable timeouts,
 posting bans, optional moderator comments, a moderation event log, and a dashboard of
-actions by feedback and user. This plan replaces the corresponding deferrals when
+actions by feedback and user. Deleted content remains archived in the database, and CMs
+can explicitly reveal it with a **Show deleted** checkbox. This plan replaces the corresponding deferrals when
 implemented; it does not claim that existing requirements already support these actions.
 
 Canonical context: [requirements](../../requirements.md), [journeys](../../journeys.md),
@@ -46,22 +47,53 @@ user instructions; promote them into the canonical documents with the implementa
 ### Delete an individual contribution
 
 - The action label is **Delete opinion** or **Delete comment**. The confirmation explains that
-  the contribution disappears from the application but remains stored for retention purposes.
-  Implement deletion as a moderation tombstone, not physical row deletion.
+  the contribution disappears from ordinary views but remains archived in the database and
+  available for moderator inspection. Never physically delete its row or clear its body as
+  part of moderation. Whole feedback posts retain their existing `archived_at` behavior;
+  individual opinions/Discussion comments gain their own nullable `archived_at` timestamp.
 - Delete only ordinary opinions and Discussion comments. Other contributions, the proposal,
   reactions, and official responses remain intact. Official-response deletion is outside this
   slice; its append-only correction model remains unchanged.
-- Exclude deleted contributions from feeds, own-opinion projections, direct links, totals,
+- Exclude deleted contributions from ordinary feeds, own-opinion projections, direct links, totals,
   review counts and activity ordering. Filter before pagination. Direct links return the
-  normal unavailable result; no body or author preview leaks through alternate endpoints.
+  normal unavailable result. Only the explicitly authorized moderator inspection views below
+  can reveal archived content; public endpoints remain unchanged even for CM callers.
   Retain tombstoned rows in creation-rate-limit counts: deletion must not replenish posting quota.
-- A deleted contribution cannot be edited or retrieved through the moderation log. Keep the
+- An archived contribution cannot be edited; CMs can read it in the inspection view. Keep the
   one-opinion-per-member/post constraint: deleting an opinion does not grant another opinion
   slot. Show its author a private explanation instead of directing them to an invisible editor.
   They can still use Discussion unless restricted. Restoring deleted content is not included.
 - Allow deletion and author restriction on locked posts. Archived posts remain unavailable
   for new content-context actions; existing user restrictions remain manageable from history
   and the user dashboard. Do not change the existing lock rule for official publication here.
+
+### Show deleted content
+
+- Provide an unchecked-by-default **Show deleted** checkbox in the CM review queue, feedback
+  inspection view, and moderation workspace. In the queue, checking it includes archived
+  feedback posts alongside active posts. In a feedback inspection view, it also includes
+  archived opinions/Discussion comments in their owning space and chronological position.
+- Label included content **Deleted** (archived), with deletion time and a link to the relevant
+  moderation history. Inspect the retained body, author and surrounding context without making
+  the content public again. An archived parent makes all its children private, even if a child
+  has no individual archive timestamp. Existing archived posts are inspectable too.
+- From history or dashboard rows, checking Show deleted reveals archived source titles and
+  links to CM-only inspection, including the targeted archived contribution. Without the
+  checkbox, retain opaque references and **Unavailable feedback/contribution** placeholders.
+  Historical action counts are unchanged by this display preference.
+- All inspection reads use separate CM-authorized, uncached endpoints with an explicit
+  include-archived flag. Filter before pagination; return moderator-visible counts separately
+  from public participation totals. A URL flag alone never grants access. Public endpoints
+  must not accept the flag as permission to expose archived content.
+- Turning the checkbox off or changing accounts immediately clears archived content from
+  client state and invalidates pending requests; late responses cannot reveal it again.
+  Reauthorize every inspection request. Anonymous users, members, administrator-only accounts
+  and revoked CMs cannot inspect archived content, including through copied inspection links.
+- Inspection is read-only: it does not restore content, permit editing or participation, emit
+  follower notifications, change review labels, or add moderation events. Manage user
+  restrictions through the existing user menu; archived sources still reject content mutations.
+- This explicitly replaces the existing prohibition on CM archive browsing when implemented.
+  Retention means preserving the original database records, not copying bodies into the log.
 
 ### Timeouts, bans and reversals
 
@@ -145,7 +177,8 @@ URLs carry identifiers and filters, never moderator notes.
 
 - Newest first with stable timestamp/ID ordering and pagination. Filter by action, moderator,
   target user, source feedback and date range. Show time, moderator, action, affected user,
-  source feedback/contribution when available, restriction transition/expiry, and private note.
+  source feedback/contribution subject to Show deleted visibility, restriction transition/expiry,
+  and private note.
 - Paginate individual matching events; visually group adjacent matching rows from one
   intervention and indicate when a group continues across pages. Filters may show only part
   of an intervention; do not insert nonmatching events into filtered results or counts.
@@ -153,11 +186,10 @@ URLs carry identifiers and filters, never moderator notes.
 - Include existing lock, unlock and archive events alongside new moderation events. Exclude
   review-label changes, official publication, role administration and ordinary content edits.
   Existing events have no note or reliable target-user association; show absent data honestly.
-- For archived feedback, retain a private opaque feedback reference and moderation metadata,
-  but show **Unavailable feedback**, without fetching its title, body, contributions or links.
-  Moderator-authored notes remain readable here. This is an explicit, narrow proposed exception
-  to archive metadata visibility, not an archive browser or access to removed content.
-  Apply this redaction to overview rows, drill-downs, filter labels and target-context reads too.
+- Without Show deleted, archived sources use private opaque references and unavailable
+  placeholders; do not fetch their titles, bodies or content links. With it checked, allow
+  CM-only inspection as specified above. Apply this consistently to overview rows, drill-downs,
+  filter labels and target-context reads. Moderator notes remain visible in either state.
 
 ## Counting contract
 
@@ -182,8 +214,9 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
 
 ### Storage and events
 
-- Add a nullable deletion timestamp to `feedback_comment`; retain existing identity, body,
-  type and uniqueness constraints. Audit all read/count and write paths for the tombstone.
+- Add nullable `archived_at` to `feedback_comment`; reuse existing `feedback_post.archived_at`.
+  Retain identity, body, type, related records and uniqueness constraints. Audit all read/count
+  and write paths for archive visibility; moderation performs no physical content deletion.
 - Store current participation restriction in a feedback-owned table keyed by auth's internal
   user ID, with restriction kind, optional timeout expiry, changed timestamp and a pointer
   to the last restriction event. Keep a row after clearing restrictions for conflict detection.
@@ -212,7 +245,8 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
   import feedback or implement a second login/account-ban system.
 - Proposed HTTP surface: a post/comment-scoped moderation POST for deletion and/or author
   restriction; a CM-only user restriction mutation endpoint; CM-only current-target context,
-  event-list and dashboard GETs. Final route names follow existing Nitro conventions.
+  event-list and dashboard GETs; and separate CM-only archived-inclusive list/detail/contribution
+  inspection GETs. Final route names follow existing Nitro conventions.
 - Resolve a comment's author server-side. Never trust a client-supplied author ID for a
   content-context action. User-only endpoints use a validated identity obtained through
   CM-only projections; avoid adding internal user IDs or disciplinary history to public feeds.
@@ -240,13 +274,14 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
 
 - [ ] Update requirements, journeys and the deferred-feature list for this bounded moderation scope.
 - [ ] Document deletion retention, opinion-slot behavior, restriction write coverage, expiry,
-      privileged-user behavior, note privacy and archive-history exception in owning documents.
+      privileged-user behavior, note privacy and explicit CM archive inspection in owning documents.
 - [ ] Specify typed action requests/results, conflict/error responses, event types and counting rules.
 - [ ] Map every existing comment read/count/edit and participation-write entrypoint before editing.
 
 ### 2. Schema, mutation rules and enforcement
 
-- [ ] Add tombstone, current restriction and private event-detail schema; generate/review migration.
+- [ ] Add comment archive timestamp, current restriction and private event-detail schema;
+      generate/review migration without deleting existing content.
 - [ ] Implement contribution deletion, restriction apply/change/lift, and atomic combined actions.
 - [ ] Append events and notes in the mutation transaction; support notes on whole-post actions.
 - [ ] Enforce restrictions across every listed participation write, including direct API calls.
@@ -259,6 +294,8 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
 - [ ] Implement one dialog with optional note, combined selection, timeout presets/custom days,
       explicit confirmation, stale-state recovery and confirmed-success handling.
 - [ ] Show private restricted-user guidance and deleted-own-opinion explanation.
+- [ ] Add Show deleted checkboxes, clear archived labels and read-only inspection with keyboard
+      access, pagination, account-change clearing and late-response protection.
 - [ ] Add Storybook states and keyboard/touch/narrow-screen/light/dark coverage.
 
 ### 4. History and dashboard
@@ -266,7 +303,8 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
 - [ ] Build CM-only paginated event log, grouped interventions and filter/deep-link behavior.
 - [ ] Build snapshot-consistent overview totals, non-zero feedback ranking and user ranking.
 - [ ] Add count drill-downs, user search, active-restriction filters and inline reversal menus.
-- [ ] Preserve truthful legacy events, private notes and unavailable archived-source placeholders.
+- [ ] Preserve truthful legacy events and private notes; reveal archived sources only through
+      explicit CM inspection and otherwise show unavailable placeholders.
 - [ ] Verify query plans/indexes on representative larger data; avoid per-row requests.
 
 ### 5. Acceptance and regression tests
@@ -274,7 +312,12 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
 - [ ] Delete one opinion and one Discussion comment without removing neighboring content; verify
       all feeds, direct links, editor state, opinion eligibility, counts and pagination afterward.
 - [ ] Delete/restrict on locked posts; reject new archived-source mutations. Preserve archive
-      exclusions in all ordinary endpoints and redact source content in moderation history.
+      exclusions in all ordinary endpoints, including for CMs. Verify Show deleted is off by
+      default and reveals retained posts, opinions and comments only through authorized inspection.
+- [ ] Verify parent archive visibility, existing archived posts, checkbox-off/account-change
+      clearing, late responses, role revocation, copied inspection links and forged flags.
+      Ensure inspection does not enable edits, alter public counts, notify followers or restore content.
+- [ ] Verify database bodies and related records survive both whole-post and individual archival.
 - [ ] Verify timeout boundaries with a controlled clock, custom bounds, change/ban transitions,
       unban/un-timeout and persistence across session reload and application restart.
 - [ ] Exercise every prohibited write for timed-out/banned users and allowed reading/follow/inbox
@@ -296,7 +339,8 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
 ### 6. Migration, release and closure
 
 - [ ] Test upgrading existing data: all old comments visible, all users unrestricted, old moderation
-      events readable without invented notes/targets, and existing opinion uniqueness preserved.
+      events readable without invented notes/targets, existing archived posts available only in
+      explicit CM inspection, and existing opinion uniqueness preserved.
 - [ ] Compare migration and application behavior with the actually live revision. Added tables
       alone may be compatible, but old code will ignore restrictions and deleted-comment state.
       Do not enable moderation with old writers/readers serving traffic; use the documented
@@ -312,7 +356,9 @@ user-only actions lack a feedback source and whole-post actions lack a disciplin
 Completed a separate read-only design review on 2026-12-19 against current schema, event
 storage, moderation, creation/editing and feed/count paths. Incorporated these findings:
 
-- Apply archived-source redaction across the entire moderation workspace, not only history.
+- Apply consistent archive visibility across the entire moderation workspace, not only history.
+  Updated following user direction: archived content is inspectable with Show deleted; ordinary
+  views retain redaction. A follow-up consistency pass covered storage, UI, endpoints and tests.
 - Preserve creation-rate-limit accounting for deleted contributions.
 - Prohibit all self-targeted restriction changes, including self-reversal.
 - Define grouping at event pagination/filter boundaries without adding group-level pagination.

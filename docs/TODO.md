@@ -4,7 +4,8 @@
 
 - [ ] Implement individual opinion/Discussion deletion, user timeouts and posting bans,
       optional private moderator notes, a moderation event log, and feedback/user action
-      rankings with restriction reversal menus. See the [implementation plan](plans/moderation-tools.md)
+      rankings with restriction reversal menus. Retain deleted content as archived database
+      records, with a CM-only Show deleted checkbox for inspection. See the [implementation plan](plans/moderation-tools.md)
       for proposed behavior, acceptance criteria and phased TODOs. Design only; not implemented.
 
 The plan proposes replacing the corresponding moderation deferrals below. Existing behavior
