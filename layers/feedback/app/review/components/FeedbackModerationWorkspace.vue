@@ -450,6 +450,24 @@ watch(
 .toolbar {
   margin-bottom: 0.65rem;
 }
+.toolbar select {
+  appearance: none;
+  padding-right: 36px;
+  background-image:
+    linear-gradient(45deg, transparent 40%, currentColor 40%, currentColor 60%, transparent 60%),
+    linear-gradient(135deg, transparent 40%, currentColor 40%, currentColor 60%, transparent 60%);
+  background-position:
+    right 17px center,
+    right 12px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+}
+@media (forced-colors: active) {
+  .toolbar select {
+    appearance: auto;
+    background-image: none;
+  }
+}
 .search-filters {
   flex: 1;
 }
