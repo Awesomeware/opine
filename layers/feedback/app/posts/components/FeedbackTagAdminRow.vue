@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import { nextTick, ref } from 'vue'
 import FeedbackTopicFields from './FeedbackTopicFields.vue'
 import { useFeedbackTagEditor } from '../composables/useFeedbackTagEditor'
@@ -53,10 +54,10 @@ async function acceptConflict() {
       </Button>
     </form>
     <p v-if="message" :id="`tag-${tag.id}-message`" role="status">{{ message }}</p>
-    <p v-if="refreshError" role="alert">
+    <Notice v-if="refreshError" role="alert">
       {{ refreshError }}
       <Button :busy="refreshing" @click="loadLatest">Retry latest topic</Button>
-    </p>
+    </Notice>
     <div v-if="conflict">
       <Button type="button" :busy="refreshing" @click="loadLatest">Load latest topic</Button>
       <div v-if="latest">

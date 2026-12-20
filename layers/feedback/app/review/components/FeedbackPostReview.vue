@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import Button from '../../../../ui/app/components/Button.vue'
 import FeedbackReviewLabel from './FeedbackReviewLabel.vue'
 import { usePostReview } from '../composables/usePostReview'
@@ -21,7 +22,7 @@ defineExpose({ refresh: load })
       @change="setLabel"
     />
     <p v-if="loading" role="status">Loading internal review…</p>
-    <p v-if="error" role="alert">{{ error }}</p>
+    <Notice v-if="error" role="alert">{{ error }}</Notice>
     <Button v-if="error && !denied" :disabled="loading || saving" @click="load">
       Reload review
     </Button>

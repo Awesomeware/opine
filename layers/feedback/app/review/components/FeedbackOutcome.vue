@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import { ref } from 'vue'
 import type { PostLockResult, OfficialResponse } from '../../../shared/review/contracts'
 import FeedbackModeration from './FeedbackModeration.vue'
@@ -47,10 +48,10 @@ async function publishResponse() {
     <div class="overview-top">
       <div class="proposal"><slot name="proposal" /></div>
       <aside aria-label="Official updates and following" class="updates-summary">
-        <p v-if="error" role="alert">
+        <Notice v-if="error" role="alert">
           {{ error }}
           <Button variant="quiet" @click="load">Retry outcome</Button>
-        </p>
+        </Notice>
         <template v-if="outcome">
           <h2>Official updates</h2>
           <p>
@@ -76,7 +77,7 @@ async function publishResponse() {
                 : 'Sign in to follow official updates.'
             }}
           </p>
-          <p v-if="followMessage" role="alert">{{ followMessage }}</p>
+          <Notice v-if="followMessage" role="alert">{{ followMessage }}</Notice>
           <Button v-if="followUncertain" :busy="followBusy" @click="reconcile">
             Reload follow state
           </Button>
@@ -84,7 +85,7 @@ async function publishResponse() {
         <p v-else-if="!error" role="status">Loading updates…</p>
       </aside>
     </div>
-    <p v-if="message" role="alert">{{ message }}</p>
+    <Notice v-if="message" role="alert">{{ message }}</Notice>
     <template v-if="outcome">
       <FeedbackPostReview
         ref="reviewPanel"

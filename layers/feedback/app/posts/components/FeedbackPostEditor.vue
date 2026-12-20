@@ -49,10 +49,10 @@ async function save() {
     <Button v-if="expired" type="button" @click="signIn">Sign in again</Button>
     <Notice v-if="message" ref="errorSummary" role="alert" tabindex="-1">{{ message }}</Notice>
     <p v-if="tagsPending" role="status">Loading topics…</p>
-    <p v-if="tagsError" role="alert">
+    <Notice v-if="tagsError" role="alert">
       Unable to load topics. Your draft is preserved.
       <Button type="button" @click="refreshTags()">Retry topics</Button>
-    </p>
+    </Notice>
     <FeedbackClassificationForm
       @pending="classificationPending = $event"
       v-model="form.classification"

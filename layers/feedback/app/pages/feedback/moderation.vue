@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import FeedbackModerationWorkspace from '../../review/components/FeedbackModerationWorkspace.vue'
 import { useFeedbackNavigation } from '../../composables/useFeedbackNavigation'
 
@@ -10,10 +11,10 @@ useHead({ title: 'Moderation · Opine' })
   <main id="main-content" tabindex="-1" class="content-column moderation-page">
     <h1>Moderation</h1>
     <p v-if="loading" role="status">Checking access…</p>
-    <p v-else-if="error" role="alert">
+    <Notice v-else-if="error" role="alert">
       {{ error }}
       <Button @click="retry">Retry</Button>
-    </p>
+    </Notice>
     <FeedbackModerationWorkspace v-else-if="owner && manager" :key="owner" />
     <p v-else>Sign in with a community-manager account to moderate feedback.</p>
   </main>

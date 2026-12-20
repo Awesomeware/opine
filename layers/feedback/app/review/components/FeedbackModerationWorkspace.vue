@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import { computed, nextTick, ref, watch, type ComponentPublicInstance } from 'vue'
 import { moderationActionOptions as actionOptions } from '../utils/moderation-labels'
 import {
@@ -442,10 +443,10 @@ watch(
               : 'Unrestricted'
         }}
       </p>
-      <p v-if="error" role="alert">
+      <Notice v-if="error" role="alert">
         {{ error }}
         <Button @click="load">Retry</Button>
-      </p>
+      </Notice>
       <p v-if="loading" role="status">Loading {{ tab === 'events' ? 'events' : tab }}…</p>
       <FeedbackModerationUserTable
         v-if="tab === 'users' && overview"

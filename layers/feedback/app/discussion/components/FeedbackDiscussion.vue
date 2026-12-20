@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import type { ModerationResult } from '../../../shared/review/moderation-contracts'
 import type { FeedbackComment } from '../../../shared/discussion/contracts'
 import { computed, ref, watch, nextTick } from 'vue'
@@ -151,10 +152,10 @@ defineExpose({ refresh: retryComments, focusComposer })
       This is your feedback. You can edit the proposal or join Discussion; opinions are for other
       members.
     </p>
-    <p v-if="error || targetError" role="alert">
+    <Notice v-if="error || targetError" role="alert">
       {{ error || targetError }}
       <Button type="button" @click="retryComments">Retry comments</Button>
-    </p>
+    </Notice>
     <p v-if="loading" role="status">Loading comments…</p>
     <p v-else-if="loaded && !entries.length" role="status">
       {{ filter === 'discussion' ? 'No discussion yet.' : 'No opinions yet.' }}

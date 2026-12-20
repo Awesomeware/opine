@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import { nextTick, ref, watch } from 'vue'
 import Button from '../../../../ui/app/components/Button.vue'
 import type {
@@ -115,10 +116,10 @@ watch(
       <h2 id="inspection-heading">Inspect retained content</h2>
       <Button variant="quiet" @click="emit('close')">Close inspection</Button>
     </header>
-    <p v-if="error" role="alert">
+    <Notice v-if="error" role="alert">
       {{ error }}
       <Button @click="loadPosts()">Retry retained content</Button>
-    </p>
+    </Notice>
     <p v-if="loading" role="status">Loading retained content…</p>
     <template v-if="!postPublicId">
       <div class="table-scroll" role="region" aria-label="Retained feedback" tabindex="0">
@@ -157,10 +158,10 @@ watch(
         <Button :disabled="loading || !posts?.nextCursor" @click="nextPage">Next</Button>
       </nav>
     </template>
-    <p v-if="detailError" role="alert">
+    <Notice v-if="detailError" role="alert">
       {{ detailError }}
       <Button @click="loadDetail()">Retry inspection</Button>
-    </p>
+    </Notice>
     <p v-if="detailLoading" role="status">Loading inspection…</p>
     <article v-if="detail" class="inspection">
       <h3 ref="heading" tabindex="-1">

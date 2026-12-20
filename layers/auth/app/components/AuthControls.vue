@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../ui/app/components/Notice.vue'
 import { nextTick, ref } from 'vue'
 import { authClient } from '../auth-client'
 import { startDiscordSignIn } from '../api/session'
@@ -72,7 +73,7 @@ async function retrySession() {
   >
     <p v-if="session.isPending" role="status">Checking your session…</p>
     <template v-else-if="session.error">
-      <p role="alert">Unable to check your session.</p>
+      <Notice role="alert">Unable to check your session.</Notice>
       <Button variant="quiet" type="button" :busy="busy" @click="retrySession">
         Retry session
       </Button>
@@ -84,7 +85,7 @@ async function retrySession() {
     <Button v-else variant="quiet" type="button" :busy="busy" @click="signIn">
       Sign in with Discord
     </Button>
-    <p v-if="errorMessage" role="alert">{{ errorMessage }}</p>
+    <Notice v-if="errorMessage" role="alert">{{ errorMessage }}</Notice>
   </div>
 </template>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import { nextTick } from 'vue'
 import FeedbackDiscoveryFilters from '../../posts/components/FeedbackDiscoveryFilters.vue'
 import { filterValues } from '../../utils/filter-values'
@@ -163,9 +164,9 @@ async function loadMore() {
               <Button type="submit" variant="primary">Apply filters</Button>
             </template>
           </FilterToolbar>
-          <p v-if="tagsError" role="alert">
+          <Notice v-if="tagsError" role="alert">
             Topics could not be loaded. You can still search feedback.
-          </p>
+          </Notice>
         </div>
       </aside>
       <section class="feed-results" aria-label="Feedback results">
@@ -190,7 +191,7 @@ async function loadMore() {
               </FeedbackPostRow>
             </li>
           </ol>
-          <p v-if="moreError" role="alert">{{ moreError }}</p>
+          <Notice v-if="moreError" role="alert">{{ moreError }}</Notice>
           <div v-if="nextCursor" class="load-more">
             <Button type="button" :busy="loadingMore" @click="loadMore">
               {{ loadingMore ? 'Loading…' : 'Load more feedback' }}

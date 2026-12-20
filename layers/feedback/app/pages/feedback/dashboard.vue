@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import FeedbackDashboardContainer from '../../analytics/FeedbackDashboardContainer.vue'
 import { authClient } from '../../../../auth/app/auth-client'
 import { useFeedbackNavigation } from '../../composables/useFeedbackNavigation'
@@ -12,10 +13,10 @@ useHead({ title: 'Feedback dashboard · Opine' })
 <template>
   <main id="main-content" tabindex="-1" class="content-column dashboard-page">
     <p v-if="session.isPending || loading">Checking your session…</p>
-    <div v-else-if="error" role="alert">
+    <Notice v-else-if="error" as="div" role="alert">
       {{ error }}
       <Button @click="retry">Retry access check</Button>
-    </div>
+    </Notice>
     <FeedbackDashboardContainer v-else-if="owner && (manager || administrator)" :key="owner" />
     <template v-else>
       <h1>Feedback dashboard</h1>

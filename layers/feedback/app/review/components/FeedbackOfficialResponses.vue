@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import { nextTick, ref, watch } from 'vue'
 import FeedbackOfficialResponse from './FeedbackOfficialResponse.vue'
 import { useOfficialResponses } from '../composables/useOfficialResponses'
@@ -54,10 +55,10 @@ defineExpose({ refresh })
 <template>
   <section class="official-responses" aria-labelledby="official-responses-heading">
     <h2 id="official-responses-heading">Official responses</h2>
-    <p v-if="error || targetError" role="alert">
+    <Notice v-if="error || targetError" role="alert">
       {{ error || targetError }}
       <Button @click="refresh()">Retry official responses</Button>
-    </p>
+    </Notice>
     <p v-if="loading" role="status">Loading official responses…</p>
     <p v-else-if="loaded && !visibleResponses.length" class="field-help">
       No official responses yet.

@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import Notice from '../../../../ui/app/components/Notice.vue'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import FeedbackReviewLabel from './FeedbackReviewLabel.vue'
 import type { ReviewLabel } from '../../../shared/review/private-contracts'
@@ -30,9 +31,9 @@ export const Saving: Story = { args: { busy: true } }
 export const SaveFailed: Story = {
   args: { review: { label: 'needs_action', commentsSinceResponse: 12 } },
   render: (args) => ({
-    components: { FeedbackReviewLabel },
+    components: { FeedbackReviewLabel, Notice },
     setup: () => ({ args }),
     template:
-      '<FeedbackReviewLabel v-bind="args" /><p role="alert">Unable to save the label. The confirmed label is preserved.</p>',
+      '<FeedbackReviewLabel v-bind="args" /><Notice role="alert">Unable to save the label. The confirmed label is preserved.</Notice>',
   }),
 }

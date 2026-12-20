@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import { nextTick, ref, useId } from 'vue'
 import Menu from '../../../../ui/app/components/Menu.vue'
 import MenuItem from '../../../../ui/app/components/MenuItem.vue'
@@ -280,7 +281,7 @@ defineExpose({ open })
         </Button>
       </div>
     </section>
-    <p v-if="error" role="alert">{{ error }}</p>
+    <Notice v-if="error" role="alert">{{ error }}</Notice>
     <p v-if="message" role="status">{{ message }}</p>
     <Button v-if="uncertain" :disabled="busy" :busy="busy" @click="recover">
       Reload status and recent history
@@ -323,7 +324,7 @@ defineExpose({ open })
         rows="2"
         :disabled="busy || uncertain"
       />
-      <p v-if="error" role="alert">{{ error }}</p>
+      <Notice v-if="error" role="alert">{{ error }}</Notice>
       <div class="actions">
         <Button :busy="busy" :disabled="busy || uncertain" @click="act('ban')">
           Confirm permanent ban

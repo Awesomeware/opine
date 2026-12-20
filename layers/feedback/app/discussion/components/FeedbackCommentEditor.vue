@@ -60,7 +60,7 @@ async function save() {
     <p v-if="fieldErrors.body" :id="`${endpoint}-body-error`" class="field-error">
       {{ fieldErrors.body }}
     </p>
-    <p v-if="fieldErrors.form" class="field-error">{{ fieldErrors.form }}</p>
+    <Notice v-if="fieldErrors.form" role="alert">{{ fieldErrors.form }}</Notice>
     <div class="form-actions">
       <Button type="submit" :busy="busy" :disabled="busy">
         {{ saving ? 'Saving…' : 'Save changes' }}

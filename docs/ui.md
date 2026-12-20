@@ -126,7 +126,7 @@ color pairs meet the contrast thresholds below.
 
 ## Components
 
-Buttons, status badges, and notices now use `Button`, `Badge`, and `Notice` in the application. `Button` defaults to `type="button"`; form actions must explicitly use `type="submit"`. Set `busy` for an operation in progress and `disabled` for an unavailable action. A notice does not announce itself automatically: its caller chooses `role="status"` or `role="alert"` when appropriate.
+Buttons, status badges, and notices now use `Button`, `Badge`, and `Notice` in the application. `Button` defaults to `type="button"`; form actions must explicitly use `type="submit"`. Set `busy` for an operation in progress and `disabled` for an unavailable action. Use `Notice` for page and operation errors, form-level error summaries, and actionable warnings; keep input-specific validation messages beside their controls with their existing `aria-describedby` associations. Use `as="div"` when a notice contains block elements such as paragraphs or headings. Keep error conditions, message selection, and retry actions in the caller. A notice does not announce itself automatically: its caller chooses `role="status"` or `role="alert"` when appropriate.
 
 The [approved visual direction](design/README.md) now drives the shared theme, application shell, feedback list, and discussion. `Brand` owns the SVG wordmark; `Icon` provides the small decorative symbols used by actions and contribution types. `Button` supports primary, quiet, and underline-style filter variants; filter buttons retain `aria-pressed` rather than claiming tab semantics. `FeedbackResponseIndicator` presents the public Official response link without exposing internal review state.
 

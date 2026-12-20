@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import Button from '../../../../ui/app/components/Button.vue'
+import Notice from '../../../../ui/app/components/Notice.vue'
 import { useFeedbackInbox } from '../composables/useFeedbackInbox'
 
 defineProps<{ owner: string }>()
@@ -62,11 +63,11 @@ async function loadMore() {
       All notifications
     </Button>
   </nav>
-  <p v-if="error" role="alert">
+  <Notice v-if="error" role="alert">
     {{ error }}
     <Button type="button" @click="load()">Retry notifications</Button>
-  </p>
-  <p v-if="markError" role="alert">{{ markError }}</p>
+  </Notice>
+  <Notice v-if="markError" role="alert">{{ markError }}</Notice>
   <p v-if="loading" role="status">Loading notifications…</p>
   <p v-else-if="loaded && !notifications.length" role="status">
     {{ unread ? 'No unread notifications.' : 'No notifications yet.' }}

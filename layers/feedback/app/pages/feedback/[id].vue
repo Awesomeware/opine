@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import FeedbackDiscussion from '../../discussion/components/FeedbackDiscussion.vue'
 import FeedbackOutcome from '../../review/components/FeedbackOutcome.vue'
 import FeedbackOfficialResponses from '../../review/components/FeedbackOfficialResponses.vue'
@@ -91,7 +92,7 @@ async function copyLink() {
   <main id="main-content" tabindex="-1" class="content-column detail-column">
     <NuxtLink class="back-link" to="/feedback">← All feedback</NuxtLink>
     <p v-if="pending && !post" role="status">Loading feedback…</p>
-    <div v-else-if="error && !post" class="panel empty-state" role="alert">
+    <Notice v-else-if="error && !post" as="div" role="alert">
       <template v-if="error.statusCode === 404">
         <h1>Feedback not found</h1>
         <p>This feedback is not available. Browse other feedback from the community.</p>
@@ -101,7 +102,7 @@ async function copyLink() {
         <p>Please try again.</p>
         <Button type="button" @click="refresh()">Retry</Button>
       </template>
-    </div>
+    </Notice>
     <p v-if="explanation" role="status">{{ explanation }}</p>
     <FeedbackOutcome
       v-if="post"

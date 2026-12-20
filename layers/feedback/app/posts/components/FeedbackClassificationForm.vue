@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import GroupedChoice from '../../../../ui/app/components/GroupedChoice.vue'
 import TextEntries from '../../../../ui/app/components/TextEntries.vue'
@@ -172,7 +173,7 @@ function setDetail(key: string, value: string | string[]) {
       :disabled="disabled || !!pending"
       :error="error"
     />
-    <p
+    <Notice
       v-if="
         selectedTopic &&
         model.primaryTopicId !== originalPrimary &&
@@ -185,7 +186,7 @@ function setDetail(key: string, value: string | string[]) {
       <Button type="button" @click="changeTopic(selectedTopic.id)">
         Review updated topic details
       </Button>
-    </p>
+    </Notice>
     <GroupedChoice
       ref="intentControl"
       v-model="intent"
@@ -194,7 +195,7 @@ function setDetail(key: string, value: string | string[]) {
       :options="intentOptions"
       :disabled="disabled || !!pending"
     />
-    <div v-if="pending" role="alert" class="discard">
+    <Notice v-if="pending" as="div" role="alert">
       <p>
         Changing classification will remove these details: {{ discarded.join(', ') }}. Your title,
         feedback will be kept.
@@ -203,7 +204,7 @@ function setDetail(key: string, value: string | string[]) {
         Discard affected details
       </Button>
       <Button type="button" @click="pending = null">Keep current classification</Button>
-    </div>
+    </Notice>
     <p v-if="model.templateKey === 'service'" class="field-help">
       Describe the support process and experience, not an individual ticket. All details are public:
       do not include account details, ticket IDs or payment data.
@@ -250,9 +251,5 @@ function setDetail(key: string, value: string | string[]) {
 .field {
   display: grid;
   gap: var(--space-2);
-}
-.discard {
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
 }
 </style>

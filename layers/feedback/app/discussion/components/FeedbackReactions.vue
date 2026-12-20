@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import { useFeedbackReactions } from '../composables/useFeedbackReactions'
 
 const props = defineProps<{ postPublicId: string; owner: string | null; locked: boolean }>()
@@ -46,11 +47,11 @@ const {
       </template>
       <slot />
     </div>
-    <p v-if="readError" role="alert">
+    <Notice v-if="readError" role="alert">
       {{ readError }}
       <Button variant="quiet" @click="loadReactions">Reload reactions</Button>
-    </p>
-    <p v-if="writeError" role="alert">{{ writeError }}</p>
+    </Notice>
+    <Notice v-if="writeError" role="alert">{{ writeError }}</Notice>
     <Button v-if="expired" variant="quiet" @click="signIn">Sign in again</Button>
     <p v-if="explain && owner && !locked" class="invitation">
       Want to expand on that?

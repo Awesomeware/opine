@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../layers/ui/app/components/Notice.vue'
 import FeedbackNavigation from '../layers/feedback/app/components/FeedbackNavigation.vue'
 import AuthControls from '../layers/auth/app/components/AuthControls.vue'
 import { useCommunity } from './composables/useCommunity'
@@ -44,10 +45,10 @@ watch(
       <p v-if="community?.footerDisclaimer" class="footer-disclaimer">
         {{ community.footerDisclaimer }}
       </p>
-      <p v-if="communityError" role="alert">
+      <Notice v-if="communityError" role="alert">
         Unable to load community settings.
         <Button variant="quiet" @click="refreshCommunity()">Retry community settings</Button>
-      </p>
+      </Notice>
     </footer>
   </div>
 </template>

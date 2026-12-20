@@ -59,15 +59,15 @@ async function publish() {
       before posting.
     </p>
     <Notice v-if="message" ref="errorSummary" role="alert" tabindex="-1">{{ message }}</Notice>
-    <p v-if="route.query.signIn" role="alert">
+    <Notice v-if="route.query.signIn" role="alert">
       Sign-in was cancelled or could not be completed. You can try again.
-    </p>
+    </Notice>
     <p v-if="session.isPending" role="status">Checking your session…</p>
-    <div v-else-if="session.error" class="panel submission-gate">
+    <Notice v-else-if="session.error" as="div" class="submission-gate">
       <h2>Unable to check your session</h2>
       <p>Retry to continue posting.</p>
       <Button type="button" :busy="busy" @click="retrySession">Retry posting session</Button>
-    </div>
+    </Notice>
     <div v-else-if="!session.data" class="panel submission-gate">
       <p>Sign in with Discord to share your feedback.</p>
       <Button variant="primary" type="button" :busy="busy" @click="signIn">
@@ -80,10 +80,10 @@ async function publish() {
         Topic, intent, title and feedback are required. All other details are optional.
       </p>
       <p v-if="tagsPending" role="status">Loading topics…</p>
-      <p v-if="tagsError" role="alert">
+      <Notice v-if="tagsError" role="alert">
         Unable to load topics. Your draft is preserved.
         <Button type="button" @click="refreshTags()">Retry topics</Button>
-      </p>
+      </Notice>
       <FeedbackClassificationForm
         @pending="classificationPending = $event"
         v-model="form.classification"

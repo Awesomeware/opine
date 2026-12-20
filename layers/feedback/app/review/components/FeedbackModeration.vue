@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Notice from '../../../../ui/app/components/Notice.vue'
 import type { PostLockResult } from '../../../shared/review/contracts'
 import { onMounted, ref, useId } from 'vue'
 import Button from '../../../../ui/app/components/Button.vue'
@@ -43,7 +44,7 @@ onMounted(() => {
       <Button :disabled="busy" @click="archive(note || undefined)">Delete feedback</Button>
     </div>
     <p class="field-help">Deleted feedback stays archived for moderator inspection.</p>
-    <p v-if="error" role="alert">{{ error }}</p>
+    <Notice v-if="error" role="alert">{{ error }}</Notice>
   </section>
 </template>
 
