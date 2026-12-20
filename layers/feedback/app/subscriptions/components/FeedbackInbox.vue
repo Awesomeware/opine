@@ -55,7 +55,7 @@ async function loadMore() {
   <p role="status">
     {{ unreadCount }} unread notifications. Only official responses trigger notifications.
   </p>
-  <nav aria-label="Filter notifications">
+  <nav aria-label="Filter notifications" class="filter-notifications">
     <Button ref="unreadFilter" type="button" :aria-pressed="unread" @click="unread = true">
       Unread
     </Button>
@@ -109,3 +109,12 @@ async function loadMore() {
     Load more notifications
   </Button>
 </template>
+
+<style scoped>
+.filter-notifications {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+}
+</style>
