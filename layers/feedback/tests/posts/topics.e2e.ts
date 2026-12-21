@@ -244,7 +244,7 @@ test('item class context supports keyboard creation, editing and reload', async 
   }
 })
 
-test('create and edit reject retired content, related topics and detail keys even when empty', async ({
+test('create and edit reject invalid classifications and extra fields without changing stored feedback', async ({
   request,
 }) => {
   const author = await createMember()
@@ -255,67 +255,19 @@ test('create and edit reject retired content, related topics and detail keys eve
     description: 'Only visible details are writable.',
     classification: classification(),
   }
-  const retiredDetails: Record<string, string[]> = {
-    abilities: ['rank', 'level'],
-    items: ['source'],
-    encounters: ['level', 'aspect'],
-    quests: ['stage'],
-    progression: ['system', 'stage', 'activity'],
-    economy: ['activity', 'aspect'],
-    social: ['activity', 'level'],
-    events: ['date', 'activity'],
-    interface: ['input', 'obstacle'],
-    accessibility: ['obstacle', 'input'],
-    performance: ['symptom', 'activity', 'frequency'],
-    presentation: ['aspect'],
-    communication: ['channel', 'date'],
-    pricing: ['context', 'price'],
-    service: ['channel', 'date', 'aspect', 'experience'],
-    enforcement: ['policy', 'activity'],
-    general: ['reproduction', 'gameVersion', 'platform'],
-  }
-  const rejected: { data: Record<string, unknown>; field: 'form' | 'classification' }[] = []
-  for (const invalidClassification of [
-    { ...input.classification, gameId: 'unknown-game' },
-    { ...input.classification, topicId: 'unknown-topic' },
-    { ...input.classification, topicId: '10000000-0000-4000-8000-000000000014' },
-    { ...input.classification, primaryTopicId: 'general' },
-    { ...input.classification, templateKey: 'none' },
-    { ...input.classification, templateVersion: 1 },
-    { ...input.classification, details: { classes: 'Inapplicable to general feedback' } },
-  ]) {
-    rejected.push({
+  const rejected: { data: Record<string, unknown>; field: 'form' | 'classification' }[] = [
+    { data: { ...input, unexpected: 'extra post field' }, field: 'form' },
+    ...[
+      { ...input.classification, gameId: 'unknown-game' },
+      { ...input.classification, topicId: 'unknown-topic' },
+      { ...input.classification, intent: 'unknown-intent' },
+      { ...input.classification, details: { classes: 'Inapplicable to general feedback' } },
+      { ...input.classification, unexpected: 'extra classification field' },
+    ].map((invalidClassification) => ({
       data: { ...input, classification: invalidClassification },
-      field: 'classification',
-    })
-  }
-  for (const value of ['Retired content', '', null]) {
-    rejected.push({ data: { ...input, desiredImprovement: value }, field: 'form' })
-  }
-  for (const value of [[input.classification.topicId], [], null]) {
-    rejected.push({
-      data: { ...input, classification: { ...input.classification, relatedTopicIds: value } },
-      field: 'classification',
-    })
-  }
-  for (const [topicId, keys] of Object.entries(retiredDetails)) {
-    for (const key of keys) {
-      for (const value of ['Retired content', '', null]) {
-        rejected.push({
-          data: {
-            ...input,
-            classification: {
-              ...input.classification,
-              topicId,
-              intent: 'broken',
-              details: { [key]: value },
-            },
-          },
-          field: 'classification',
-        })
-      }
-    }
-  }
+      field: 'classification' as const,
+    })),
+  ]
   try {
     for (const { data, field } of rejected) {
       for (const method of ['POST', 'PATCH']) {
@@ -333,6 +285,7 @@ test('create and edit reject retired content, related topics and detail keys eve
     }
     const saved = (await (await request.get(`/api/feedback/posts/${post.publicId}`)).json()).post
     expect(saved.title).toBe(post.title)
+    expect(saved.description).toBe(post.description)
     expect(saved.classification).toEqual(post.classification)
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, author.user.id))

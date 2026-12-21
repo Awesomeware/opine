@@ -155,7 +155,12 @@ test('game package upgrade converts all topics, including archived posts, and re
       (await database.query("select to_regclass('feedback_post_topic_idx') as name")).rows[0].name,
       'feedback_post_topic_idx',
     )
+    await assert.rejects(
+      database.query('update feedback_post set classification = null where id = $1', [posts[0].id]),
+      { code: '23502' },
+    )
     for (const classification of [
+      {},
       { ...expected[0].classification, primaryTopicId: legacyClassification(0).primaryTopicId },
       { ...expected[0].classification, templateKey: 'abilities' },
       { ...expected[0].classification, gameId: null },

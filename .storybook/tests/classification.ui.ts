@@ -123,13 +123,12 @@ test('all topics show only essential context through the production form at narr
   }
   await expect(topics.getByRole('radio')).toHaveCount(gameTopics.length)
   await page.getByRole('radio', { name: 'Something seems broken', exact: true }).check()
-  for (const template of gameTopics) {
-    const topic = template.name
+  for (const topic of gameTopics) {
     const fields = {
-      text: template.fields.filter((field) => field.kind === 'text').map((field) => field.label),
-      names: template.fields.find((field) => field.kind === 'names')?.label,
+      text: topic.fields.filter((field) => field.kind === 'text').map((field) => field.label),
+      names: topic.fields.find((field) => field.kind === 'names')?.label,
     }
-    const choice = topics.getByRole('radio', { name: topic, exact: true })
+    const choice = topics.getByRole('radio', { name: topic.name, exact: true })
     await choice.check()
     await expect(choice).toBeChecked()
     for (const label of fields.text ?? []) {

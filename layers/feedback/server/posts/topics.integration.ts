@@ -1,14 +1,9 @@
 import { listReviewQueue } from '../review/queue.ts'
 import { eq } from 'drizzle-orm'
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
 import { after, afterEach, test } from 'node:test'
 import { eventLog } from '../../../../server/events/schema.ts'
 import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
-import {
-  applyMigrations,
-  withMigrationDatabase,
-} from '../../../../tests/helpers/migration-database.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
 import { classification } from '../../tests/fixtures.ts'
@@ -141,118 +136,4 @@ test('context search and topic/intent filters combine before pagination for publ
   assert.equal(await getPost(post.id), undefined)
   assert.equal((await listPosts()).posts.length, 0)
   assert.equal((await listReviewQueue()).posts.length, 0)
-})
-
-test('tag migration leaves existing post content and versions untouched with no assigned tags', async () => {
-  await withMigrationDatabase(async (isolated) => {
-    await applyMigrations(isolated, 0, 5)
-    const actorId = randomUUID()
-    await isolated.query('insert into auth_user (id, name, email) values ($1, $2, $3)', [
-      actorId,
-      'Existing author',
-      'tags-upgrade@example.test',
-    ])
-    await isolated.query(
-      "insert into feedback_post (author_id, category_id, title, description, version) select $1, id, 'Existing post', 'Unchanged content', 3 from feedback_category limit 1",
-      [actorId],
-    )
-    const before = (await isolated.query('select * from feedback_post')).rows
-    await applyMigrations(isolated, 5, 6)
-    await applyMigrations(isolated, 8, 9)
-    assert.deepEqual((await isolated.query('select * from feedback_post')).rows, before)
-    assert.equal((await isolated.query('select * from feedback_post_tag')).rows.length, 0)
-    const tags = (await isolated.query('select id, name, icon from feedback_tag order by id')).rows
-    assert.equal(tags.length, 13)
-  })
-})
-
-test('icon migration preserves custom names, disabled tags, assignments and naming conflicts', async () => {
-  await withMigrationDatabase(async (isolated) => {
-    await applyMigrations(isolated, 0, 8)
-    await isolated.query(
-      "update feedback_tag set name = 'Custom gameplay', is_active = false where name = 'Gameplay'",
-    )
-    await isolated.query("update feedback_tag set is_active = false where name = 'UI'")
-    await isolated.query("insert into feedback_tag (name) values ('Marketplace'), ('Items')")
-    const actorId = randomUUID()
-    await isolated.query('insert into auth_user (id, name, email) values ($1, $2, $3)', [
-      actorId,
-      'Existing',
-      'icons@example.test',
-    ])
-    await isolated.query(
-      "insert into feedback_post (author_id, category_id, title, description) select $1, id, 'Existing', 'Body' from feedback_category limit 1",
-      [actorId],
-    )
-    await isolated.query(
-      "insert into feedback_post_tag select p.id, t.id from feedback_post p cross join feedback_tag t where t.name in ('$$$', 'Class-specific')",
-    )
-    const assignments = (await isolated.query('select * from feedback_post_tag order by tag_id'))
-      .rows
-    await applyMigrations(isolated, 8, 9)
-    assert.deepEqual(
-      (await isolated.query('select * from feedback_post_tag order by tag_id')).rows,
-      assignments,
-    )
-    const tags = (await isolated.query('select * from feedback_tag')).rows
-    const custom = tags.find((tag) => tag.name === 'Custom gameplay')!
-    assert.equal(custom.icon, null)
-    assert.equal(custom.is_active, false)
-    assert.equal(tags.find((tag) => tag.name === 'UI')!.is_active, false)
-    assert.equal(tags.find((tag) => tag.name === 'UI')!.icon, '💻')
-    assert.equal(tags.find((tag) => tag.name === '$$$')!.icon, '🛍️')
-    assert.equal(tags.find((tag) => tag.name === 'Marketplace')!.icon, null)
-    assert.equal(
-      tags.find((tag) => tag.name === 'Class Specific')!.id,
-      '10000000-0000-4000-8000-000000000003',
-    )
-    assert.equal(tags.filter((tag) => tag.name === 'Items').length, 1)
-    assert.equal(tags.find((tag) => tag.name === 'Items')!.icon, null)
-  })
-})
-
-test('tag separator migration preserves valid names and enforces comma and case constraints', async () => {
-  await withMigrationDatabase(async (isolated) => {
-    await applyMigrations(isolated, 0, 10)
-    await isolated.query("insert into feedback_tag (name) values ('Combat tactics')")
-    const before = (await isolated.query('select * from feedback_tag order by id')).rows
-
-    await applyMigrations(isolated, 10, 11)
-
-    assert.deepEqual((await isolated.query('select * from feedback_tag order by id')).rows, before)
-    await assert.rejects(
-      isolated.query("insert into feedback_tag (name) values ('Combat, tactics')"),
-      { code: '23514', constraint: 'feedback_tag_name_valid' },
-    )
-    await assert.rejects(
-      isolated.query(
-        "update feedback_tag set name = 'Combat, tactics' where name = 'Combat tactics'",
-      ),
-      { code: '23514', constraint: 'feedback_tag_name_valid' },
-    )
-    await assert.rejects(
-      isolated.query("insert into feedback_tag (name) values ('COMBAT TACTICS')"),
-      { code: '23505', constraint: 'feedback_tag_name_unique' },
-    )
-  })
-})
-
-test('tag separator migration rejects existing comma names without changing stored data', async () => {
-  await withMigrationDatabase(async (isolated) => {
-    await applyMigrations(isolated, 0, 10)
-    await isolated.query("insert into feedback_tag (name) values ('Combat, tactics')")
-    const before = (await isolated.query('select * from feedback_tag order by id')).rows
-
-    await isolated.query('begin')
-    try {
-      await assert.rejects(applyMigrations(isolated, 10, 11), {
-        code: '23514',
-        constraint: 'feedback_tag_name_valid',
-      })
-    } finally {
-      await isolated.query('rollback')
-    }
-
-    assert.deepEqual((await isolated.query('select * from feedback_tag order by id')).rows, before)
-  })
 })

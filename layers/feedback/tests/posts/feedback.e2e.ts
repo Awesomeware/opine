@@ -106,18 +106,18 @@ test('public browsing combines filters, loads more, and handles empty and missin
   page,
 }, testInfo) => {
   const member = await createMember()
-  const tag = getTopic('interface')!
+  const topic = getTopic('interface')!
   try {
     for (let index = 0; index < 43; index++) {
       await createFeedbackPost({
         authorId: member.user.id,
-        classification: classification({ topicId: tag.id }),
+        classification: classification({ topicId: topic.id }),
         title: `Combat clarity ${index}`,
       })
     }
-    await createFeedbackPost({ authorId: member.user.id, title: 'Unrelated untagged feedback' })
-    await page.goto(`/feedback?topics=${encodeURIComponent(tag.id)}`)
-    await expect(page.getByRole('checkbox', { name: tag.name, exact: true })).toBeChecked()
+    await createFeedbackPost({ authorId: member.user.id, title: 'Feedback about another topic' })
+    await page.goto(`/feedback?topics=${encodeURIComponent(topic.id)}`)
+    await expect(page.getByRole('checkbox', { name: topic.name, exact: true })).toBeChecked()
     await expect(page.locator('article.post-row')).toHaveCount(20)
     const more = page.getByRole('button', { name: 'Load more feedback' })
     await more.focus()
@@ -217,7 +217,7 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
   const member = await createMember({ roles: ['community-manager'] })
   const database = getDatabase()
   const post = await createFeedbackPost({ authorId: member.user.id })
-  const tag = getTopic('interface')!
+  const topic = getTopic('interface')!
   const [comment] = await database
     .insert(feedbackComment)
     .values({
@@ -242,8 +242,8 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
     await page.goto('/feedback/new')
     const title = page.getByLabel('Title', { exact: true })
     const body = page.getByLabel('Feedback', { exact: true })
-    const selectedTag = page.getByRole('radio', {
-      name: tag!.name,
+    const selectedTopic = page.getByRole('radio', {
+      name: topic!.name,
       exact: true,
       includeHidden: true,
     })
@@ -251,7 +251,7 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
       await title.fill('Unsubmitted title')
       await body.fill('Unsubmitted feedback')
       await page.getByRole('button', { name: 'Game experience', exact: true }).click()
-      await selectedTag.check()
+      await selectedTopic.check()
       await assertNoStoredForms()
       if (leave === 'reload') {
         await page.reload()
@@ -262,7 +262,7 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
       }
       await expect(title).toHaveValue('')
       await expect(body).toHaveValue('')
-      await expect(selectedTag).not.toBeChecked()
+      await expect(selectedTopic).not.toBeChecked()
     }
 
     await page.goto(`/feedback/${post.publicId}?contribution=discussion`)

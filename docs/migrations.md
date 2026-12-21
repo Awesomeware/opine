@@ -171,8 +171,9 @@ unreferenced/custom catalog definitions. As a specific retirement exception to
 append-only event retention, it deletes only `tag.created` and `tag.updated` events.
 Post identifiers, titles, descriptions, authors, timestamps, participation,
 follows and all other event rows are preserved. No historical template renderer,
-compatibility catalog or legacy API remains. Historical migration files and their
-bounded tests retain the old schemas as migration history.
+compatibility catalog or legacy API remains. Historical migration files remain
+unchanged. Upgrade tests cover the deployed classification schema through the current game-package schema; tests for retired
+catalog behavior and intermediate template formats are removed.
 
 This release is incompatible with the previous application. A deployment requires
 separate authorization and the [maintenance procedure](render.md#breaking-change-releases):

@@ -16,7 +16,7 @@ test('transport error narrowing rejects malformed field errors without assuming 
         data: {
           fieldErrors: {
             title: 'Required',
-            tagIds: 42,
+            classification: 42,
             description: null,
           },
         },

@@ -8,8 +8,6 @@ export const suites: Record<'integration' | 'e2e', TestSuite[]> = {
       name: 'database',
       files: [
         'server/db/db.integration.ts',
-        'layers/feedback/server/posts/combined-topic.integration.ts',
-        'layers/feedback/server/posts/hidden-fields.integration.ts',
         'layers/feedback/server/posts/game-packages.integration.ts',
         'server/db/readiness.integration.ts',
         'server/participation/migration.integration.ts',

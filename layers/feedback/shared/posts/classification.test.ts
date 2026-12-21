@@ -27,7 +27,13 @@ test('normalizes bounded author-supplied names and rejects unknown fields', () =
   ])
     assert.equal(validateClassification({ ...base, details }).success, false)
 })
-test('requires complete classification and rejects related topics', () => {
+test('requires a configured game, supported topic and valid intent', () => {
+  for (const key of Object.keys(base)) {
+    const incomplete = Object.fromEntries(Object.entries(base).filter(([field]) => field !== key))
+    const result = validateClassification(incomplete)
+    assert.equal(result.success, false, `Missing ${key}`)
+    if (!result.success) assert.ok(result.fieldErrors.classification)
+  }
   for (const value of [
     undefined,
     {},
@@ -35,12 +41,6 @@ test('requires complete classification and rejects related topics', () => {
     { ...base, gameId: 'another-game' },
     { ...base, topicId: 'classes' },
     { ...base, topicId: '10000000-0000-4000-8000-000000000002' },
-    { ...base, templateKey: 'abilities' },
-    { ...base, primaryTopicId: base.topicId },
-    { ...base, templateVersion: '1' },
-    { ...base, templateVersion: 2 },
-    { ...base, relatedTopicIds: [base.topicId] },
-    { ...base, relatedTopicIds: Array(3).fill('10000000-0000-4000-8000-000000000003') },
   ])
     assert.equal(validateClassification(value).success, false)
 })
@@ -57,44 +57,33 @@ test('combined character details allow class, abilities, both, or neither', () =
   }
 })
 
-const retiredDetails: Record<string, string[]> = {
-  classes: ['level', 'playContext'],
-  abilities: ['rank', 'level'],
-  items: ['source'],
-  encounters: ['level', 'aspect'],
-  quests: ['stage'],
-  progression: ['system', 'stage', 'activity'],
-  economy: ['activity', 'aspect'],
-  social: ['activity', 'level'],
-  events: ['date', 'activity'],
-  interface: ['input', 'obstacle'],
-  accessibility: ['obstacle', 'input'],
-  performance: ['symptom', 'activity', 'frequency'],
-  presentation: ['aspect'],
-  communication: ['channel', 'date'],
-  pricing: ['context', 'price'],
-  service: ['channel', 'date', 'aspect', 'experience'],
-  enforcement: ['policy', 'activity'],
-}
-
-test('every retired detail is rejected by create and edit, including null and empty values', () => {
+test('create and edit reject fields outside each topic definition, including empty values', () => {
+  const fieldKeys = new Set(topics.flatMap((topic) => topic.fields.map((field) => field.key)))
+  fieldKeys.add('unknownField')
   for (const topic of topics) {
-    const keys = [...(retiredDetails[topic.id] ?? []), 'reproduction', 'gameVersion', 'platform']
-    for (const key of keys) {
-      for (const value of ['Retired value', '', null, []]) {
-        for (const intent of ['broken', 'experience']) {
+    const unsupportedKeys = [...fieldKeys].filter(
+      (key) => !topic.fields.some((field) => field.key === key),
+    )
+    for (const key of unsupportedKeys) {
+      for (const value of ['Value', '', null, []]) {
+        for (const intent of feedbackIntents) {
           const classification = {
             ...base,
             topicId: topic.id,
-            intent,
+            intent: intent.value,
             details: { [key]: value },
           }
           const input = { title: 'Feedback', description: 'Body', classification }
           for (const validate of [validatePostInput, validatePostEditInput]) {
-            assert.equal(
-              validate(input).success,
-              false,
-              `${topic.id}.${key}: ${intent} ${JSON.stringify(value)}`,
+            assert.deepEqual(
+              validate(input),
+              {
+                success: false,
+                fieldErrors: {
+                  classification: 'Remove details that do not apply to this topic or intent.',
+                },
+              },
+              `${topic.id}.${key}: ${intent.value} ${JSON.stringify(value)}`,
             )
           }
         }
@@ -121,16 +110,19 @@ test('every declared detail field is writable for every intent', () => {
   }
 })
 
-test('fields are specific to their topic and template machinery is rejected even when empty', () => {
-  for (const topicId of ['general', 'performance', 'service']) {
-    assert.equal(
-      validateClassification({ ...base, topicId, details: { names: ['Hidden'] } }).success,
-      false,
-    )
-  }
-  for (const key of ['templateKey', 'templateVersion', 'primaryTopicId', 'relatedTopicIds']) {
-    for (const value of ['', null, 0, []]) {
-      assert.equal(validateClassification({ ...base, [key]: value }).success, false)
+test('classification accepts only its public contract keys', () => {
+  for (const key of [
+    'unknownField',
+    'templateKey',
+    'templateVersion',
+    'primaryTopicId',
+    'relatedTopicIds',
+  ]) {
+    for (const value of ['Unexpected value', '', null, 0, []]) {
+      assert.deepEqual(validateClassification({ ...base, [key]: value }), {
+        success: false,
+        fieldErrors: { classification: 'Unexpected classification fields.' },
+      })
     }
   }
 })

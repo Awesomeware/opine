@@ -13,7 +13,7 @@ const input = {
   description: ' I get lost. ',
 }
 
-test('feedback input normalizes optional text and rejects malformed or forged fields', () => {
+test('feedback input normalizes required content and rejects malformed or forged fields', () => {
   assert.deepEqual(validatePostInput(input), {
     success: true,
     data: { ...input, title: 'A better map', description: 'I get lost.' },
@@ -24,8 +24,7 @@ test('feedback input normalizes optional text and rejects malformed or forged fi
     'text',
     { ...input, title: '\n\t' },
     { ...input, description: 123 },
-    { ...input, desiredImprovement: {} },
-    { ...input, categoryId: 'not-a-uuid' },
+    { ...input, unexpected: {} },
     { ...input, authorId: 'someone-else' },
     { ...input, status: 'planned' },
   ]) {
@@ -43,27 +42,22 @@ test('feedback input normalizes optional text and rejects malformed or forged fi
   }
 })
 
-test('post edits preserve author ownership and reject workflow fields', () => {
+test('post edits reject forged actor and workflow fields', () => {
   const edit = { title: ' Title ', description: ' Feedback ' }
   assert.deepEqual(validatePostEditInput(edit), {
     success: true,
     data: { title: 'Title', description: 'Feedback' },
   })
-  for (const extra of [
-    { categoryId: 'forged' },
-    { status: 'delivered' },
-    { authorId: 'forged' },
-    { version: 1 },
-  ])
+  for (const extra of [{ status: 'delivered' }, { authorId: 'forged' }, { version: 1 }])
     assert.equal(validatePostEditInput({ ...edit, ...extra }).success, false)
 })
 
-test('retired top-level and classification fields reject even empty or null create and edit values', () => {
+test('unexpected post and classification keys reject empty or null create and edit values', () => {
   for (const validate of [validatePostInput, validatePostEditInput]) {
-    for (const value of ['Old suggestion', '', null, []]) {
-      assert.equal(validate({ ...input, desiredImprovement: value }).success, false)
+    for (const value of ['extra value', '', null, []]) {
+      assert.equal(validate({ ...input, unexpected: value }).success, false)
       assert.equal(
-        validate({ ...input, classification: { ...input.classification, relatedTopicIds: value } })
+        validate({ ...input, classification: { ...input.classification, unexpected: value } })
           .success,
         false,
       )

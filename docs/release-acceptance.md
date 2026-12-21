@@ -172,3 +172,22 @@ fixtures and recovery documentation now retain the selection and explain rebuild
 with it. The database recovery test passed after the fix. There are no remaining
 review findings. Real hosted behavior and Discord provider acceptance remain outside
 this local verification; the incompatible production cutover requires separate authorization.
+
+## Game-package test cleanup — 2026-12-21
+
+Removed 15 tests that stopped at retired category/catalog/template schemas,
+including the standalone combined-topic and hidden-field migration suites.
+The deployed-schema-to-game-package upgrade checks remain, including atomic
+rejection, archived feedback, data retirement and complete migration-history
+reapplication. Required classification constraints are now checked on the current
+schema. Committed migrations are unchanged.
+
+Classification tests now derive allowed and inapplicable fields from the selected
+game package rather than maintaining a historical field blacklist. HTTP checks
+cover current create/edit and query contracts; fixture names describe topics.
+
+All checks passed: 72 lightweight tests, 105 integration tests (28 database,
+6 authentication, 71 feedback), 85 application/demo/restart journeys, and 63
+component journeys. Lint, formatting, application/test and Storybook typechecks,
+production and Storybook builds also passed. This follow-up changes tests and
+documentation only; no push or deployment was performed.

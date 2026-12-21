@@ -14,8 +14,8 @@ test('review queue pagination uses applied filters and browser history restores 
 }) => {
   const manager = await createMember({ roles: ['community-manager'] })
   const administrator = await createMember({ roles: ['administrator'] })
-  const tagA = getTopic('abilities')!
-  const tagB = getTopic('items')!
+  const topicA = getTopic('abilities')!
+  const topicB = getTopic('items')!
   const database = getDatabase()
   try {
     for (let index = 0; index < 21; index++) {
@@ -24,25 +24,25 @@ test('review queue pagination uses applied filters and browser history restores 
         title: `Combat queue item ${index + 1}`,
         description: 'Queue regression fixture',
         createdAt: new Date(Date.UTC(2020, 0, index + 1)),
-        classification: classification({ topicId: tagA.id }),
+        classification: classification({ topicId: topicA.id }),
       })
     }
     await createFeedbackPost({
       authorId: manager.user.id,
       title: 'Movement queue item',
       createdAt: new Date('2020-02-01'),
-      classification: classification({ topicId: tagB.id }),
+      classification: classification({ topicId: topicB.id }),
     })
     await page.context().addCookies([manager.cookie])
-    await page.goto(`/feedback/review?topics=${encodeURIComponent(tagA.id)}&queue=unlabelled`)
+    await page.goto(`/feedback/review?topics=${encodeURIComponent(topicA.id)}&queue=unlabelled`)
     const cards = page
       .getByRole('region', { name: 'Unlabelled feedback', exact: true })
       .getByRole('listitem')
     await expect(cards).toHaveCount(20)
     await expect(cards.first()).toContainText('Combat queue item 1')
     await page.locator('summary[aria-label^="Topics:"]').click()
-    await page.getByLabel(tagA.name, { exact: true }).uncheck()
-    await page.getByLabel(tagB.name, { exact: true }).check()
+    await page.getByLabel(topicA.name, { exact: true }).uncheck()
+    await page.getByLabel(topicB.name, { exact: true }).check()
     const moreItems = page.getByRole('button', { name: 'Load more review items', exact: true })
     await moreItems.focus()
     await moreItems.press('Enter')
@@ -52,34 +52,34 @@ test('review queue pagination uses applied filters and browser history restores 
     await expect(page.getByRole('link', { name: 'Movement queue item', exact: true })).toHaveCount(
       0,
     )
-    expect(new URL(page.url()).searchParams.get('topics')).toBe(tagA.id)
+    expect(new URL(page.url()).searchParams.get('topics')).toBe(topicA.id)
     await page.getByRole('button', { name: 'Apply queue filters', exact: true }).click()
     await expect(cards).toHaveCount(1)
     await expect(cards.first()).toContainText('Movement queue item')
-    expect(new URL(page.url()).searchParams.getAll('topics')).toEqual([tagB.id])
+    expect(new URL(page.url()).searchParams.getAll('topics')).toEqual([topicB.id])
     await page.goBack()
-    await expect(page.getByLabel(tagA.name, { exact: true })).toBeChecked()
-    await expect(page.getByLabel(tagB.name, { exact: true })).not.toBeChecked()
+    await expect(page.getByLabel(topicA.name, { exact: true })).toBeChecked()
+    await expect(page.getByLabel(topicB.name, { exact: true })).not.toBeChecked()
     await expect(cards).toHaveCount(20)
     await expect(cards.first()).toContainText('Combat queue item 1')
     await page.goForward()
-    await expect(page.getByLabel(tagB.name, { exact: true })).toBeChecked()
-    await expect(page.getByLabel(tagA.name, { exact: true })).not.toBeChecked()
+    await expect(page.getByLabel(topicB.name, { exact: true })).toBeChecked()
+    await expect(page.getByLabel(topicA.name, { exact: true })).not.toBeChecked()
     await expect(cards).toHaveCount(1)
     await expect(cards.first()).toContainText('Movement queue item')
     await page.locator('summary[aria-label^="Topics:"]').click()
-    await page.getByLabel(tagA.name, { exact: true }).check()
+    await page.getByLabel(topicA.name, { exact: true }).check()
     await page.getByRole('button', { name: 'Apply queue filters', exact: true }).click()
     await expect(cards).toHaveCount(20)
-    expect(new URL(page.url()).searchParams.getAll('topics')).toEqual([`${tagB.id},${tagA.id}`])
+    expect(new URL(page.url()).searchParams.getAll('topics')).toEqual([`${topicB.id},${topicA.id}`])
     await moreItems.click()
     await expect(cards).toHaveCount(22)
     await expect(cards.last()).toContainText('Movement queue item')
     await page.reload()
     await expect(cards).toHaveCount(20)
     await page.locator('summary[aria-label^="Topics:"]').click()
-    await expect(page.getByLabel(tagA.name, { exact: true })).toBeChecked()
-    await expect(page.getByLabel(tagB.name, { exact: true })).toBeChecked()
+    await expect(page.getByLabel(topicA.name, { exact: true })).toBeChecked()
+    await expect(page.getByLabel(topicB.name, { exact: true })).toBeChecked()
     await page.context().clearCookies()
     await page.context().addCookies([administrator.cookie])
     await page.reload()
@@ -134,14 +134,12 @@ test('list APIs validate query fields before authorization and accept stable top
   }
   for (const endpoint of ['/api/feedback/posts', '/api/feedback/review']) {
     for (const query of [
-      `tagId=${first}`,
-      'tags=Gameplay&tags=Combat',
-      'tags=Gameplay,',
-      `tags=Gameplay,${'x'.repeat(41)}`,
-      'tags=',
-      `tagIds=${first}`,
-      'status=new',
-      'followUp=true',
+      'topics=unknown-topic',
+      'topics=',
+      `topics=${first}&topics=items`,
+      'intents=unknown-intent',
+      'intents=',
+      'intents=experience&intents=praise',
     ]) {
       expect((await request.get(`${endpoint}?${query}`)).status(), query).toBe(400)
     }
@@ -367,20 +365,20 @@ test('managers can label selected queue rows together and filter the result', as
   request,
 }) => {
   const manager = await createMember({ roles: ['community-manager'] })
-  const tag = getTopic('interface')!
+  const topic = getTopic('interface')!
   const posts = await Promise.all(
     ['First bulk example', 'Second bulk example'].map((title) =>
       createFeedbackPost({
         authorId: manager.user.id,
         title,
-        classification: classification({ topicId: tag.id }),
+        classification: classification({ topicId: topic.id }),
       }),
     ),
   )
   const headers = { cookie: manager.cookieHeader, origin: process.env.BETTER_AUTH_URL! }
   try {
     await page.context().addCookies([manager.cookie])
-    await page.goto(`/feedback/review?topics=${encodeURIComponent(tag.id)}`)
+    await page.goto(`/feedback/review?topics=${encodeURIComponent(topic.id)}`)
     for (const post of posts)
       await page.getByRole('checkbox', { name: `Select ${post.title}`, exact: true }).check()
     const selection = page.getByRole('group', { name: 'Selection actions', exact: true })
@@ -459,11 +457,11 @@ test('row menus support keyboard review actions and restore focus when a row lea
   request,
 }) => {
   const manager = await createMember({ roles: ['community-manager'] })
-  const tag = getTopic('interface')!
+  const topic = getTopic('interface')!
   const post = await createFeedbackPost({
     authorId: manager.user.id,
     title: 'Keyboard review example',
-    classification: classification({ topicId: tag.id }),
+    classification: classification({ topicId: topic.id }),
   })
   const headers = { cookie: manager.cookieHeader, origin: process.env.BETTER_AUTH_URL! }
   async function reviewLabel() {
@@ -473,7 +471,7 @@ test('row menus support keyboard review actions and restore focus when a row lea
   }
   try {
     await page.context().addCookies([manager.cookie])
-    await page.goto(`/feedback/review?topics=${encodeURIComponent(tag.id)}&queue=unlabelled`)
+    await page.goto(`/feedback/review?topics=${encodeURIComponent(topic.id)}&queue=unlabelled`)
     const queue = page.getByRole('region', { name: 'Unlabelled feedback', exact: true })
     const actions = page.getByRole('button', { name: `Actions for ${post.title}`, exact: true })
     await actions.focus()
@@ -485,7 +483,7 @@ test('row menus support keyboard review actions and restore focus when a row lea
     await expect(queue).toBeFocused()
     await expect.poll(reviewLabel).toBe('needs_action')
 
-    await page.goto(`/feedback/review?topics=${encodeURIComponent(tag.id)}`)
+    await page.goto(`/feedback/review?topics=${encodeURIComponent(topic.id)}`)
     await actions.focus()
     await actions.press('Enter')
     await page.keyboard.press('ArrowDown')
@@ -514,20 +512,20 @@ test('bulk actions preserve selection after failure and allow clearing a mixed s
   request,
 }) => {
   const manager = await createMember({ roles: ['community-manager'] })
-  const tag = getTopic('interface')!
+  const topic = getTopic('interface')!
   const posts = await Promise.all(
     ['First recoverable review', 'Second recoverable review'].map((title) =>
       createFeedbackPost({
         authorId: manager.user.id,
         title,
-        classification: classification({ topicId: tag.id }),
+        classification: classification({ topicId: topic.id }),
       }),
     ),
   )
   const headers = { cookie: manager.cookieHeader, origin: process.env.BETTER_AUTH_URL! }
   try {
     await page.context().addCookies([manager.cookie])
-    await page.goto(`/feedback/review?topics=${encodeURIComponent(tag.id)}`)
+    await page.goto(`/feedback/review?topics=${encodeURIComponent(topic.id)}`)
     const selection = page.getByRole('group', { name: 'Selection actions', exact: true })
     const selectAll = page.getByRole('checkbox', {
       name: 'Select all shown (up to 100)',
