@@ -2,13 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main, render]
+    branches: [main]
     paths:
       - '**'
       - '!**/*.md'
       - 'config/**'
   pull_request:
-    branches: [main, render]
+    branches: [main]
     paths:
       - '**'
       - '!**/*.md'

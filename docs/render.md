@@ -1,6 +1,6 @@
 # Render deployment
 
-Render is the selected managed host. Deployment preparation lives on branch **`render`**, based on the previous hosting work; `main` and `railway` are unchanged. The [Blueprint](../render.yaml) provisions one Docker web service and PostgreSQL 18 in Frankfurt. The [Dockerfile](../Dockerfile) serves the SPA and Nitro API together. No application disk is needed: mutable data lives in PostgreSQL, and public community configuration ships in the image.
+Render is the selected managed host. The deployment branch is **`main`** for both the web service and the Blueprint. The [Blueprint](../render.yaml) provisions one Docker web service and PostgreSQL 18 in Frankfurt. The [Dockerfile](../Dockerfile) serves the SPA and Nitro API together. No application disk is needed: mutable data lives in PostgreSQL, and public community configuration ships in the image.
 
 The Blueprint selects small **paid** compute plans and 5 GB of database storage. Review Render's quoted charges before applying it. These are starting sizes, not a tested capacity guarantee. Account setup, applying the Blueprint and verifying a live installation remain in [TODO #10](TODO.md#10-complete-final-deployment-and-retention-checks).
 
@@ -15,8 +15,8 @@ The smoke check uses a disposable PostgreSQL container and private Docker networ
 
 ## Create the installation
 
-1. Push `render` to [the GitHub repository](https://github.com/Awesomeware/opine) and confirm its `CI` workflow succeeds.
-2. Connect that repository through Render's GitHub integration. Create a **Blueprint**, selecting branch `render` and the root `render.yaml`. Use the connected GitHub repository rather than a public URL-only service, which does not support automatic deploys.
+1. Push `main` to [the GitHub repository](https://github.com/Awesomeware/opine) and confirm its `CI` workflow succeeds.
+2. Connect that repository through Render's GitHub integration. Create a **Blueprint**, selecting branch `main` and the root `render.yaml`. Use the connected GitHub repository rather than a public URL-only service, which does not support automatic deploys.
 3. Review the resources and supply the prompted environment variables below. Choose a stable HTTPS origin; if the generated hostname is not known yet, update `BETTER_AUTH_URL` after creation and redeploy before testing sign-in.
 4. Register that origin's exact Discord callback URL. Verify the service settings and first deployment, including migration success and database readiness.
 
@@ -59,7 +59,7 @@ For changes that can be staged, first deploy code compatible with both schemas, 
 
 `/api/ready` checks authentication initialization, the required migration record, and the mapped database tables and columns. Later compatible migrations are allowed. Missing authentication configuration fails startup; an unavailable or incomplete database returns 503. Render's [health checks](https://render.com/docs/health-checks) gate new deployments and continue checking running instances, restarting unhealthy ones. Configure failure notifications and external uptime monitoring as well. Verify `/api/health`, `/api/ready`, `/rules` and public feedback through the actual HTTPS origin.
 
-After accepting the deployment, merge into `main` and change the Blueprint's service branch to `main`. Also change the Blueprint's own tracked branch in Render and verify the first deployment from `main`. Do not leave the service tracking the experimental branch after the switch.
+Keep both the web service's deployment branch and the Blueprint's tracked branch set to `main`. The service branch is declared in `render.yaml`; the Blueprint's tracked branch is configured separately in Render.
 
 ## Operator access and sign-in limits
 
@@ -76,7 +76,7 @@ The [sign-in limiter](authentication.md#sign-in-rate-limits) uses the socket add
 
 ## Example feedback
 
-This branch ships community configuration for **EQ: Legends**, with a link to the official game website and game-specific rules text. Deploy the updated commit to apply it; the server reads these files at startup.
+The repository ships community configuration for **EQ: Legends**, with a link to the official game website and game-specific rules text. Deploy the updated commit to apply it; the server reads these files at startup.
 
 After deployment, open the **opine web service → Shell** in Render and run:
 

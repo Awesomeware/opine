@@ -4,7 +4,7 @@ services:
     name: opine
     runtime: docker
     repo: https://github.com/Awesomeware/opine
-    branch: render
+    branch: main
     region: frankfurt
     plan: 0.5c-512mb
     numInstances: 1

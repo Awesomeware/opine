@@ -17,7 +17,7 @@ Install the browser with `pnpm exec playwright install chromium`. On Linux, `pnp
 
 ## Continuous integration
 
-[GitHub Actions](../.github/workflows/ci.yml) runs on pushes to `render` and `main`, and pull requests targeting either branch. Its single `Verify` job uses the pinned Node and pnpm versions on an Ubuntu runner with Docker, installs Chromium and its system dependencies, then runs lint, formatting, both typechecks, migration-history checks, unit tests, database integration tests, production-build/browser journeys, Storybook/component checks, and the deployment Docker build.
+[GitHub Actions](../.github/workflows/ci.yml) runs on pushes to `main` and pull requests targeting `main`. Its single `Verify` job uses the pinned Node and pnpm versions on an Ubuntu runner with Docker, installs Chromium and its system dependencies, then runs lint, formatting, both typechecks, migration-history checks, unit tests, database integration tests, production-build/browser journeys, Storybook/component checks, and the deployment Docker build.
 
 The workflow requires no deployment credentials, real Discord credentials, or shared database. Database suites use the same disposable containers and concurrency limit as local runs. Integration and browser commands run sequentially, so their container limits do not overlap.
 

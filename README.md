@@ -49,7 +49,7 @@ The server initializes authentication and its shared database connection pool at
 
 PostgreSQL data lives in the Compose-managed `postgres_data` volume. `docker compose stop` / `docker compose start --wait`, `docker compose restart`, and `docker compose down` / `docker compose up -d --wait` preserve it. After a restart, run `docker compose up -d --wait` to wait for readiness. **`docker compose down --volumes` deletes the local database permanently.** Use that only when intentionally resetting local data, then start PostgreSQL and reapply migrations. Do not change the PostgreSQL major version on an existing volume without a database upgrade or dump/restore.
 
-For managed hosting, see [Render deployment](docs/render.md) on branch `render`. For the Linux-host alternative and portable backup/restore commands, see [Deployment and recovery](docs/deployment.md).
+For managed hosting, see [Render deployment](docs/render.md) on branch `main`. For the Linux-host alternative and portable backup/restore commands, see [Deployment and recovery](docs/deployment.md).
 
 ## Commands
 
