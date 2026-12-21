@@ -38,7 +38,7 @@ The feedback layer contains four capability groups. These establish ownership in
 
 | Capability      | Owns                                                                                   |
 | --------------- | -------------------------------------------------------------------------------------- |
-| `posts`         | Post creation, author editing, browsing, tags, and availability checks                 |
+| `posts`         | Post creation, author editing, browsing, game topics, and availability checks          |
 | `discussion`    | Opinions, Discussion comments, editing, reactions, and separate participation feeds    |
 | `review`        | Official publication, outcome display, review queue, moderation and private inspection |
 | `subscriptions` | Following, notification delivery, and private inbox/read state                         |
@@ -57,7 +57,7 @@ layers/feedback/
     api/errors.ts            Transport error decoding
   server/
     api/feedback/            Stable HTTP entrypoints
-    posts/                   Creation, editing, queries, tags, availability checks
+    posts/                   Creation, editing, queries, availability checks
     discussion/              create-comment.ts, edit-comment.ts, comment-queries.ts, feed, reactions
     review/                  Publication, outcome, queue, private labels
     subscriptions/           Following, notification fanout, inbox
@@ -73,20 +73,21 @@ layers/feedback/
       config.ts              Server setting validation
       database.ts            Shared transaction type
   shared/
-    posts/                   Post/tag inputs and response contracts
+    games/                   Selected game, topics, fields and analytics mappings
+    posts/                   Post inputs and response contracts
     discussion/              Comment/reaction inputs, contribution types, feed contracts
     review/                  Official response inputs and response contracts
     subscriptions/           Follow/read inputs and inbox contracts
     input.ts                 Common validation primitives
   tests/
-    posts/                   Authoring and tag browser journeys
+    posts/                   Authoring and topic browser journeys
     discussion/              Participation and contribution-type browser journeys
     review/                  Official workflow and queue browser journeys
     fixtures.ts              Shared test identities/content setup
     persistence*.ts          Cross-capability restart journey
 ```
 
-`app/`, `server/`, and `shared/` describe runtime boundaries, not technical layers. In particular, `server/` means server-only code, not just database queries. Within it, `api/` is Nitro's file-based HTTP routing directory; capability folders and `common/` are our own organization. The repository's root `server/` owns application-wide infrastructure, while `layers/feedback/server/` owns feedback behavior.
+`app/`, `server/`, and `shared/` describe runtime boundaries, not technical layers. In particular, `server/` means server-only code, not just database queries. Within it, `api/` is Nitro's file-based HTTP routing directory; capability folders and `common/` are our own organization. The repository's root `server/` owns application-wide infrastructure, while `layers/feedback/server/` owns feedback behavior. Its generic API catchall returns JSON 404 for unknown API routes instead of the SPA document; concrete routes and the auth catchall remain more specific.
 
 Use responsibility names inside each capability: `comment-queries.ts` owns reads, while `create-comment.ts` and `edit-comment.ts` own their business rules, transactions, and writes. Keep SQL with its operation unless a focused helper removes meaningful duplication; there is no mandatory service/repository split. `app/<capability>/api/` contains browser HTTP clients, whereas `server/api/` receives those requests.
 
@@ -181,7 +182,7 @@ Authorization is request-scoped. Read and validate the complete request, then re
 
 Resource ownership remains part of the operation: author editing checks the resource owner, and private inbox operations restrict the recipient. Persistence helpers assume their caller has passed the HTTP authorization boundary or is a trusted operator. They do not parse sessions or decide role policy.
 
-Transactions commit dependent database changes and their event records together. There are no write receipts or request keys. Actor creation locks serialize cooldown and contribution-limit checks with insertion, while resource locks protect edits, publication ordering, tags and post lock/archive decisions. Retain these data guarantees independently of the request-time authorization policy. See [authentication](authentication.md#administrator-role-management) and [feedback concurrency](feedback.md#persistence-and-concurrency).
+Transactions commit dependent database changes and their event records together. There are no write receipts or request keys. Actor creation locks serialize cooldown and contribution-limit checks with insertion, while resource locks protect edits, publication ordering and post lock/archive decisions. Retain these data guarantees independently of the request-time authorization policy. See [authentication](authentication.md#administrator-role-management) and [feedback concurrency](feedback.md#persistence-and-concurrency).
 
 ## Database ownership and migrations
 

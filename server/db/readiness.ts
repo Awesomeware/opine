@@ -1,10 +1,12 @@
 import { is, sql } from 'drizzle-orm'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import journal from '../../drizzle/meta/_journal.json' with { type: 'json' }
+import { selectedGame } from '../../layers/feedback/shared/games/index.ts'
+import { feedbackPost } from '../../layers/feedback/server/schema.ts'
 import { getDatabase } from './index.ts'
 import * as schema from './schema.ts'
 
-/** Check the release's migration and mapped columns, without reading application data. */
+/** Check release schema and game compatibility before admitting deployment traffic. */
 export async function checkDatabaseReadiness() {
   const database = getDatabase()
   const migrations = await database.execute<{ created_at: string }>(sql`
@@ -27,4 +29,14 @@ export async function checkDatabaseReadiness() {
       )} from ${table} limit 0`
     })
   for (const projection of projections) await database.execute(projection)
+  const incompatible = await database.execute(sql`
+    select 1 from ${feedbackPost}
+    where ${feedbackPost.classification}->>'gameId' is distinct from ${selectedGame.id}
+    limit 1
+  `)
+  if (incompatible.rows.length) {
+    throw new Error(
+      `Stored feedback belongs to a different game than selected package '${selectedGame.id}'.`,
+    )
+  }
 }

@@ -4,7 +4,6 @@ import { PgTable } from 'drizzle-orm/pg-core'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { getDatabase } from './index.ts'
 import * as schema from './schema.ts'
-import { defaultFeedbackTags } from '../../layers/feedback/server/posts/tags.ts'
 
 export async function migrateDatabase() {
   await migrate(getDatabase(), {
@@ -13,10 +12,7 @@ export async function migrateDatabase() {
 }
 
 // Operator-only: the CLI requires an explicit database name before calling this.
-export async function resetDatabase(
-  confirmedName: string,
-  options: { seedCatalog?: boolean } = {},
-) {
+export async function resetDatabase(confirmedName: string) {
   await getDatabase().transaction(async (transaction) => {
     const result = await transaction.execute(sql`select current_database() as name`)
     if (!confirmedName || result.rows[0]?.name !== confirmedName)
@@ -28,12 +24,16 @@ export async function resetDatabase(
     const tables = Object.values(schema).filter(
       (value) => is(value, PgTable) && names.has(getTableName(value)),
     )
+    // Reset may run before upgrading an older schema whose topic joins still reference posts.
+    const retiredTables = ['feedback_post_tag', 'feedback_tag']
+      .filter((name) => names.has(name))
+      .map((name) => sql.identifier(name))
+    const resetTables = [...tables, ...retiredTables]
     // No CASCADE: an unexpected external reference must fail without deleting its data.
-    if (tables.length) {
-      await transaction.execute(sql`truncate table ${sql.join(tables, sql`, `)} restart identity`)
-    }
-    if (options.seedCatalog !== false) {
-      await transaction.insert(schema.feedbackTag).values(defaultFeedbackTags)
+    if (resetTables.length) {
+      await transaction.execute(
+        sql`truncate table ${sql.join(resetTables, sql`, `)} restart identity`,
+      )
     }
   })
 }

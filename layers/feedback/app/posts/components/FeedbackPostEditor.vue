@@ -13,20 +13,7 @@ const { data: community } = useCommunity()
 const props = defineProps<{ owner: string; post: FeedbackPost }>()
 const emit = defineEmits<{ saved: [post: FeedbackPost]; cancel: [] }>()
 const editor = usePostEditor(props.owner, props.post)
-const {
-  endpoint,
-  form,
-  busy,
-  saving,
-  message,
-  fieldErrors,
-  expired,
-  signIn,
-  availableTags,
-  tagsPending,
-  tagsError,
-  refreshTags,
-} = editor
+const { endpoint, form, busy, saving, message, fieldErrors, expired, signIn } = editor
 
 const titleInput = ref<HTMLInputElement | null>(null)
 const errorSummary = ref<InstanceType<typeof Notice> | null>(null)
@@ -48,22 +35,13 @@ async function save() {
   <form class="panel feedback-form" novalidate @submit.prevent="save">
     <Button v-if="expired" type="button" @click="signIn">Sign in again</Button>
     <Notice v-if="message" ref="errorSummary" role="alert" tabindex="-1">{{ message }}</Notice>
-    <p v-if="tagsPending" role="status">Loading topics…</p>
-    <Notice v-if="tagsError" role="alert">
-      Unable to load topics. Your draft is preserved.
-      <Button type="button" @click="refreshTags()">Retry topics</Button>
-    </Notice>
     <FeedbackClassificationForm
       @pending="classificationPending = $event"
       v-model="form.classification"
       :support-url="community?.supportUrl"
       :report-url="community?.reportUrl"
-      :topics="availableTags"
-      :disabled="busy || tagsPending || !!tagsError"
+      :disabled="busy"
       :error="fieldErrors.classification"
-      :original-primary="post.classification.primaryTopicId"
-      :original-template-key="post.classification.templateKey"
-      :original-template-version="post.classification.templateVersion"
     >
       <div class="field">
         <label :for="`${endpoint}-title`">Title</label>

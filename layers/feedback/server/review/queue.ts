@@ -4,7 +4,13 @@ import { user } from '../../../auth/server/schema.ts'
 import type { ReviewQueue, ReviewSort } from '../../shared/review/private-contracts.ts'
 import { commentsSinceResponseField } from './review-queries.ts'
 import { defaultPageSize } from '../../../../server/pagination.ts'
-import { matchesAnyTag, matchesSearch, matchesIntents, publicPostFields } from '../posts/queries.ts'
+import {
+  matchesGame,
+  matchesTopics,
+  matchesSearch,
+  matchesIntents,
+  publicPostFields,
+} from '../posts/queries.ts'
 import {
   feedbackComment,
   feedbackOfficialResponse,
@@ -68,8 +74,9 @@ export async function listReviewQueue({
     .where(
       and(
         isNull(feedbackPost.archivedAt),
+        matchesGame(),
         labelFilter,
-        matchesAnyTag(topics),
+        matchesTopics(topics),
         matchesIntents(intents),
         matchesSearch(q),
         afterCursor,

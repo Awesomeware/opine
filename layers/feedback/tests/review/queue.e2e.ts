@@ -1,15 +1,11 @@
+import { getTopic } from '../../shared/games/index.ts'
 import { expect, test } from '@playwright/test'
 import { eq, inArray } from 'drizzle-orm'
 import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
 import { userRole } from '../../../auth/server/schema.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
-import {
-  feedbackTag,
-  feedbackPost,
-  feedbackComment,
-  feedbackOfficialResponse,
-} from '../../server/schema.ts'
-import { createTag, createFeedbackPost } from '../fixtures.ts'
+import { feedbackPost, feedbackComment, feedbackOfficialResponse } from '../../server/schema.ts'
+import { classification, createFeedbackPost } from '../fixtures.ts'
 
 test.afterAll(closeDatabase)
 
@@ -18,8 +14,8 @@ test('review queue pagination uses applied filters and browser history restores 
 }) => {
   const manager = await createMember({ roles: ['community-manager'] })
   const administrator = await createMember({ roles: ['administrator'] })
-  const tagA = await createTag({ name: 'Queue combat' })
-  const tagB = await createTag({ name: 'Queue movement' })
+  const tagA = getTopic('abilities')!
+  const tagB = getTopic('items')!
   const database = getDatabase()
   try {
     for (let index = 0; index < 21; index++) {
@@ -28,14 +24,14 @@ test('review queue pagination uses applied filters and browser history restores 
         title: `Combat queue item ${index + 1}`,
         description: 'Queue regression fixture',
         createdAt: new Date(Date.UTC(2020, 0, index + 1)),
-        tagIds: [tagA.id],
+        classification: classification({ topicId: tagA.id }),
       })
     }
     await createFeedbackPost({
       authorId: manager.user.id,
       title: 'Movement queue item',
       createdAt: new Date('2020-02-01'),
-      tagIds: [tagB.id],
+      classification: classification({ topicId: tagB.id }),
     })
     await page.context().addCookies([manager.cookie])
     await page.goto(`/feedback/review?topics=${encodeURIComponent(tagA.id)}&queue=unlabelled`)
@@ -95,34 +91,26 @@ test('review queue pagination uses applied filters and browser history restores 
     await expect(cards).toHaveCount(0)
   } finally {
     await database.delete(feedbackPost).where(eq(feedbackPost.authorId, manager.user.id))
-    await database.delete(feedbackTag).where(inArray(feedbackTag.id, [tagA.id, tagB.id]))
     await manager.cleanup()
     await administrator.cleanup()
   }
 })
 
-test('review queue reports a missing tag catalog and can retry it independently', async ({
-  page,
-}) => {
+test('review topics are available without catalog requests', async ({ page }) => {
   const manager = await createMember({ roles: ['community-manager'] })
-  const tag = await createTag({ name: 'Recoverable tag' })
+  const catalogRequests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/api/feedback/tags')) catalogRequests.push(request.url())
+  })
   try {
     await page.context().addCookies([manager.cookie])
-    await page.route('**/api/feedback/tags', (route) => route.fulfill({ status: 503, json: {} }))
     await page.goto('/feedback/review')
+    await page.locator('summary[aria-label^="Topics:"]').click()
     await expect(
-      page.getByRole('alert').filter({ hasText: 'Unable to load topics.' }),
-    ).toBeVisible()
-    await page.locator('summary[aria-label^="Topics:"]').click()
-    await expect(page.getByText('No options available.', { exact: true })).toBeVisible()
-    await page.locator('summary[aria-label^="Topics:"]').press('Escape')
-    await page.unroute('**/api/feedback/tags')
-    await page.getByRole('button', { name: 'Retry topics', exact: true }).click()
-    await page.locator('summary[aria-label^="Topics:"]').click()
-    await expect(page.getByRole('checkbox', { name: tag.name, exact: true })).toBeEnabled()
-    await page.getByRole('checkbox', { name: tag.name, exact: true }).check()
+      page.getByRole('checkbox', { name: getTopic('abilities')!.name, exact: true }),
+    ).toBeEnabled()
+    expect(catalogRequests).toEqual([])
   } finally {
-    await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, tag.id))
     await manager.cleanup()
   }
 })
@@ -130,7 +118,7 @@ test('review queue reports a missing tag catalog and can retry it independently'
 test('list APIs validate query fields before authorization and accept stable topic identifiers and known intents', async ({
   request,
 }) => {
-  const first = '00000000-0000-4000-8000-000000000001'
+  const first = 'abilities'
   const endpoints = [
     '/api/feedback/posts',
     '/api/feedback/review',
@@ -379,10 +367,14 @@ test('managers can label selected queue rows together and filter the result', as
   request,
 }) => {
   const manager = await createMember({ roles: ['community-manager'] })
-  const tag = await createTag({ name: 'Bulk queue example' })
+  const tag = getTopic('interface')!
   const posts = await Promise.all(
     ['First bulk example', 'Second bulk example'].map((title) =>
-      createFeedbackPost({ authorId: manager.user.id, title, tagIds: [tag.id] }),
+      createFeedbackPost({
+        authorId: manager.user.id,
+        title,
+        classification: classification({ topicId: tag.id }),
+      }),
     ),
   )
   const headers = { cookie: manager.cookieHeader, origin: process.env.BETTER_AUTH_URL! }
@@ -440,7 +432,6 @@ test('managers can label selected queue rows together and filter the result', as
           posts.map((post) => post.id),
         ),
       )
-    await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, tag.id))
     await manager.cleanup()
   }
 })
@@ -468,11 +459,11 @@ test('row menus support keyboard review actions and restore focus when a row lea
   request,
 }) => {
   const manager = await createMember({ roles: ['community-manager'] })
-  const tag = await createTag({ name: 'Keyboard review' })
+  const tag = getTopic('interface')!
   const post = await createFeedbackPost({
     authorId: manager.user.id,
     title: 'Keyboard review example',
-    tagIds: [tag.id],
+    classification: classification({ topicId: tag.id }),
   })
   const headers = { cookie: manager.cookieHeader, origin: process.env.BETTER_AUTH_URL! }
   async function reviewLabel() {
@@ -514,7 +505,6 @@ test('row menus support keyboard review actions and restore focus when a row lea
     await expect(actions).toBeFocused()
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.id, post.id))
-    await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, tag.id))
     await manager.cleanup()
   }
 })
@@ -524,10 +514,14 @@ test('bulk actions preserve selection after failure and allow clearing a mixed s
   request,
 }) => {
   const manager = await createMember({ roles: ['community-manager'] })
-  const tag = await createTag({ name: 'Recoverable bulk review' })
+  const tag = getTopic('interface')!
   const posts = await Promise.all(
     ['First recoverable review', 'Second recoverable review'].map((title) =>
-      createFeedbackPost({ authorId: manager.user.id, title, tagIds: [tag.id] }),
+      createFeedbackPost({
+        authorId: manager.user.id,
+        title,
+        classification: classification({ topicId: tag.id }),
+      }),
     ),
   )
   const headers = { cookie: manager.cookieHeader, origin: process.env.BETTER_AUTH_URL! }
@@ -591,7 +585,6 @@ test('bulk actions preserve selection after failure and allow clearing a mixed s
           posts.map((post) => post.id),
         ),
       )
-    await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, tag.id))
     await manager.cleanup()
   }
 })

@@ -22,6 +22,7 @@ test -s "$backup/database.dump"
 test -f "$backup/.env"
 test -s "$backup/config/community.json"
 test -s "$backup/config/rules.md"
+test -s "$backup/config/game.json"
 command -v pg_restore >/dev/null
 
 # Ignore personal psql startup files and confirm the actual connected database,
@@ -59,4 +60,4 @@ phase='database restore'
 pg_restore --dbname="$PGDATABASE" --single-transaction --no-owner --no-acl \
   --no-password < "$backup/database.dump" 2>>"$diagnostics"
 rm -- "$diagnostics"
-echo 'Database restored. Copy configuration into a new installation and update its DATABASE_URL before starting it.'
+echo 'Database restored. Copy configuration into a new installation, use an image built for config/game.json, and update DATABASE_URL before starting it.'

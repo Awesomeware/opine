@@ -1,6 +1,6 @@
 import { lockActorCreations } from '../common/creation-limits.ts'
 import { isDeepStrictEqual } from 'node:util'
-import { validateClassificationAssignment } from './classification.ts'
+import { requireClassification } from './classification.ts'
 import { eq } from 'drizzle-orm'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
@@ -9,7 +9,6 @@ import { feedbackPost } from '../schema.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 import { lockPost } from './workflow.ts'
 import { getPost } from './queries.ts'
-import { replacePostTopic } from './tags.ts'
 
 export async function editPost(actorId: string, postId: string, input: PostEditInput) {
   return getDatabase().transaction(async (transaction) => {
@@ -18,11 +17,10 @@ export async function editPost(actorId: string, postId: string, input: PostEditI
     if (post.authorId !== actorId) {
       throw new FeedbackWriteError(403, 'Only the author can edit this feedback.')
     }
-    if (input.classification)
-      await validateClassificationAssignment(transaction, input.classification, post.classification)
+    const classification =
+      input.classification === undefined ? undefined : requireClassification(input.classification)
     const classificationChanged =
-      input.classification !== undefined &&
-      !isDeepStrictEqual(post.classification, input.classification)
+      classification !== undefined && !isDeepStrictEqual(post.classification, classification)
     if (
       !classificationChanged &&
       post.title === input.title &&
@@ -30,14 +28,11 @@ export async function editPost(actorId: string, postId: string, input: PostEditI
     ) {
       return { post: (await getPost(postId, actorId, { database: transaction }))! }
     }
-    if (classificationChanged) {
-      await replacePostTopic(transaction, postId, input.classification!.primaryTopicId)
-    }
     const now = new Date()
     await transaction
       .update(feedbackPost)
       .set({
-        ...(input.classification ? { classification: input.classification } : {}),
+        ...(classification ? { classification } : {}),
         title: input.title,
         description: input.description,
         editedAt: now,

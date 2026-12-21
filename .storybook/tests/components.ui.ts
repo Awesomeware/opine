@@ -143,7 +143,7 @@ test('feedback rows preserve the public link, response indicator, and long text 
     'href',
     '/feedback/grouping1234?response=response1234',
   )
-  await expect(row).toContainText('Gameplay')
+  await expect(row).toContainText('General game feedback')
   await expect(row.locator('time')).toHaveAttribute('datetime', '2026-11-20T12:00:00.000Z')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
@@ -344,9 +344,9 @@ test('post rows place topic and intent after the excerpt', async ({ page }) => {
   await page.goto(story('feedback-postrow--default'))
   const row = page.getByRole('article')
   const labels = row.locator('.classification .labels')
-  await expect(labels).toContainText('Gameplay')
+  await expect(labels).toContainText('General game feedback')
   await expect(labels).toContainText('Share an experience')
-  await expect(labels.locator('[aria-hidden="true"]')).toHaveText('🕹️')
+  await expect(labels.locator('[aria-hidden="true"]')).toHaveText('🎮')
   await expect(row.locator('.row-excerpt + .classification')).toBeVisible()
   await expect(row.locator('h2 + .row-excerpt')).toHaveText(
     'Forty minutes organising a group, barely an hour left to play.',
@@ -382,10 +382,6 @@ test('review filters explain sorting, apply explicitly and reflow at 320px', asy
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   )
-  await page.goto(story('feedback-reviewfilters--tags-unavailable'))
-  await page.locator('summary[aria-label^="Topics:"]').click()
-  await expect(page.getByRole('checkbox', { name: 'Gameplay', exact: true })).toBeDisabled()
-  await expect(page.getByLabel('Queue', { exact: true })).toBeEnabled()
 })
 
 test('feedback rows distinguish locked state and give title links visible keyboard focus', async ({
@@ -409,8 +405,8 @@ test('topic filters support multiple keyboard choices, clearing, and narrow refl
   const disclosure = page.locator('summary[aria-label^="Topics:"]')
   await disclosure.focus()
   await disclosure.press('Enter')
-  const gameplay = page.getByLabel('Gameplay', { exact: true })
-  const ui = page.getByLabel('UI', { exact: true })
+  const gameplay = page.getByLabel('General game feedback', { exact: true })
+  const ui = page.getByLabel('Interface and controls', { exact: true })
   await gameplay.focus()
   await gameplay.press('Space')
   await ui.focus()
@@ -429,10 +425,10 @@ test('topic filters support multiple keyboard choices, clearing, and narrow refl
   await expect(disclosure).toHaveText(/All topics/)
   await expect(disclosure).toBeFocused()
   await disclosure.press('Enter')
-  await page.getByLabel('Gameplay', { exact: true }).focus()
+  await page.getByLabel('General game feedback', { exact: true }).focus()
   await page.keyboard.press('Escape')
   await expect(disclosure).toBeFocused()
-  await expect(page.getByLabel('Gameplay', { exact: true })).not.toBeVisible()
+  await expect(page.getByLabel('General game feedback', { exact: true })).not.toBeVisible()
 })
 
 test('removing an unavailable filter selection returns keyboard focus to its summary', async ({
@@ -453,8 +449,8 @@ test('topic names toggle their checkboxes without dismissing the dropdown', asyn
   await page.goto(story('feedback-reviewfilters--all-feedback'))
   const disclosure = page.locator('summary[aria-label^="Topics:"]')
   await disclosure.click()
-  const gameplay = page.getByRole('checkbox', { name: 'Gameplay', exact: true })
-  const name = page.locator('.choices label').filter({ hasText: 'Gameplay' })
+  const gameplay = page.getByRole('checkbox', { name: 'General game feedback', exact: true })
+  const name = page.locator('.choices label').filter({ hasText: 'General game feedback' })
   await name.click({ position: { x: 65, y: 15 } })
   await expect(gameplay).toBeChecked()
   await expect(gameplay).toBeVisible()
@@ -462,8 +458,8 @@ test('topic names toggle their checkboxes without dismissing the dropdown', asyn
   await expect(gameplay).not.toBeChecked()
   await expect(gameplay).toBeFocused()
   await expect(gameplay).toBeVisible()
-  await page.getByLabel('UI', { exact: true }).check()
-  await expect(page.getByLabel('UI', { exact: true })).toBeVisible()
+  await page.getByLabel('Interface and controls', { exact: true }).check()
+  await expect(page.getByLabel('Interface and controls', { exact: true })).toBeVisible()
   await page.getByLabel('Queue', { exact: true }).focus()
   await expect(gameplay).not.toBeVisible()
   await disclosure.click()

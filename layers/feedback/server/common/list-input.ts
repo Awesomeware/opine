@@ -1,4 +1,4 @@
-import { isUuid } from '../../shared/input.ts'
+import { getTopic, topics as gameTopics } from '../../shared/games/index.ts'
 import { feedbackIntents } from '../../shared/posts/classification.ts'
 import {
   contributionTypes,
@@ -52,7 +52,8 @@ function parseSearch(value: unknown) {
 function parseTopics(value: unknown) {
   if (typeof value !== 'string') throw new Error('Invalid topics.')
   const topics = value.split(',').map((topic) => topic.trim().toLowerCase())
-  if (topics.length > 100 || !topics.every(isUuid)) throw new Error('Invalid topics.')
+  if (topics.length > gameTopics.length || !topics.every((topic) => getTopic(topic)))
+    throw new Error('Invalid topics.')
   return [...new Set(topics)]
 }
 function parseIntents(value: unknown) {

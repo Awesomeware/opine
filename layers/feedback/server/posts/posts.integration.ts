@@ -1,4 +1,3 @@
-import { defaultFeedbackTags } from './tags.ts'
 import { eq, sql } from 'drizzle-orm'
 import { NodePgSession } from 'drizzle-orm/node-postgres/session'
 import assert from 'node:assert/strict'
@@ -13,8 +12,6 @@ import { createFeedbackPost, classification } from '../../tests/fixtures.ts'
 import {
   feedbackFollow,
   feedbackPost,
-  feedbackPostTag,
-  feedbackTag,
   feedbackComment,
   feedbackReaction,
   feedbackOfficialResponse,
@@ -32,8 +29,6 @@ after(closeDatabase)
 afterEach(async () => {
   const database = getDatabase()
   await database.delete(feedbackPost)
-  await database.delete(feedbackTag)
-  await database.insert(feedbackTag).values(defaultFeedbackTags)
   await database.delete(eventLog)
   await database.delete(user)
 })
@@ -76,7 +71,6 @@ test('submission persists the author follow and exposes only public author infor
       'id',
       'publicId',
       'title',
-      'tags',
       'classification',
       'description',
       'latestResponsePublicId',
@@ -321,59 +315,36 @@ test('authors edit current post content only, unchanged saves do not mark edits,
 test('posts have required classification and referenced authors cannot be deleted', async () => {
   const member = await createMember()
   const post = await createFeedbackPost({ authorId: member.user.id })
-  assert.equal(
-    (await getPost(post.id))?.classification.primaryTopicId,
-    classification().primaryTopicId,
-  )
+  assert.equal((await getPost(post.id))?.classification.topicId, classification().topicId)
   await assert.rejects(
     getDatabase().delete(user).where(eq(user.id, member.user.id)),
     foreignKeyViolation,
   )
 })
 
-test('search combines literal text, any selected tags without duplicate posts', async () => {
+test('search combines literal text and any selected game topics with stable pagination', async () => {
   const member = await createMember()
-  const database = getDatabase()
-  const [combat, gameplay] = await database
-    .insert(feedbackTag)
-    .values(
-      ['Test combat', 'Test gameplay'].map((name) => ({
-        name,
-        description: 'Test topic',
-        group: 'experience',
-        templateKey: 'none',
-        templateVersion: 1,
-      })),
-    )
-    .returning()
-  const defaults = { authorId: member.user.id }
+  const defaults = {
+    authorId: member.user.id,
+    classification: classification({ topicId: 'abilities' }),
+  }
   const match = await createFeedbackPost({ ...defaults, title: '100%_clear' })
   const wildcard = await createFeedbackPost({ ...defaults, title: '100XXclear' })
-  const newPost = await createFeedbackPost({
-    ...defaults,
-    title: 'Different text',
-  })
-  await createFeedbackPost({ ...defaults, title: '100%_clear without tags' })
-  await database
-    .insert(feedbackPostTag)
-    .values([
-      ...[match, wildcard, newPost].map((post) => ({ postId: post.id, tagId: combat!.id })),
-      { postId: match.id, tagId: gameplay!.id },
-    ])
-  const result = await listPosts({
-    q: '100%_clear',
-    topics: [combat!.id, gameplay!.id],
-  })
+  const newPost = await createFeedbackPost({ ...defaults, title: 'Different text' })
+  await createFeedbackPost({ authorId: member.user.id, title: '100%_clear in another topic' })
+  const result = await listPosts({ q: '100%_clear', topics: ['abilities', 'items'] })
   assert.deepEqual(
     result.posts.map((post) => post.id),
     [match.id],
   )
-  assert.equal(result.posts[0]!.tags.length, 3)
   assert.equal(result.nextCursor, null)
-  assert.equal((await listPosts({ q: 'hit connects', topics: [combat!.id] })).posts.length, 3)
-  const gameplayOnly = await createFeedbackPost({ ...defaults, title: 'Gameplay only' })
-  await database.insert(feedbackPostTag).values({ postId: gameplayOnly.id, tagId: gameplay!.id })
-  const topics = [combat!.id, gameplay!.id]
+  assert.equal((await listPosts({ q: 'hit connects', topics: ['abilities'] })).posts.length, 3)
+  const itemPost = await createFeedbackPost({
+    ...defaults,
+    title: 'Item only',
+    classification: classification({ topicId: 'items' }),
+  })
+  const topics = ['abilities', 'items']
   const page = await listPosts({ topics, limit: 2 })
   assert.ok(page.nextCursor)
   const next = await listPosts({
@@ -384,10 +355,10 @@ test('search combines literal text, any selected tags without duplicate posts', 
   assert.equal(next.nextCursor, null)
   assert.deepEqual(
     [...page.posts, ...next.posts].map((post) => post.id).sort(),
-    [match.id, wildcard.id, newPost.id, gameplayOnly.id].sort(),
+    [match.id, wildcard.id, newPost.id, itemPost.id].sort(),
   )
   assert.equal((await listPosts({ q: "' OR true --" })).posts.length, 0)
-  assert.equal((await listPosts({ topics: [randomUUID()] })).posts.length, 0)
+  assert.equal((await listPosts({ topics: ['unknown'] })).posts.length, 0)
 })
 
 test('post creation retries public ID collisions and stops after five attempts', async (t) => {

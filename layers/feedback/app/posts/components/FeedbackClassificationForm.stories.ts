@@ -1,13 +1,11 @@
-import { detailTemplates } from '../../../shared/posts/classification'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 import FeedbackClassificationForm from './FeedbackClassificationForm.vue'
 import { emptyClassification } from '../utils/post-editor-input'
-import { classificationTopics } from './classification-story-fixtures'
 const meta = {
   title: 'Feedback/ClassificationForm',
   component: FeedbackClassificationForm,
-  args: { topics: classificationTopics, modelValue: emptyClassification() },
+  args: { modelValue: emptyClassification() },
   render: (args) => ({
     components: { FeedbackClassificationForm },
     setup() {
@@ -32,10 +30,9 @@ export const Empty: Story = {}
 export const Populated: Story = {
   args: {
     modelValue: {
-      primaryTopicId: classificationTopics[0]!.id,
+      gameId: 'eqlegends',
+      topicId: 'abilities',
       intent: 'broken',
-      templateKey: 'abilities',
-      templateVersion: 1,
       details: {
         names: ['Moonfire'],
         classes: 'Druid / Wizard',
@@ -50,36 +47,11 @@ export const Narrow: Story = {
 }
 export const Disabled: Story = { args: { ...Populated.args, disabled: true } }
 
-export const StoredServiceTemplate: Story = {
+export const Service: Story = {
   args: {
-    topics: classificationTopics.map((topic) => ({ ...topic, templateKey: 'none' })),
-    originalPrimary: classificationTopics[2]!.id,
-    originalTemplateKey: 'service',
-    originalTemplateVersion: 1,
-    modelValue: {
-      primaryTopicId: classificationTopics[2]!.id,
-      intent: 'experience',
-      templateKey: 'service',
-      templateVersion: 1,
-      details: {},
-    },
+    modelValue: { gameId: 'eqlegends', topicId: 'service', intent: 'experience', details: {} },
   },
 }
 
-/** Exercises every supported template through the same searchable production form. */
-export const AllTemplates: Story = {
-  args: {
-    topics: detailTemplates.map((template, index) => ({
-      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
-      name: template.label,
-      description: `Optional context for ${template.label.toLowerCase()}.`,
-      group:
-        index <= 3 ? 'character' : index <= 8 ? 'world' : index <= 13 ? 'experience' : 'services',
-      icon: null,
-      isActive: true,
-      version: 1,
-      templateKey: template.key,
-      templateVersion: template.version,
-    })),
-  },
-}
+/** Exercises every game topic through the production form. */
+export const AllTopics: Story = {}

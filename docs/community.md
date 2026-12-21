@@ -64,41 +64,48 @@ Public community settings complement the existing configuration paths:
 - [Local setup and database migrations](../README.md#local-development): Node/pnpm, PostgreSQL, `DATABASE_URL` and migration commands.
 - [Discord and authentication secrets](authentication.md#configure-discord): application origin, callback URL, `BETTER_AUTH_SECRET`, `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. These remain server-only.
 - [First administrator](authentication.md#grant-the-first-administrator) and [role management](authentication.md#administrator-role-management): `pnpm auth:role grant|revoke <user-id> <role>` for operators, or the authenticated administrator API. Administrator and community-manager permissions are independent.
-- [Topics](feedback.md#topics-and-intent): administrators use **Manage topics** to manage the catalog and assign supported optional-detail templates.
+- [Game package](#game-package): operators select the code-defined topics and fields for the installation.
 - [Posting limits](feedback.md#posting-limits) and [sign-in limits](authentication.md#sign-in-rate-limits): server-only environment settings tune creation and authentication limits.
 
 Keep installation environment files out of source control and include configuration in the operator's backup process. Follow [Deployment and recovery](deployment.md) for production operation and backup restoration. Account-retention procedures remain tracked in [TODO #10](TODO.md#10-complete-final-deployment-and-retention-checks).
 
-## Topic display groups
+## Game package
 
-`config/topic-groups.json` supplies display labels for the four stable group IDs (`character`, `world`, `experience`, `services`). Keep these IDs and nonempty string labels; customize the labels for your installation, then rebuild the application and Storybook. Both surfaces import the same browser-safe configuration. Topic administration assigns topics to these groups; it does not create arbitrary groups or fields.
+Select one game for the installation in [`config/game.json`](../config/game.json):
+
+```json
+{ "game": "eqlegends" }
+```
+
+This is a build-time choice, shared by the backend, frontend and Storybook. Rebuild
+and deploy the application after changing it. An unknown game or inconsistent
+package fails the build. There is no game picker or topic administration in the
+application UI. Community branding, rules and private contact URLs remain separate
+installation settings above.
+
+The browser-safe [`eqlegends` package](../layers/feedback/shared/games/eqlegends.ts)
+owns its topic names, stable slug IDs, groups, icons, descriptions, optional fields,
+privacy guidance and analytics sources. Each topic declares its fields directly;
+there is no template catalog, template selection or template version. Changes are
+reviewed code changes. A new game is a separate typed package registered in
+`layers/feedback/shared/games/index.ts`, not a parallel editable database catalog.
+
+Stored classification includes the game ID. Readiness reports unavailable if any
+post, including an archived post, belongs to another game. Deployment traffic must
+remain blocked while readiness fails; readiness is not a request-authorization
+gate for a server exposed directly. Changing games on a populated installation
+requires an explicit data migration or separately authorized reset. Do not change
+the configuration to reinterpret existing feedback.
 
 ## Dashboard subject groups
 
-Edit [`config/feedback-analytics.json`](../config/feedback-analytics.json) to change the dashboard’s subject categories, their labels and which stored topic details contribute to them. This file is public and bundled into both the application and Storybook. Unlike `community.json`, changing it requires rebuilding the app and restarting the server (or restarting development servers), then reloading browser pages. Nuxt and Storybook validate it when loading their build configuration.
+Each game package owns `subjectGroups`, with stable IDs, plural/singular labels and
+`{ topicId, field }` sources. EQ: Legends supplies zones, items, classes and abilities.
+The class group combines the class field on the abilities and items topics. Source
+fields must exist on their topic; duplicate topics, field keys, subject IDs or
+source mappings fail package validation. No database rows or runtime settings
+control those mappings. The same definitions drive the dashboard and server queries.
 
-For example, a category can use the class field from several detail templates:
-
-```json
-{
-  "version": 1,
-  "groups": [
-    {
-      "id": "class",
-      "label": "Classes",
-      "singular": "class",
-      "sources": [
-        { "template": "classes", "version": 1, "field": "classes" },
-        { "template": "abilities", "version": 1, "field": "classes" },
-        { "template": "items", "version": 1, "field": "classes" }
-      ]
-    }
-  ]
-}
-```
-
-The checked-in configuration also includes zones, items and abilities. Keep IDs stable for shared URLs. IDs use lowercase letters, digits and hyphens, start with a letter, contain at most 32 characters and cannot be `all`. Labels contain 1–40 characters. Provide 1–20 groups, each with 1–20 unique source mappings. Sources must reference an existing version of a code-owned detail template and a text or names field; unknown fields, duplicate IDs, unsupported versions and unknown configuration keys fail validation. New categories can reuse supported fields without adding code; adding entirely new detail templates is still an application change.
-
-Every source splits names on `/`, `-`, comma and semicolon. Leading/trailing whitespace is trimmed, repeated internal whitespace is collapsed and case is ignored when grouping. Whitespace alone never splits a name. Thus `Druid / Shadow Knight; Warrior` produces three names; `Harm Touch` remains one. Repeated names count only once per post and category. Delimiters cannot currently be escaped, so a literal hyphenated name is split too. There is no whitespace-splitting mode or configurable regular expression.
-
-These rules apply to dashboard projections only. Stored feedback remains unchanged, and broad text search still searches the original text. Changing a mapping can change historical counts. See [dashboard domain rules](feedback.md#feedback-dashboard).
+Changing a field's meaning or removing a topic/field requires a reviewed data
+migration. Retired values are removed rather than retained through old templates.
+See [classification](feedback.md#topics-and-intent) and [migration guidance](migrations.md).

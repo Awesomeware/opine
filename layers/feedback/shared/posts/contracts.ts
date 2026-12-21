@@ -1,19 +1,7 @@
 import type { FeedbackClassification } from './classification.ts'
 import type { ParticipationCounts } from '../discussion/contracts.ts'
 
-export type FeedbackTag = {
-  id: string
-  name: string
-  icon: string | null
-  isActive: boolean
-  description: string
-  group: string
-  templateKey: string
-  templateVersion: number
-  version: number
-}
 export type FeedbackPostSummary = ParticipationCounts & {
-  tags: FeedbackTag[]
   classification: FeedbackClassification
   id: string
   publicId: string

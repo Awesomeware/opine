@@ -1,110 +1,41 @@
-import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { eq, inArray } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
-import { setUserRole } from '../../../auth/server/roles.ts'
-import { feedbackPost, feedbackTag } from '../../server/schema.ts'
+import { feedbackPost } from '../../server/schema.ts'
 import type { FeedbackClassification } from '../../shared/posts/classification.ts'
-import { classification, createTag } from '../fixtures.ts'
+import { classification } from '../fixtures.ts'
 
 test.afterAll(closeDatabase)
 const headers = (cookie?: string) => ({
   origin: process.env.BETTER_AUTH_URL!,
   ...(cookie ? { cookie } : {}),
 })
-const topicInput = (name: string) => ({
-  name,
-  icon: null,
-  description: 'A topic for public experiences.',
-  group: 'experience',
-  templateKey: 'none',
-  templateVersion: 1,
-})
 
-test('topic administration preserves author ownership and rejects disabled new assignments', async ({
+test('administrators have no topic management navigation or catalog API', async ({
   page,
   request,
 }) => {
   const admin = await createMember({ roles: ['administrator'] })
-  const author = await createMember()
-  const manager = await createMember({ roles: ['community-manager'] })
-  const name = `Topic ${randomUUID().slice(0, 8)}`
-  const topic = await createTag({ name })
   try {
-    for (const [cookie, status] of [
-      [undefined, 401],
-      [author.cookieHeader, 403],
-      [manager.cookieHeader, 403],
+    await page.context().addCookies([admin.cookie])
+    await page.goto('/feedback')
+    await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Manage topics', exact: true })).toHaveCount(0)
+    for (const [method, endpoint] of [
+      ['GET', '/api/feedback/tags'],
+      ['POST', '/api/feedback/tags'],
+      ['PATCH', '/api/feedback/tags/10000000-0000-4000-8000-000000000002'],
     ] as const) {
-      expect(
-        (
-          await request.post('/api/feedback/tags', {
-            headers: headers(cookie),
-            data: topicInput(name),
-          })
-        ).status(),
-      ).toBe(status)
+      const response = await request.fetch(endpoint, {
+        method,
+        headers: headers(admin.cookieHeader),
+        ...(method === 'GET' ? {} : { data: { name: 'Unwritable topic' } }),
+      })
+      expect(response.status(), `${method} ${endpoint}`).toBe(404)
     }
-    const selected = classification({ primaryTopicId: topic.id })
-    const created = await request.post('/api/feedback/posts', {
-      headers: headers(author.cookieHeader),
-      data: {
-        title: 'The author owns classification',
-        description: 'A public experience.',
-        classification: selected,
-      },
-    })
-    expect(created.status()).toBe(201)
-    const post = await created.json()
-    expect(
-      (
-        await request.patch(`/api/feedback/posts/${post.publicId}`, {
-          headers: headers(admin.cookieHeader),
-          data: {
-            title: 'The author owns classification',
-            description: 'A public experience.',
-            classification: classification(),
-          },
-        })
-      ).status(),
-    ).toBe(403)
-    const disabled = await request.patch(`/api/feedback/tags/${topic.id}`, {
-      headers: headers(admin.cookieHeader),
-      data: { ...topicInput(name), isActive: false, version: 1 },
-    })
-    expect(disabled.status()).toBe(200)
-    expect(
-      (
-        await request.post('/api/feedback/posts', {
-          headers: headers(manager.cookieHeader),
-          data: {
-            title: 'A new assignment',
-            description: 'Unavailable topics cannot be selected.',
-            classification: selected,
-          },
-        })
-      ).status(),
-    ).toBe(400)
-    await page.context().addCookies([author.cookie])
-    await page.goto(`/feedback/${post.publicId}`)
-    await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
-    await expect(page.getByRole('radio', { name: new RegExp(name) })).toBeChecked()
-    await page
-      .getByLabel('Title', { exact: true })
-      .fill('An existing disabled topic stays readable')
-    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-    await expect(
-      page.getByRole('heading', { name: 'An existing disabled topic stays readable' }),
-    ).toBeVisible()
-    expect(
-      (await (await request.get(`/api/feedback/posts/${post.publicId}`)).json()).post
-        .classification,
-    ).toEqual(selected)
   } finally {
-    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, author.user.id))
-    await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, topic.id))
-    for (const member of [admin, author, manager]) await member.cleanup()
+    await admin.cleanup()
   }
 })
 
@@ -242,9 +173,8 @@ test('combined topic creates and edits with both, either, or neither optional de
       const saved = (await (await request.get(`/api/feedback/posts/${postId}`)).json()).post
       expect(saved.classification).toEqual(
         classification({
-          primaryTopicId: '10000000-0000-4000-8000-000000000002',
+          topicId: 'abilities',
           intent: 'adjust',
-          templateKey: 'abilities',
           details,
         }),
       )
@@ -302,7 +232,7 @@ test('item class context supports keyboard creation, editing and reload', async 
         await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
       }
       const saved = (await (await request.get(`/api/feedback/posts/${postId}`)).json()).post
-      expect(saved.classification.templateKey).toBe('items')
+      expect(saved.classification.topicId).toBe('items')
       expect(saved.classification.details).toEqual(value ? { classes: value } : {})
       await page.reload()
       await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
@@ -326,7 +256,6 @@ test('create and edit reject retired content, related topics and detail keys eve
     classification: classification(),
   }
   const retiredDetails: Record<string, string[]> = {
-    classes: ['level'],
     abilities: ['rank', 'level'],
     items: ['source'],
     encounters: ['level', 'aspect'],
@@ -343,23 +272,33 @@ test('create and edit reject retired content, related topics and detail keys eve
     pricing: ['context', 'price'],
     service: ['channel', 'date', 'aspect', 'experience'],
     enforcement: ['policy', 'activity'],
-    none: ['reproduction', 'gameVersion', 'platform'],
+    general: ['reproduction', 'gameVersion', 'platform'],
   }
-  const topics = await Promise.all(
-    Object.keys(retiredDetails).map((templateKey) => createTag({ templateKey })),
-  )
   const rejected: { data: Record<string, unknown>; field: 'form' | 'classification' }[] = []
+  for (const invalidClassification of [
+    { ...input.classification, gameId: 'unknown-game' },
+    { ...input.classification, topicId: 'unknown-topic' },
+    { ...input.classification, topicId: '10000000-0000-4000-8000-000000000014' },
+    { ...input.classification, primaryTopicId: 'general' },
+    { ...input.classification, templateKey: 'none' },
+    { ...input.classification, templateVersion: 1 },
+    { ...input.classification, details: { classes: 'Inapplicable to general feedback' } },
+  ]) {
+    rejected.push({
+      data: { ...input, classification: invalidClassification },
+      field: 'classification',
+    })
+  }
   for (const value of ['Retired content', '', null]) {
     rejected.push({ data: { ...input, desiredImprovement: value }, field: 'form' })
   }
-  for (const value of [[input.classification.primaryTopicId], [], null]) {
+  for (const value of [[input.classification.topicId], [], null]) {
     rejected.push({
       data: { ...input, classification: { ...input.classification, relatedTopicIds: value } },
       field: 'classification',
     })
   }
-  for (const [templateKey, keys] of Object.entries(retiredDetails)) {
-    const topic = topics.find((topic) => topic.templateKey === templateKey)!
+  for (const [topicId, keys] of Object.entries(retiredDetails)) {
     for (const key of keys) {
       for (const value of ['Retired content', '', null]) {
         rejected.push({
@@ -367,9 +306,8 @@ test('create and edit reject retired content, related topics and detail keys eve
             ...input,
             classification: {
               ...input.classification,
-              primaryTopicId: topic.id,
+              topicId,
               intent: 'broken',
-              templateKey,
               details: { [key]: value },
             },
           },
@@ -398,102 +336,7 @@ test('create and edit reject retired content, related topics and detail keys eve
     expect(saved.classification).toEqual(post.classification)
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, author.user.id))
-    await getDatabase()
-      .delete(feedbackTag)
-      .where(
-        inArray(
-          feedbackTag.id,
-          topics.map((topic) => topic.id),
-        ),
-      )
     await author.cleanup()
-  }
-})
-
-test('topic retries authorize again and old classification payloads are rejected', async ({
-  request,
-}) => {
-  const admin = await createMember({ roles: ['administrator'] })
-  const name = `Retry ${randomUUID().slice(0, 8)}`
-  try {
-    const options = { headers: headers(admin.cookieHeader), data: topicInput(name) }
-    expect((await request.post('/api/feedback/tags', options)).status()).toBe(201)
-    await setUserRole(admin.user.id, 'administrator', false, null)
-    expect((await request.post('/api/feedback/tags', options)).status()).toBe(403)
-    for (const data of [
-      { title: 'Missing classification', description: 'A valid body.' },
-      {
-        title: 'Old tag payload',
-        description: 'A valid body.',
-        tagIds: [],
-        classification: classification(),
-      },
-    ]) {
-      expect(
-        (
-          await request.post('/api/feedback/posts', { headers: headers(admin.cookieHeader), data })
-        ).status(),
-      ).toBe(400)
-    }
-    expect((await request.post('/api/feedback/tags', { data: topicInput('') })).status()).toBe(400)
-  } finally {
-    await getDatabase()
-      .delete(feedbackTag)
-      .where(inArray(feedbackTag.name, [name]))
-    await admin.cleanup()
-  }
-})
-
-test('confirmed topic metadata edits survive a failed catalog refresh without a repeated write', async ({
-  page,
-}) => {
-  const admin = await createMember({ roles: ['administrator'] })
-  const suffix = randomUUID().slice(0, 8)
-  const names = [`Initial ${suffix}`, `Saved ${suffix}`, `Next ${suffix}`]
-  const topic = await createTag({ name: names[0] })
-  const versions: number[] = []
-  let failCatalog = false
-  try {
-    await page.route(`**/api/feedback/tags/${topic.id}`, async (route) => {
-      if (route.request().method() === 'PATCH')
-        versions.push(route.request().postDataJSON().version)
-      await route.continue()
-    })
-    await page.route('**/api/feedback/tags', async (route) => {
-      if (failCatalog) await route.fulfill({ status: 503, json: {} })
-      else await route.continue()
-    })
-    await page.context().addCookies([admin.cookie])
-    await page.goto('/feedback/topics')
-    const row = page.getByRole('region', { name: `${names[0]} topic`, exact: true })
-    await row.getByLabel('Topic name', { exact: true }).fill(names[1]!)
-    await row.getByLabel('Short description', { exact: true }).fill('Updated public guidance.')
-    await row.getByLabel('Optional detail fields', { exact: true }).selectOption('abilities')
-    failCatalog = true
-    await row.getByRole('button', { name: 'Save topic', exact: true }).click()
-    await expect(row.getByText('Topic saved.', { exact: true })).toBeVisible()
-    await expect(
-      page.getByText('Unable to load topic management. Please retry.', { exact: false }),
-    ).toBeVisible()
-    expect(versions).toEqual([1])
-    const [saved] = await getDatabase()
-      .select()
-      .from(feedbackTag)
-      .where(eq(feedbackTag.id, topic.id))
-    expect(saved).toMatchObject({
-      name: names[1],
-      description: 'Updated public guidance.',
-      templateKey: 'abilities',
-      version: 2,
-    })
-    failCatalog = false
-    await row.getByLabel('Topic name', { exact: true }).fill(names[2]!)
-    await row.getByRole('button', { name: 'Save topic', exact: true }).click()
-    await expect(page.getByRole('region', { name: `${names[2]} topic`, exact: true })).toBeVisible()
-    expect(versions).toEqual([1, 2])
-  } finally {
-    await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, topic.id))
-    await admin.cleanup()
   }
 })
 
@@ -501,11 +344,8 @@ test('public and manager lists combine literal contextual search, topic OR and i
   request,
 }) => {
   const manager = await createMember({ roles: ['community-manager'] })
-  const primary = await createTag({
-    name: `Search ${randomUUID().slice(0, 8)}`,
-    templateKey: 'abilities',
-  })
-  const alternate = await createTag({ name: `Alternate ${randomUUID().slice(0, 8)}` })
+  const primary = { id: 'abilities' }
+  const alternate = { id: 'items' }
   const { createFeedbackPost } = await import('../fixtures.ts')
   try {
     const matching = await createFeedbackPost({
@@ -513,9 +353,8 @@ test('public and manager lists combine literal contextual search, topic OR and i
       title: 'The contextual search target',
       createdAt: new Date('2020-01-01'),
       classification: classification({
-        primaryTopicId: primary.id,
+        topicId: primary.id,
         intent: 'broken',
-        templateKey: 'abilities',
         details: { names: ['Unknown 50%_spell'] },
       }),
     })
@@ -524,9 +363,8 @@ test('public and manager lists combine literal contextual search, topic OR and i
         authorId: manager.user.id,
         title: `Newer distractor ${index}`,
         classification: classification({
-          primaryTopicId: primary.id,
+          topicId: primary.id,
           intent: 'praise',
-          templateKey: 'abilities',
           details: { names: ['Unknown 50xxspell'] },
         }),
       })
@@ -550,9 +388,6 @@ test('public and manager lists combine literal contextual search, topic OR and i
     }
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, manager.user.id))
-    await getDatabase()
-      .delete(feedbackTag)
-      .where(inArray(feedbackTag.id, [primary.id, alternate.id]))
     await manager.cleanup()
   }
 })

@@ -4,19 +4,11 @@ import { computed, nextTick, ref, useId, watch } from 'vue'
 import GroupedChoice from '../../../../ui/app/components/GroupedChoice.vue'
 import TextEntries from '../../../../ui/app/components/TextEntries.vue'
 import Button from '../../../../ui/app/components/Button.vue'
-import {
-  feedbackIntents,
-  topicGroups,
-  getDetailTemplate,
-} from '../../../shared/posts/classification'
-import type { FeedbackTag } from '../../../shared/posts/contracts'
+import { feedbackIntents } from '../../../shared/posts/classification'
+import { topics, topicGroups, getTopic } from '../../../shared/games'
 import type { ClassificationDraft } from '../utils/post-editor-input'
 
-const props = defineProps<{
-  topics: FeedbackTag[]
-  originalPrimary?: string
-  originalTemplateKey?: string
-  originalTemplateVersion?: number
+defineProps<{
   disabled?: boolean
   supportUrl?: string
   reportUrl?: string
@@ -37,44 +29,24 @@ watch(pending, async (value) => {
   if (value) discardControl.value?.focus()
   else (changedControl === 'topic' ? topicControl.value : intentControl.value)?.focus()
 })
-const template = computed(() =>
-  getDetailTemplate(model.value.templateKey, model.value.templateVersion),
-)
-const fields = computed(() => template.value?.fields ?? [])
-const topicOptions = computed(() =>
-  props.topics
-    .filter(
-      (topic) =>
-        topic.isActive ||
-        topic.id === props.originalPrimary ||
-        topic.id === model.value.primaryTopicId,
-    )
-    .sort(
-      (left, right) =>
-        topicGroups.findIndex((group) => group.value === left.group) -
-        topicGroups.findIndex((group) => group.value === right.group),
-    )
-    .map((topic) => ({
-      value: topic.id,
-      label: topic.name,
-      description: topic.description,
-      disabled: !topic.isActive && topic.id !== props.originalPrimary,
-      group: topicGroups.find((group) => group.value === topic.group)?.label ?? topic.group,
-    })),
-)
-const selectedTopic = computed(() =>
-  props.topics.find((topic) => topic.id === model.value.primaryTopicId),
-)
+const selectedTopic = computed(() => getTopic(model.value.topicId))
+const fields = computed(() => selectedTopic.value?.fields ?? [])
+const topicOptions = topics.map((topic) => ({
+  value: topic.id,
+  label: topic.name,
+  description: topic.description,
+  group: topicGroups.find((group) => group.value === topic.group)?.label ?? topic.group,
+}))
 const intentOptions = feedbackIntents.map((intent) => ({
   value: intent.value,
   label: intent.label,
   description: intent.prompt,
 }))
-const primary = computed({ get: () => model.value.primaryTopicId, set: changeTopic })
+const primary = computed({ get: () => model.value.topicId, set: changeTopic })
 const intent = computed({ get: () => model.value.intent, set: changeIntent })
 
 function propose(next: ClassificationDraft) {
-  const nextFields = getDetailTemplate(next.templateKey, next.templateVersion)?.fields ?? []
+  const nextFields = getTopic(next.topicId)?.fields ?? []
   const compatible = new Set(
     nextFields
       .filter((field) =>
@@ -104,20 +76,8 @@ function propose(next: ClassificationDraft) {
 }
 function changeTopic(topicId: string) {
   changedControl = 'topic'
-  const topic = props.topics.find((item) => item.id === topicId)
-  if (!topic) return
-  propose({
-    ...model.value,
-    primaryTopicId: topicId,
-    templateKey:
-      topicId === props.originalPrimary
-        ? (props.originalTemplateKey ?? topic.templateKey)
-        : topic.templateKey,
-    templateVersion:
-      topicId === props.originalPrimary
-        ? (props.originalTemplateVersion ?? topic.templateVersion)
-        : topic.templateVersion,
-  })
+  if (!getTopic(topicId)) return
+  propose({ ...model.value, topicId })
 }
 function changeIntent(value: string) {
   changedControl = 'intent'
@@ -144,20 +104,6 @@ function setDetail(key: string, value: string | string[]) {
       :disabled="disabled || !!pending"
       :error="error"
     />
-    <Notice
-      v-if="
-        selectedTopic &&
-        model.primaryTopicId !== originalPrimary &&
-        (selectedTopic.templateKey !== model.templateKey ||
-          selectedTopic.templateVersion !== model.templateVersion)
-      "
-      role="alert"
-    >
-      This topic’s details have changed.
-      <Button type="button" @click="changeTopic(selectedTopic.id)">
-        Review updated topic details
-      </Button>
-    </Notice>
     <GroupedChoice
       ref="intentControl"
       v-model="intent"
@@ -176,15 +122,14 @@ function setDetail(key: string, value: string | string[]) {
       </Button>
       <Button type="button" @click="pending = null">Keep current classification</Button>
     </Notice>
-    <p v-if="model.templateKey === 'service'" class="field-help">
-      Describe the support process and experience, not an individual ticket. All details are public:
-      do not include account details, ticket IDs or payment data.
-      <a v-if="supportUrl" :href="supportUrl">Contact support privately</a>
-    </p>
-    <p v-if="model.templateKey === 'enforcement'" class="field-help">
-      Describe policy and enforcement experience, not reports against individual players. All
-      details are public; use the game's private reporting channel for individual reports.
-      <a v-if="reportUrl" :href="reportUrl">Report privately</a>
+    <p v-if="selectedTopic?.privacyHelp" class="field-help">
+      {{ selectedTopic.privacyHelp }}
+      <a v-if="selectedTopic.privateContact === 'support' && supportUrl" :href="supportUrl">
+        Contact support privately
+      </a>
+      <a v-if="selectedTopic.privateContact === 'report' && reportUrl" :href="reportUrl">
+        Report privately
+      </a>
     </p>
     <div v-if="fields.length" class="specifics">
       <template v-for="field in fields" :key="field.key">

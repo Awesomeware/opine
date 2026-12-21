@@ -6,10 +6,9 @@ const post: PostForm = {
   title: 'Title',
   description: 'Feedback',
   classification: {
-    primaryTopicId: '00000000-0000-4000-8000-000000000001',
+    gameId: 'eqlegends',
+    topicId: 'general',
     intent: 'experience',
-    templateKey: 'none',
-    templateVersion: 1,
     details: {},
   },
 }

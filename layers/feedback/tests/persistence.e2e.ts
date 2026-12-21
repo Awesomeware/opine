@@ -13,7 +13,7 @@ import {
 
 test.afterAll(closeDatabase)
 
-test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive restart', async ({
+test('content, sessions, cooldown, outcomes, topics, inbox, and moderation survive restart', async ({
   page,
   request,
 }) => {
@@ -35,7 +35,7 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
       content.editedComment,
     )
     await expect(page.locator(`#comment-${saved.commentPublicId}`)).toContainText('Edited')
-    await expect(page.getByText(content.topicName, { exact: true })).toBeVisible()
+    await expect(page.locator('.classification').getByText(content.topicName)).toBeVisible()
     await expect(page.getByRole('button', { name: /^Agree 1$/ })).toBeDisabled()
     await expect(
       page.getByRole('button', { name: 'Sign in with Discord', exact: true }),
@@ -48,16 +48,14 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
     expect(post.editedAt).toBeTruthy()
     expect(post.classification).toEqual(
       classification({
-        primaryTopicId: saved.tagId,
+        topicId: 'abilities',
         intent: 'broken',
-        templateKey: 'abilities',
         details: {
           names: ['Persistent unknown spell'],
           classes: 'Druid',
         },
       }),
     )
-    expect(post.tags.map((tag: { id: string }) => tag.id)).toEqual([saved.tagId])
 
     const limited = await request.post('/api/feedback/posts', {
       headers: { ...headers(saved.authorCookie), origin: process.env.BETTER_AUTH_URL! },

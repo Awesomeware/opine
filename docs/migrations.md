@@ -153,3 +153,43 @@ rolling back application code cannot recover removed values or restore compatibi
 The new API rejects retired fields even when their value is empty or null, on both
 creation and editing. Clients must reload after deployment. An edit that omits
 classification still preserves the current valid classification.
+
+## Game packages
+
+Migration `0022_game_packages.sql` converts the seventeen built-in topic UUIDs to
+`eqlegends` topic slugs and replaces classification with exactly `gameId`,
+`topicId`, `intent` and `details`. It checks every post, including archived posts,
+against the expected old topic/template/version mapping before changing data.
+Unknown custom assignments or changed template semantics stop the migration
+atomically with the affected public post identifiers. Resolve those cases through
+an explicitly agreed mapping or discard decision before retrying; the migration
+never silently changes them to General feedback.
+
+The conversion retains destination-supported detail fields and removes other
+keys. It drops `feedback_tag`, `feedback_post_tag`, old template metadata and
+unreferenced/custom catalog definitions. As a specific retirement exception to
+append-only event retention, it deletes only `tag.created` and `tag.updated` events.
+Post identifiers, titles, descriptions, authors, timestamps, participation,
+follows and all other event rows are preserved. No historical template renderer,
+compatibility catalog or legacy API remains. Historical migration files and their
+bounded tests retain the old schemas as migration history.
+
+This release is incompatible with the previous application. A deployment requires
+separate authorization and the [maintenance procedure](render.md#breaking-change-releases):
+ask whether the user wants a backup, follow that answer, block traffic, drain work,
+apply migrations and start the matching application. Keep traffic blocked through
+readiness and private submission/edit/filter/analytics checks. Repair forward if
+migration succeeded; old application code cannot read the new schema. Existing
+browser tabs need reloading and old UUID topic-filter URLs need reselecting.
+
+The package selection in `config/game.json` is bundled at build time. Readiness
+checks stored game IDs, including archived posts, against the selected package.
+An unhealthy directly exposed server is not automatically traffic-blocked by
+that check; deployment routing must honor readiness. Future field/topic removals
+or game changes require explicit migration, with retired data removed rather
+than retained via old template versions.
+
+The reset operator command still recognizes the two retired catalog tables when
+clearing an explicitly confirmed pre-upgrade database. This narrow operator path
+allows upgrading a disposable old installation without `CASCADE`; it does not
+retain application reads, APIs or current schema definitions for those tables.

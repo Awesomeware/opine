@@ -71,6 +71,7 @@ curl --fail --silent --max-time 5 "$base_url/api/ready" >/dev/null
 
 OPINE_SMOKE_URL="$base_url" node --input-type=module <<'JS'
 import assert from 'node:assert/strict'
+import { selectedGame, getTopic } from './layers/feedback/shared/games/index.ts'
 
 const base = process.env.OPINE_SMOKE_URL
 for (const path of ['/', '/favicon.svg', '/api/health', '/api/ready', '/api/auth/get-session']) {
@@ -81,5 +82,12 @@ assert.ok(community.name)
 assert.ok(community.rulesHtml)
 const posts = await (await fetch(`${base}/api/feedback/posts`)).json()
 assert.ok(posts.posts.length > 0, 'seeded posts must be readable through the packaged API')
+for (const post of posts.posts) {
+  assert.equal(post.classification.gameId, selectedGame.id)
+  assert.ok(getTopic(post.classification.topicId))
+  assert.equal('templateKey' in post.classification, false)
+  assert.equal('tags' in post, false)
+}
+assert.equal((await fetch(`${base}/api/feedback/tags`)).status, 404)
 console.log('Deployment image passed migrations, operator seeding, configuration and HTTP checks.')
 JS

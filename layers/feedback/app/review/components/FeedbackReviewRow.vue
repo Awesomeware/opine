@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getTopic } from '../../../shared/games'
 import type { ReviewLabel, ReviewPost } from '../../../shared/review/private-contracts'
 import Badge from '../../../../ui/app/components/Badge.vue'
 import Checkbox from '../../../../ui/app/components/Checkbox.vue'
@@ -44,9 +45,11 @@ const emit = defineEmits<{ select: [selected: boolean]; change: [label: ReviewLa
       <Badge v-if="post.lockedAt">Locked</Badge>
     </template>
     <template #metadata>
-      <span v-for="tag in post.tags" :key="tag.id" class="review-tag">
-        <span v-if="tag.icon" aria-hidden="true">{{ tag.icon }}</span>
-        {{ tag.name }}
+      <span v-if="getTopic(post.classification.topicId)" class="review-tag">
+        <span v-if="getTopic(post.classification.topicId)?.icon" aria-hidden="true">
+          {{ getTopic(post.classification.topicId)?.icon }}
+        </span>
+        {{ getTopic(post.classification.topicId)?.name }}
       </span>
       <span>{{ post.author.name }}</span>
       <span aria-hidden="true">·</span>

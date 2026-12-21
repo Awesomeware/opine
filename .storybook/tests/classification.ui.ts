@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { detailTemplates } from '../../layers/feedback/shared/posts/classification'
+import { topics as gameTopics } from '../../layers/feedback/shared/games'
 const story = (id: string) => `/iframe.html?id=${id}&viewMode=story`
 
 test('grouped choices support keyboard selection and search', async ({ page }) => {
@@ -93,10 +93,8 @@ test('classification preserves drafts until affected details are explicitly disc
   await expect(page.getByRole('radio', { name: 'Share an experience', exact: true })).toBeChecked()
 })
 
-test('stored templates retain their privacy notice and survive returning to the original topic', async ({
-  page,
-}) => {
-  await page.goto(story('feedback-classificationform--stored-service-template'))
+test('game topics retain their privacy guidance when returning to the topic', async ({ page }) => {
+  await page.goto(story('feedback-classificationform--service'))
   await expect(
     page.getByText('Describe the support process and experience', { exact: false }),
   ).toBeVisible()
@@ -115,7 +113,7 @@ test('all topics show only essential context through the production form at narr
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 })
-  await page.goto(story('feedback-classificationform--all-templates'))
+  await page.goto(story('feedback-classificationform--all-topics'))
   const topics = page.getByRole('group', { name: 'What is this about?', exact: true })
   const groups = topics.getByRole('button')
   await expect(groups.last()).toHaveAccessibleName('Studio and services')
@@ -123,10 +121,10 @@ test('all topics show only essential context through the production form at narr
     await expect(group).toHaveAttribute('aria-expanded', 'false')
     await group.click()
   }
-  await expect(topics.getByRole('radio')).toHaveCount(detailTemplates.length)
+  await expect(topics.getByRole('radio')).toHaveCount(gameTopics.length)
   await page.getByRole('radio', { name: 'Something seems broken', exact: true }).check()
-  for (const template of detailTemplates) {
-    const topic = template.label
+  for (const template of gameTopics) {
+    const topic = template.name
     const fields = {
       text: template.fields.filter((field) => field.kind === 'text').map((field) => field.label),
       names: template.fields.find((field) => field.kind === 'names')?.label,

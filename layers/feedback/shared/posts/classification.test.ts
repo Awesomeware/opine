@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { detailTemplates, feedbackIntents, validateClassification } from './classification.ts'
+import { feedbackIntents, validateClassification } from './classification.ts'
+import { topics } from '../games/index.ts'
 import { validatePostInput, validatePostEditInput } from './input.ts'
 const base = {
-  primaryTopicId: '10000000-0000-4000-8000-000000000002',
+  gameId: 'eqlegends',
+  topicId: 'abilities',
   intent: 'adjust',
-  templateKey: 'abilities',
-  templateVersion: 1,
   details: {},
 }
 test('normalizes bounded author-supplied names and rejects unknown fields', () => {
@@ -32,9 +32,14 @@ test('requires complete classification and rejects related topics', () => {
     undefined,
     {},
     { ...base, intent: 'unknown' },
+    { ...base, gameId: 'another-game' },
+    { ...base, topicId: 'classes' },
+    { ...base, topicId: '10000000-0000-4000-8000-000000000002' },
+    { ...base, templateKey: 'abilities' },
+    { ...base, primaryTopicId: base.topicId },
     { ...base, templateVersion: '1' },
     { ...base, templateVersion: 2 },
-    { ...base, relatedTopicIds: [base.primaryTopicId] },
+    { ...base, relatedTopicIds: [base.topicId] },
     { ...base, relatedTopicIds: Array(3).fill('10000000-0000-4000-8000-000000000003') },
   ])
     assert.equal(validateClassification(value).success, false)
@@ -73,19 +78,14 @@ const retiredDetails: Record<string, string[]> = {
 }
 
 test('every retired detail is rejected by create and edit, including null and empty values', () => {
-  for (const template of detailTemplates) {
-    const keys = [
-      ...(retiredDetails[template.key] ?? []),
-      'reproduction',
-      'gameVersion',
-      'platform',
-    ]
+  for (const topic of topics) {
+    const keys = [...(retiredDetails[topic.id] ?? []), 'reproduction', 'gameVersion', 'platform']
     for (const key of keys) {
       for (const value of ['Retired value', '', null, []]) {
         for (const intent of ['broken', 'experience']) {
           const classification = {
             ...base,
-            templateKey: template.key,
+            topicId: topic.id,
             intent,
             details: { [key]: value },
           }
@@ -94,7 +94,7 @@ test('every retired detail is rejected by create and edit, including null and em
             assert.equal(
               validate(input).success,
               false,
-              `${template.key}.${key}: ${intent} ${JSON.stringify(value)}`,
+              `${topic.id}.${key}: ${intent} ${JSON.stringify(value)}`,
             )
           }
         }
@@ -104,19 +104,33 @@ test('every retired detail is rejected by create and edit, including null and em
 })
 
 test('every declared detail field is writable for every intent', () => {
-  for (const template of detailTemplates) {
+  for (const topic of topics) {
     for (const intent of feedbackIntents) {
       const details = Object.fromEntries(
-        template.fields.map((field) => [field.key, field.kind === 'names' ? ['Name'] : 'Value']),
+        topic.fields.map((field) => [field.key, field.kind === 'names' ? ['Name'] : 'Value']),
       )
       const result = validateClassification({
         ...base,
-        templateKey: template.key,
+        topicId: topic.id,
         intent: intent.value,
         details,
       })
-      assert.equal(result.success, true, `${template.key}: ${intent.value}`)
+      assert.equal(result.success, true, `${topic.id}: ${intent.value}`)
       if (result.success) assert.deepEqual(result.data.details, details)
+    }
+  }
+})
+
+test('fields are specific to their topic and template machinery is rejected even when empty', () => {
+  for (const topicId of ['general', 'performance', 'service']) {
+    assert.equal(
+      validateClassification({ ...base, topicId, details: { names: ['Hidden'] } }).success,
+      false,
+    )
+  }
+  for (const key of ['templateKey', 'templateVersion', 'primaryTopicId', 'relatedTopicIds']) {
+    for (const value of ['', null, 0, []]) {
+      assert.equal(validateClassification({ ...base, [key]: value }).success, false)
     }
   }
 })

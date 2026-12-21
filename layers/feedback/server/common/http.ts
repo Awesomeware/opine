@@ -70,7 +70,6 @@ export async function feedbackResponse<T>(event: H3Event, operation: PromiseLike
       throw createError({
         statusCode: error.statusCode,
         statusMessage: error.message,
-        data: error.code ? { code: error.code } : undefined,
       })
     }
     throw error

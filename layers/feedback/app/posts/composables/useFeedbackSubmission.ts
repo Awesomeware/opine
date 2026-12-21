@@ -3,7 +3,6 @@ import { authClient } from '../../../../auth/app/auth-client'
 import { startDiscordSignIn } from '../../../../auth/app/api/session'
 import { useRequestScope } from '../../composables/useRequestScope'
 import { createPost } from '../api/posts'
-import { getTags } from '../api/tags'
 import { feedbackFailure } from '../../api/errors'
 import { emptyClassification } from '../utils/post-editor-input'
 import type { SubmissionForm } from '../utils/post-editor-input'
@@ -12,12 +11,6 @@ import { validatePostInput } from '../../../shared/posts/input'
 /** Owns the mounted form; ignores completion after disposal or a session identity change. */
 export function useFeedbackSubmission() {
   const session = authClient.useSession()
-  const {
-    data: tagData,
-    pending: tagsPending,
-    error: tagsError,
-    refresh: refreshTags,
-  } = useAsyncData('submission-tags', getTags)
   const form = reactive<SubmissionForm>({
     title: '',
     description: '',
@@ -124,17 +117,6 @@ export function useFeedbackSubmission() {
       ) {
         fieldErrors.value = failure.fieldErrors
         message.value = 'Please check the highlighted fields.'
-        if (fieldErrors.value.classification) {
-          await refreshTags()
-          if (!isCurrent()) {
-            return
-          }
-        }
-      } else if (failure.status === 400 || failure.status === 409) {
-        message.value =
-          'The topic catalog changed. Review your classification before submitting again.'
-        fieldErrors.value.classification = 'Choose an available topic and review its details.'
-        await refreshTags()
       } else if (failure.status === 401) {
         message.value = 'Your session has expired. Sign in again to submit your feedback.'
         try {
@@ -157,10 +139,6 @@ export function useFeedbackSubmission() {
 
   return {
     session,
-    tagData,
-    tagsPending,
-    tagsError,
-    refreshTags,
     form,
     fieldErrors,
     busy,

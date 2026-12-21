@@ -134,3 +134,41 @@ Computed contrast includes body/page 15.11:1, muted/hover 6.53:1, links/hover 5.
 primary-button text 5.68:1 and control-border/hover 4.14:1. These verify readability;
 visual hierarchy is also assessed in the rendered page. No server behavior, data,
 or deployment changed.
+
+## Game packages — 2026-12-21
+
+Local implementation replaces the mutable topic/template catalog with the selected
+`eqlegends` package. Shared definitions drive API validation, forms, display,
+filters and analytics. Migration `0022_game_packages` removes retired tables,
+metadata and topic-administration events while preserving feedback and participation;
+custom assignments or unexpected stored templates fail atomically. No production
+database, deployment or Git remote was changed during this work.
+
+Verification used Node 26.7.0, pnpm 12.21.0 and disposable PostgreSQL 18 suite
+containers. All final checks passed:
+
+| Check                                                     | Result                                                                              |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Lint, formatting, application/test types, Storybook types | Passed                                                                              |
+| Lightweight tests                                         | 72 passed                                                                           |
+| Database suites                                           | 120 passed (39 database, 6 authentication, 75 feedback)                             |
+| Production build and browser journeys                     | 85 passed (83 application, 1 local demo, 1 restart)                                 |
+| Storybook build and component journeys                    | 63 passed                                                                           |
+| Migration history and atomic upgrade rejection            | Passed                                                                              |
+| Deployment image build and isolated smoke                 | Passed; migrations twice, seed, readiness, package classifications, retired API 404 |
+| Changed documentation links and diff whitespace           | Passed                                                                              |
+
+Initial verification exposed outdated fixtures: formerly unique catalog topics
+now shared package topics, labels now include built-in icons, and backup fixtures
+needed the game selection file. These were corrected without weakening filtering,
+classification or persistence assertions. The removed-endpoint check also exposed
+Nuxt's SPA fallback returning HTML 200 for unknown API URLs; a generic JSON 404
+handler now covers unknown API paths while existing and authentication routes retain
+precedence. Full browser/restart verification passed after those fixes.
+
+Independent design and implementation reviews are complete. The implementation
+review identified missing game-selection backup coverage; backup/restore scripts,
+fixtures and recovery documentation now retain the selection and explain rebuilding
+with it. The database recovery test passed after the fix. There are no remaining
+review findings. Real hosted behavior and Discord provider acceptance remain outside
+this local verification; the incompatible production cutover requires separate authorization.

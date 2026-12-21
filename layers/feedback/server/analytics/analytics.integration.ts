@@ -43,7 +43,7 @@ test('named subjects use explicit fields, normalized distinct posts and the same
   const make = await fixtures()
   const ability = await make(
     {
-      templateKey: 'abilities',
+      topicId: 'abilities',
       intent: 'broken',
       details: {
         names: ['  Harm\tTouch ', 'harm touch', 'HARM\u00a0TOUCH', 'Rampage', 'Slash/Ability'],
@@ -54,31 +54,40 @@ test('named subjects use explicit fields, normalized distinct posts and the same
   )
   await getDatabase().insert(feedbackReview).values({ postId: ability.id, label: 'needs_action' })
   await make({
-    templateKey: 'items',
+    topicId: 'items',
     intent: 'adjust',
     details: { names: ['Harm Touch'], classes: 'Druid' },
   })
-  await make({ templateKey: 'classes', intent: 'suggest', details: { classes: 'Druid / Warrior' } })
+  await make({ topicId: 'abilities', intent: 'suggest', details: { classes: 'Druid / Warrior' } })
   await make({
-    templateKey: 'encounters',
+    topicId: 'encounters',
     intent: 'broken',
     details: { zone: '  Plane\n of Hate ', names: ['Not an item'] },
   })
   await make({
-    templateKey: 'quests',
+    topicId: 'quests',
     intent: 'question',
     details: { zone: 'plane of hate', names: ['Not an ability'] },
   })
   await make({
-    templateKey: 'economy',
-    details: { names: ['Not an item'], classes: 'Not a class' },
+    topicId: 'economy',
+    details: { names: ['Not an item'] },
   })
-  await make({ templateKey: 'abilities', templateVersion: 2, details: { names: ['Future shape'] } })
+  await make({
+    topicId: 'communication',
+    details: { reference: 'https://example.test/Not-a-subject' },
+  })
   await make({ intent: 'suggest', details: {} }, { title: 'Druid interface improvements' })
   await make(
-    { templateKey: 'abilities', details: { names: ['Archived'], classes: 'Druid' } },
+    { topicId: 'abilities', details: { names: ['Archived'], classes: 'Druid' } },
     { archivedAt: now },
   )
+  await make({
+    gameId: 'another-game',
+    topicId: 'abilities',
+    intent: 'broken',
+    details: { names: ['Foreign ability'] },
+  })
   const result = await getFeedbackAnalytics(filters, now)
   assert.deepEqual(result.totals, { posts: 8, bugs: 2, named: 5 })
   assert.deepEqual(
@@ -130,7 +139,7 @@ test('named subjects use explicit fields, normalized distinct posts and the same
 test('all configured groups split punctuation without splitting whitespace or counting duplicate names twice', async () => {
   const make = await fixtures()
   const post = await make({
-    templateKey: 'abilities',
+    topicId: 'abilities',
     intent: 'broken',
     details: {
       names: ['Harm Touch / Rampage-Thrash, Harm\u00a0Touch;Rampage', 'THRASH', ' / ; '],
@@ -138,7 +147,7 @@ test('all configured groups split punctuation without splitting whitespace or co
     },
   })
   await make({
-    templateKey: 'items',
+    topicId: 'items',
     intent: 'question',
     details: { names: ['Harm Touch; Checkmate/Checkmate'], classes: 'Shadow Knight' },
   })
@@ -183,7 +192,7 @@ test('UTC range boundaries, monthly clipping, zero buckets and pagination stay c
   }
   for (let index = 0; index < 12; index++) {
     await make(
-      { intent: 'broken', templateKey: 'encounters', details: { zone: 'PoH' } },
+      { intent: 'broken', topicId: 'encounters', details: { zone: 'PoH' } },
       {
         createdAt: new Date(
           index === 0
@@ -275,7 +284,7 @@ test('last seven days uses exact instants and includes current-week reports', as
 test('edits update historical membership; literal search includes visible non-subject context without guessing subjects', async () => {
   const make = await fixtures()
   const post = await make({
-    templateKey: 'communication',
+    topicId: 'communication',
     intent: 'broken',
     details: { reference: 'https://example.test/Druid_%' },
   })
@@ -290,7 +299,7 @@ test('edits update historical membership; literal search includes visible non-su
     .update(feedbackPost)
     .set({
       classification: classification({
-        templateKey: 'abilities',
+        topicId: 'abilities',
         intent: 'adjust',
         details: { names: ['Rampage'] },
       }),

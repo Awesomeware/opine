@@ -24,7 +24,7 @@ The browser's `app/<capability>/api/` modules send HTTP requests; `server/api/` 
 
 The `server/posts/` functions own post use cases. In particular, `createPost` expects an already-authenticated internal user ID and validated input; it must not be exposed directly to arbitrary client-supplied authors. Future features must preserve this boundary.
 
-`shared/posts/input.ts` owns browser-safe post validation and limits. `shared/posts/classification.ts` owns intent choices, code-owned versioned detail templates and classification validation. `server/posts/classification.ts` verifies current catalog assignments within the use-case transaction. Each `shared/<capability>/contracts.ts` describes its serialized public responses; database types remain derived from Drizzle. Server-only `server/common/list-input.ts` validates feature filters and delegates cursor/page-size validation to root `server/pagination.ts`. Queries reuse its cursor predicates and page helpers; see [server pagination](../../docs/architecture.md#server-pagination).
+`shared/posts/input.ts` owns browser-safe post validation and limits. `shared/games/` owns the selected game package, topic fields, groups and analytics mappings. `shared/posts/classification.ts` owns intent choices and strict game/topic/detail validation; server write use cases validate classifications using that same contract. Each `shared/<capability>/contracts.ts` describes its serialized public responses; database types remain derived from Drizzle. Server-only `server/common/list-input.ts` validates feature filters and delegates cursor/page-size validation to root `server/pagination.ts`. Queries reuse its cursor predicates and page helpers; see [server pagination](../../docs/architecture.md#server-pagination).
 
 Additional endpoints:
 
@@ -36,11 +36,7 @@ Additional endpoints:
 - `GET /api/feedback/posts/:id/reactions` returns separate agree/disagree counts and the current viewer's choice.
 - `PUT /api/feedback/posts/:id/reactions` accepts `kind: 'agree' | 'disagree' | null`, explicitly setting or removing the member's reaction.
 
-Topic catalog endpoints (internal tag naming, implemented in `server/posts/tags.ts`):
-
-- `GET /api/feedback/tags` returns `{ tags }`, including inactive entries for existing assignments. Topics have `id`, `name`, nullable `icon`, `isActive`, `version`, `description`, `group`, `templateKey` and `templateVersion`.
-- `POST /api/feedback/tags` requires current administrator access and `{ name, icon?, description, group, templateKey, templateVersion }`.
-- `PATCH /api/feedback/tags/:id` requires current administrator access and `{ name, icon?, description, group, templateKey, templateVersion, isActive, version }`. Omitted icons are preserved; blank or null clears them. Icons are plain text limited to 16 UTF-16 code units. Topic writes require the configured origin and request-time authorization. Names remain unique and edits require the current version.
+Topics are bundled with the selected game package. There are no topic catalog endpoints or administration routes. Forms and filters import the shared package directly.
 
 Participation counts have one server entrypoint: [`server/discussion/counts.ts`](server/discussion/counts.ts). Call `getParticipationCounts(postId)` for all four numeric totals on an available public post. Use `participationCountFields()` when composing a query over `feedbackPost`, so totals are read in the same statement as the surrounding projection. Both helpers use the same definitions; reaction reads reuse the agree/disagree fields while retaining their viewer-choice snapshot.
 
@@ -48,7 +44,7 @@ Participation counts have one server entrypoint: [`server/discussion/counts.ts`]
 
 Browser consumers get `opinionCount`, `discussionCount`, `agreeCount`, and `disagreeCount` from existing post list/detail responses, typed by `ParticipationCounts` in [`shared/discussion/contracts.ts`](shared/discussion/contracts.ts). Public lists, review queues, and dashboard rows share those post fields; avoid separate requests per row or new count SQL in feature consumers.
 
-Post list/detail results include the selected topic catalog entries in `tags`, required `classification`, and nullable `lockedAt`. See [classification and topic rules](../../docs/feedback.md#topics-and-intent) for assignment, disabled-topic, version, and omitted-field semantics.
+Post list/detail results include `classification: { gameId, topicId, intent, details }` and nullable `lockedAt`. Topic labels and fields resolve from the shared package; no `tags` projection is stored or returned. See [classification rules](../../docs/feedback.md#topics-and-intent) for validation and omitted-field semantics.
 
 Cross-capability endpoints are implemented in `server/review/`, `server/discussion/feed.ts`, and `server/subscriptions/`:
 
@@ -72,7 +68,7 @@ All writes require a member session and the configured origin. Viewer-aware read
 
 - Posts expose `server/posts/workflow.ts` for post locking and availability checks. Review owns private tracking in `server/review/review-queries.ts` and `server/review/update-review.ts`.
 - Subscriptions expose `followPost(transaction, postId, userId)` from `server/subscriptions/following.ts` and `notifyFollowers(transaction, postId, responseId, createdAt)` from `server/subscriptions/notifications.ts`. They participate in creation/publication rather than opening their own transaction.
-- Review owns publication and whole-post moderation coordination. The HTTP boundary validates the request and requires the appropriate role before invoking review or tag operations; use cases do not recheck roles mid-write. Discussion owns the exclusive participation feeds; cross-capability read projections may reference the shared schema explicitly.
+- Review owns publication and whole-post moderation coordination. The HTTP boundary validates the request and requires the appropriate role before invoking review operations; use cases do not recheck roles mid-write. Discussion owns the exclusive participation feeds; cross-capability read projections may reference the shared schema explicitly.
 
 These helpers are internal persistence contracts, not alternative HTTP commands. Protected read projections such as the review queue likewise require authorization at their HTTP entrypoint. Keep their preconditions in the owning use case. See [multi-capability transactions](../../docs/architecture.md#operations-spanning-capabilities) for the canonical rules.
 
@@ -94,7 +90,7 @@ For product scope and deferred work, see [requirements](../../requirements.md) a
 
 The dashboard belongs to `app/analytics/`, with the route in `app/pages/feedback/dashboard.vue`. Its container owns URL state and request lifetimes; `FeedbackDashboard.vue` is presentation shared with Storybook. Browser-safe filter/response contracts and date/input validation live in `shared/analytics/`. `server/analytics/` owns snapshot-consistent aggregation and public result pagination, exposed through `server/api/feedback/analytics.get.ts`. This endpoint permits community managers or administrators without exposing private review data. See [dashboard rules](../../docs/feedback.md#feedback-dashboard) and the [approved visual target](../../docs/design/README.md#feedback-dashboard-target).
 
-Subject groups are configured in `config/feedback-analytics.json`, validated by `shared/analytics/subject-config.ts` and bundled into Nuxt and Storybook. `subject-names.ts` owns the shared delimiter/whitespace rules used by exact-name validation and SQL grouping. See [operator configuration](../../docs/community.md#dashboard-subject-groups).
+Subject groups belong to `shared/games/eqlegends.ts`, validated by `shared/games/index.ts` and bundled into Nuxt and Storybook. `subject-names.ts` owns the shared delimiter/whitespace rules used by exact-name validation and SQL grouping. See [operator configuration](../../docs/community.md#dashboard-subject-groups).
 
 ## Individual moderation
 

@@ -17,14 +17,14 @@ test('list requests bound filters and page sizes and reject malformed cursors', 
   assert.deepEqual(
     parseListInput({
       q: ' map ',
-      topics: '10000000-0000-4000-8000-000000000001',
+      topics: 'abilities',
       intents: 'adjust',
       limit: '2',
       cursor: encode(cursor),
     }),
     {
       q: 'map',
-      topics: ['10000000-0000-4000-8000-000000000001'],
+      topics: ['abilities'],
       intents: ['adjust'],
       limit: 2,
       cursor,
@@ -100,9 +100,9 @@ test('opinion filters accept subsets and explicit empty selection without mixing
   }
 })
 
-test('public and review filters use stable topic IDs, intents, and literal search', () => {
-  const first = '10000000-0000-4000-8000-000000000001'
-  const second = '10000000-0000-4000-8000-000000000002'
+test('public and review filters use game topic slugs, intents, and literal search', () => {
+  const first = 'abilities'
+  const second = 'items'
   for (const parse of [parseListInput, parseReviewInput]) {
     assert.deepEqual(parse({ topics: `${first},${second},${first}` }).topics, [first, second])
     assert.deepEqual(parse({ intents: 'adjust,broken,adjust', q: ' Spell ' }).intents, [
@@ -117,6 +117,7 @@ test('public and review filters use stable topic IDs, intents, and literal searc
       [first],
       `${first},`,
       'Gameplay',
+      '10000000-0000-4000-8000-000000000002',
       Array(101).fill(first).join(','),
     ])
       assert.throws(() => parse({ topics }), /Invalid topics/)

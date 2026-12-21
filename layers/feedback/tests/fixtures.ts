@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
 import type { FeedbackClassification } from '../shared/posts/classification.ts'
 import { getDatabase } from '../../../server/db/index.ts'
-import { feedbackTag, feedbackPost, feedbackPostTag } from '../server/schema.ts'
+import { feedbackPost } from '../server/schema.ts'
 
 function assertTestDatabase() {
   assert.ok(
@@ -13,32 +11,13 @@ function assertTestDatabase() {
   assert.equal(process.env.DATABASE_URL, process.env.OPINE_TEST_DATABASE_URL)
 }
 
-export async function createTag(options: Partial<typeof feedbackTag.$inferInsert> = {}) {
-  assertTestDatabase()
-  const id = randomUUID()
-  const [tag] = await getDatabase()
-    .insert(feedbackTag)
-    .values({
-      id,
-      name: `Topic ${id.slice(0, 8)}`,
-      group: 'experience',
-      description: 'Test topic',
-      templateKey: 'none',
-      templateVersion: 1,
-      ...options,
-    })
-    .returning()
-  return tag!
-}
-
 export function classification(
   overrides: Partial<FeedbackClassification> = {},
 ): FeedbackClassification {
   return {
-    primaryTopicId: '10000000-0000-4000-8000-000000000014',
+    gameId: 'eqlegends',
+    topicId: 'general',
     intent: 'experience',
-    templateKey: 'none',
-    templateVersion: 1,
     details: {},
     ...overrides,
   }
@@ -46,36 +25,17 @@ export function classification(
 
 export async function createFeedbackPost(
   options: Pick<typeof feedbackPost.$inferInsert, 'authorId'> &
-    Partial<typeof feedbackPost.$inferInsert> & { tagIds?: string[] },
+    Partial<typeof feedbackPost.$inferInsert>,
 ) {
   assertTestDatabase()
-  const { tagIds = [], ...postInput } = options
-  assert.ok(tagIds.length <= 1, 'Feedback fixtures accept one primary topic.')
-  const [primary] = tagIds.length
-    ? await getDatabase().select().from(feedbackTag).where(eq(feedbackTag.id, tagIds[0]!))
-    : []
-  const selected =
-    postInput.classification ??
-    classification(
-      primary
-        ? {
-            primaryTopicId: primary.id,
-            templateKey: primary.templateKey,
-            templateVersion: primary.templateVersion,
-          }
-        : {},
-    )
   const [post] = await getDatabase()
     .insert(feedbackPost)
     .values({
-      classification: selected,
+      classification: classification(),
       title: 'Make combat feedback clearer',
       description: 'I cannot tell when a hit connects during combat.',
-      ...postInput,
+      ...options,
     })
     .returning()
-  await getDatabase()
-    .insert(feedbackPostTag)
-    .values({ postId: post!.id, tagId: selected.primaryTopicId })
   return post!
 }

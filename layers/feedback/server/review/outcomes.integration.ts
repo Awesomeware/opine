@@ -1,6 +1,5 @@
 import { createPublicId } from '../common/public-id.ts'
 import { resolvePostId, resolveCommentId, resolveResponseId } from '../common/resource-ids.ts'
-import { defaultFeedbackTags } from '../posts/tags.ts'
 import { eq, sql } from 'drizzle-orm'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -15,7 +14,7 @@ import {
 import { setUserRole } from '../../../auth/server/roles.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
-import { createFeedbackPost } from '../../tests/fixtures.ts'
+import { classification, createFeedbackPost } from '../../tests/fixtures.ts'
 import { createComment } from '../discussion/create-comment.ts'
 import { editComment } from '../discussion/edit-comment.ts'
 import { getComment, listComments } from '../discussion/comment-queries.ts'
@@ -31,8 +30,6 @@ import {
   feedbackOfficialResponse,
   feedbackPost,
   feedbackReview,
-  feedbackTag,
-  feedbackPostTag,
 } from '../schema.ts'
 import { setFollowing } from '../subscriptions/following.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
@@ -52,8 +49,6 @@ afterEach(async () => {
   await database.delete(feedbackOfficialResponse)
   await database.delete(feedbackComment)
   await database.delete(feedbackPost)
-  await database.delete(feedbackTag)
-  await database.insert(feedbackTag).values(defaultFeedbackTags)
   await database.delete(eventLog)
   await database.delete(user)
 })
@@ -334,28 +329,18 @@ test('Opinion, Discussion and official feeds remain separate with stable bounded
   assert.equal((await getOfficialResponse(post.id, id(2)))?.body, 'Official response 2')
 })
 
-test('the review queue defaults to all oldest posts and combines labels with any selected tags', async () => {
+test('the review queue defaults to all oldest posts and combines labels with any selected game topics', async () => {
   const { author, manager, post } = await discussion()
-  const database = getDatabase()
   const oldest = await createFeedbackPost({
     authorId: author.user.id,
     createdAt: new Date('2020-01-01'),
+    classification: classification({ topicId: 'abilities' }),
   })
   const second = await createFeedbackPost({
     authorId: author.user.id,
     createdAt: new Date('2020-01-02'),
+    classification: classification({ topicId: 'items' }),
   })
-  const [tag] = await database
-    .insert(feedbackTag)
-    .values({
-      name: 'Queue tag',
-      description: 'Test topic',
-      group: 'experience',
-      templateKey: 'none',
-      templateVersion: 1,
-    })
-    .returning()
-  await database.insert(feedbackPostTag).values({ postId: second.id, tagId: tag!.id })
   const initial = await listReviewQueue({ limit: 1 })
   assert.deepEqual(
     initial.posts.map((row) => row.id),
@@ -371,24 +356,10 @@ test('the review queue defaults to all oldest posts and combines labels with any
     [second.id],
   )
   assert.deepEqual(
-    (await listReviewQueue({ topics: [tag!.id] })).posts.map((row) => row.id),
+    (await listReviewQueue({ topics: ['items'] })).posts.map((row) => row.id),
     [second.id],
   )
-  const [anotherTag] = await database
-    .insert(feedbackTag)
-    .values({
-      name: 'Another queue tag',
-      description: 'Test topic',
-      group: 'experience',
-      templateKey: 'none',
-      templateVersion: 1,
-    })
-    .returning()
-  await database.insert(feedbackPostTag).values([
-    { postId: oldest.id, tagId: anotherTag!.id },
-    { postId: second.id, tagId: anotherTag!.id },
-  ])
-  const topics = [tag!.id, anotherTag!.id]
+  const topics = ['abilities', 'items']
   const taggedPage = await listReviewQueue({ topics, limit: 1 })
   assert.deepEqual(
     taggedPage.posts.map((row) => row.id),

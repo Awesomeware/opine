@@ -1,6 +1,6 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import { seedModerationExamples } from './example-moderation.ts'
-import { defaultFeedbackTags } from './posts/tags.ts'
+import { getTopic, selectedGame } from '../shared/games/index.ts'
 import { getDatabase } from '../../../server/db/index.ts'
 import { user, userRole } from '../../auth/server/schema.ts'
 import type { FeedbackIntent } from '../shared/posts/classification.ts'
@@ -11,8 +11,6 @@ import {
   feedbackNotification,
   feedbackOfficialResponse,
   feedbackPost,
-  feedbackTag,
-  feedbackPostTag,
   feedbackReaction,
   feedbackReview,
 } from './schema.ts'
@@ -54,7 +52,7 @@ const examples: ExamplePost[] = [
     title: 'Druid HoT will not cast on a player after healing a pet',
     description:
       'If I cast a druid heal-over-time spell on a pet first, I cannot then cast it on a player. Switching targets should let me heal the player, but the second cast fails. This makes it awkward to keep both the pet and its owner alive.',
-    topic: 'Classes, builds, spells and abilities',
+    topic: 'abilities',
     intent: 'broken',
     details: {
       names: ['Druid heal-over-time line'],
@@ -88,7 +86,7 @@ const examples: ExamplePost[] = [
     title: 'Thrash goes on cooldown when used while stunned',
     description:
       'Pressing Thrash while stunned puts the ability on cooldown even though I cannot use it. I expect the activation to be rejected without spending the cooldown, so the ability is still available when the stun ends.',
-    topic: 'Classes, builds, spells and abilities',
+    topic: 'abilities',
     intent: 'broken',
     details: {
       names: ['Thrash'],
@@ -114,7 +112,7 @@ const examples: ExamplePost[] = [
     title: 'Remove the melee damage cap at level 30 and below',
     description:
       'The melee damage cap at level 30 and below makes weapon upgrades feel less useful than they should. Ranged auto-attacks do not seem to hit the same restriction. I would like the melee cap removed so the two approaches are treated consistently while levelling.',
-    topic: 'Classes, builds, spells and abilities',
+    topic: 'abilities',
     intent: 'adjust',
     details: { classes: 'Melee builds' },
     comments: [
@@ -134,7 +132,7 @@ const examples: ExamplePost[] = [
     title: 'A PoH dungeon crawl takes too long for one evening',
     description:
       'A full PoH crawl asks for more uninterrupted time than our group can usually manage. By the later part of the run, people need to leave even when the group is doing well. I would like the pacing reviewed so we can make meaningful progress in a shorter session without losing the dungeon-crawl feel.',
-    topic: 'Zones, NPCs, and encounters',
+    topic: 'encounters',
     intent: 'adjust',
     details: { zone: 'PoH' },
     comments: [
@@ -154,7 +152,7 @@ const examples: ExamplePost[] = [
     title: 'Checkmate feels far too rare in Nek Castle',
     description:
       'We have been running Nek Castle for Checkmate and the drop feels extremely rare. It might be around 1%, or even less, but that is a guess from our runs rather than a measured drop rate. Please review whether the reward is meant to take this much repetition.',
-    topic: 'Zones, NPCs, and encounters',
+    topic: 'encounters',
     intent: 'adjust',
     details: { zone: 'Nek Castle' },
     comments: [
@@ -174,7 +172,7 @@ const examples: ExamplePost[] = [
     title: 'Harm Touch feels too weak at level 40 and below',
     description:
       'On a shadowknight at level 40 and below, Harm Touch does not feel worth using. The impact is too small for an ability that should be a memorable part of the class. Please look at its lower-level scaling rather than judging it only by how it performs later on.',
-    topic: 'Classes, builds, spells and abilities',
+    topic: 'abilities',
     intent: 'adjust',
     details: { names: ['Harm Touch'], classes: 'Shadowknight' },
     comments: [
@@ -194,7 +192,7 @@ const examples: ExamplePost[] = [
     title: 'Rampage cooldown will not reduce below 60 seconds',
     description:
       'Effects that reduce the cooldown of Rampage do not seem to bring it below 60 seconds. If there is an intended minimum, it needs to be clear; otherwise it looks as though some cooldown reduction is being ignored.',
-    topic: 'Classes, builds, spells and abilities',
+    topic: 'abilities',
     intent: 'broken',
     details: {
       names: ['Rampage'],
@@ -220,7 +218,7 @@ const localExamples: ExamplePost[] = [
     title: 'Show the remaining duration of my druid HoT on group members',
     description:
       'When healing a group, I want to see which players still have my HoT and when it will expire. That would make it easier to refresh it deliberately instead of guessing during a busy pull.',
-    topic: 'Interface and controls',
+    topic: 'interface',
     intent: 'suggest',
     details: {},
     comments: [
@@ -236,7 +234,7 @@ const localExamples: ExamplePost[] = [
     title: 'Make Rampage cooldown modifiers easier to understand',
     description:
       'The ability display should explain which cooldown reductions affect Rampage and whether there is a minimum reuse time. I cannot tell whether my build is working as intended from the current timer alone.',
-    topic: 'Classes, builds, spells and abilities',
+    topic: 'abilities',
     intent: 'adjust',
     details: { names: ['Rampage'] },
     comments: [
@@ -260,7 +258,7 @@ const localExamples: ExamplePost[] = [
     title: 'Keep the atmosphere of Nek Castle when reviewing its rewards',
     description:
       'I enjoy the atmosphere and the feeling of exploring Nek Castle. If its drops are adjusted, please keep the dungeon itself worth exploring rather than turning it into a quick stop for one item.',
-    topic: 'Zones, NPCs, and encounters',
+    topic: 'encounters',
     intent: 'praise',
     details: { zone: 'Nek Castle' },
     comments: [
@@ -315,24 +313,12 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
       const postId = exampleId(example.number)
       const participationIndex = example.number - 1
       const hoursAgo = (selectedExamples.length - index) * 12
-      const topic = defaultFeedbackTags.find((tag) => tag.name === example.topic)!
-      const [primary] = await transaction
-        .select()
-        .from(feedbackTag)
-        .where(and(eq(feedbackTag.id, topic.id), eq(feedbackTag.isActive, true)))
-        .for('share')
-      // Do not substitute a different topic or attach details to a changed template.
-      if (
-        !primary ||
-        primary.templateKey !== topic.templateKey ||
-        primary.templateVersion !== topic.templateVersion
-      )
-        continue
+      const topic = getTopic(example.topic)
+      if (!topic) throw new Error(`Unknown example topic: ${example.topic}`)
       const classification = {
-        primaryTopicId: primary.id,
+        gameId: selectedGame.id,
+        topicId: topic.id,
         intent: example.intent,
-        templateKey: primary.templateKey,
-        templateVersion: primary.templateVersion,
         details: example.details,
       }
       const [post] = await transaction
@@ -354,10 +340,6 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
       // Treat each post and its participation as one example; never replenish edited data.
       if (!post) continue
       createdPosts++
-      await transaction.insert(feedbackPostTag).values({
-        postId,
-        tagId: classification.primaryTopicId,
-      })
       await transaction
         .insert(feedbackFollow)
         .values(players.map((userId) => ({ postId, userId, createdAt: at(hoursAgo) })))

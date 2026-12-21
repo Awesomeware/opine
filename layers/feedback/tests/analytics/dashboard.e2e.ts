@@ -89,7 +89,7 @@ test('dashboard drills into named subjects, broader search, periods and pages wi
         description: 'A class-specific combat observation.',
         createdAt: new Date(monday.getTime() + index * 60_000),
         classification: classification({
-          templateKey: 'classes',
+          topicId: 'abilities',
           intent: index === 0 ? 'broken' : 'adjust',
           details: { classes: 'Journey Druid' },
         }),

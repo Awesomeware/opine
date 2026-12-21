@@ -8,7 +8,8 @@ import { PgTable } from 'drizzle-orm/pg-core'
 import { Client } from 'pg'
 import { createMember } from '../../layers/auth/tests/fixtures.ts'
 import { createFeedbackPost } from '../../layers/feedback/tests/fixtures.ts'
-import { defaultFeedbackTags } from '../../layers/feedback/server/posts/tags.ts'
+import { getTopic, selectedGame } from '../../layers/feedback/shared/games/index.ts'
+import { classification } from '../../layers/feedback/tests/fixtures.ts'
 import {
   examplePostIds,
   localDemoPostIds,
@@ -83,7 +84,6 @@ test('concurrent example seeding is additive, repeatable, and presents real disc
     7,
   )
   assert.equal((await database.select().from(schema.feedbackPost)).length, 8)
-  assert.equal((await database.select().from(schema.feedbackPostTag)).length, 8)
   const comments = await database.select().from(schema.feedbackComment)
   assert.deepEqual(
     new Set(comments.map((comment) => comment.type)),
@@ -168,10 +168,9 @@ test('examples classify the player scenarios with contextual details and past ac
     assert.ok(!post.title.startsWith('[Example] '))
     const classification = post.classification
     assert.equal(validateClassification(classification).success, true, post.title)
-    const topic = defaultFeedbackTags.find((tag) => tag.id === classification.primaryTopicId)
+    const topic = getTopic(classification.topicId)
     assert.ok(topic)
-    assert.equal(classification.templateKey, topic.templateKey)
-    assert.equal(classification.templateVersion, topic.templateVersion)
+    assert.equal(classification.gameId, selectedGame.id)
     if (examplePostIds.some((id) => id === post.id)) {
       assert.ok(Object.keys(classification.details).length > 0, post.title)
     }
@@ -191,48 +190,25 @@ test('examples classify the player scenarios with contextual details and past ac
   }
 })
 
-test('example tags respect disabled choices and preserve authors’ removed assignments', async () => {
+test('example reseeding preserves authors’ changed topic and details', async () => {
   const database = getDatabase()
-  const abilities = defaultFeedbackTags.find(
-    (tag) => tag.name === 'Classes, builds, spells and abilities',
-  )!
-  await database
-    .update(schema.feedbackTag)
-    .set({ isActive: false })
-    .where(eq(schema.feedbackTag.id, abilities.id))
   await seedExampleData()
-  assert.equal(
-    (
-      await database
-        .select()
-        .from(schema.feedbackPostTag)
-        .where(eq(schema.feedbackPostTag.tagId, abilities.id))
-    ).length,
-    0,
-  )
-  assert.equal((await database.select().from(schema.feedbackPostTag)).length, 2)
-  assert.equal((await database.select().from(schema.feedbackPost)).length, 2)
+  const replacement = classification({
+    topicId: 'items',
+    details: { names: ['Player-selected item'], classes: 'Druid' },
+  })
   await database
-    .delete(schema.feedbackPostTag)
-    .where(eq(schema.feedbackPostTag.postId, examplePostIds[3]))
-  await database
-    .update(schema.feedbackTag)
-    .set({ isActive: true, name: 'Abilities' })
-    .where(eq(schema.feedbackTag.id, abilities.id))
-  assert.deepEqual(await seedExampleData(), { createdPosts: 5 })
-  assert.equal((await database.select().from(schema.feedbackPostTag)).length, 6)
-  assert.equal(
-    (
-      await database
-        .select()
-        .from(schema.feedbackPostTag)
-        .where(eq(schema.feedbackPostTag.postId, examplePostIds[3]))
-    ).length,
-    0,
-  )
+    .update(schema.feedbackPost)
+    .set({ classification: replacement })
+    .where(eq(schema.feedbackPost.id, examplePostIds[3]))
   const before = await contents()
   assert.deepEqual(await seedExampleData(), { createdPosts: 0 })
   assert.deepEqual(await contents(), before)
+  const [post] = await database
+    .select()
+    .from(schema.feedbackPost)
+    .where(eq(schema.feedbackPost.id, examplePostIds[3]))
+  assert.deepEqual(post!.classification, replacement)
 })
 
 test('reset requires the exact database name, clears all app data, and preserves migrations and unrelated tables', async () => {
@@ -283,15 +259,8 @@ test('reset requires the exact database name, clears all app data, and preserves
     const result = await cli(['reset', '--confirm', databaseName])
     assert.equal(result.code, 0, result.output)
     for (const table of tables) {
-      if (table === schema.feedbackTag) continue
       assert.equal((await database.select().from(table)).length, 0, getTableName(table))
     }
-    const tags = await database.select().from(schema.feedbackTag).orderBy(schema.feedbackTag.id)
-    assert.deepEqual(
-      tags.map(({ isActive: _active, version: _version, ...topic }) => topic),
-      defaultFeedbackTags,
-    )
-    assert.ok(tags.every((tag) => tag.isActive && tag.version === 1))
     assert.deepEqual(await history(), migrations)
     assert.deepEqual((await database.execute(sql`select * from opine_unrelated_data`)).rows, [
       { value: 'keep me' },
@@ -302,6 +271,34 @@ test('reset requires the exact database name, clears all app data, and preserves
     assert.deepEqual(await history(), migrations)
   } finally {
     await database.execute(sql`drop table opine_unrelated_data`)
+  }
+})
+
+test('operator reset clears retired topic tables before an older-schema upgrade without cascading', async () => {
+  const database = getDatabase()
+  const member = await createMember()
+  const post = await createFeedbackPost({ authorId: member.user.id })
+  await database.execute(sql`create table feedback_tag (id uuid primary key)`)
+  try {
+    await database.execute(sql`create table feedback_post_tag (
+      post_id uuid references feedback_post(id), tag_id uuid references feedback_tag(id)
+    )`)
+    try {
+      const tagId = randomUUID()
+      await database.execute(sql`insert into feedback_tag values (${tagId})`)
+      await database.execute(sql`insert into feedback_post_tag values (${post.id}, ${tagId})`)
+      await resetDatabase(databaseName)
+      for (const name of ['feedback_post', 'feedback_post_tag', 'feedback_tag']) {
+        const result = await database.execute(
+          sql`select count(*)::int as count from ${sql.identifier(name)}`,
+        )
+        assert.equal(result.rows[0]!.count, 0, name)
+      }
+    } finally {
+      await database.execute(sql`drop table feedback_post_tag`)
+    }
+  } finally {
+    await database.execute(sql`drop table feedback_tag`)
   }
 })
 

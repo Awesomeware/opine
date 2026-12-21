@@ -1,3 +1,4 @@
+import { selectedGame } from '../../shared/games/index.ts'
 import { and, desc, eq, gte, isNull, lt, sql, type SQL } from 'drizzle-orm'
 import { getDatabase } from '../../../../server/db/index.ts'
 import { user } from '../../../auth/server/schema.ts'
@@ -13,7 +14,7 @@ import {
 import { subjectGroups } from '../../shared/analytics/subject-config.ts'
 import { analyticsPeriods } from '../../shared/analytics/periods.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
-import { matchesSearch, publicPostFields } from '../posts/queries.ts'
+import { matchesGame, matchesSearch, publicPostFields } from '../posts/queries.ts'
 import { feedbackPost } from '../schema.ts'
 
 const pageSize = 10
@@ -21,23 +22,21 @@ const pageSize = 10
 /** Configured source fields and one splitter serve both rankings and exact drilldowns. */
 function subjectRows(classification: SQL) {
   const mappings = subjectGroups.flatMap((group) =>
-    group.sources.map(
-      (source) => sql`(${group.id}, ${source.template}, ${source.version}::int, ${source.field})`,
-    ),
+    group.sources.map((source) => sql`(${group.id}, ${source.topicId}, ${source.field})`),
   )
   return sql`(
     select distinct kind as type, lower(name) as key, name
     from (
       select kind, btrim(regexp_replace(part, ${subjectWhitespacePattern}, ' ', 'g')) as name
-      from (values ${sql.join(mappings, sql`, `)}) as fields(kind, template, version, field)
+      from (values ${sql.join(mappings, sql`, `)}) as fields(kind, topic_id, field)
       cross join lateral jsonb_array_elements(
         case when jsonb_typeof(${classification}->'details'->fields.field) = 'array'
           then ${classification}->'details'->fields.field
           else jsonb_build_array(${classification}->'details'->fields.field) end
       ) as entries(value)
       cross join lateral regexp_split_to_table(entries.value #>> '{}', ${subjectDelimiterPattern}) as parts(part)
-      where ${classification}->>'templateKey' = fields.template
-        and ${classification}->>'templateVersion' = fields.version::text
+      where ${classification}->>'topicId' = fields.topic_id
+        and ${classification}->>'gameId' = ${selectedGame.id}
         and jsonb_typeof(entries.value) = 'string'
     ) normalized
     where name <> ''
@@ -62,7 +61,8 @@ export async function getFeedbackAnalytics(
   const rangeEnd = new Date(range.end)
   const scoped = sql`with scoped as (
     select id, classification, created_at from ${feedbackPost}
-    where archived_at is null and created_at >= ${rangeStart.toISOString()}::timestamptz
+    where archived_at is null and classification->>'gameId' = ${selectedGame.id}
+      and created_at >= ${rangeStart.toISOString()}::timestamptz
       and created_at < ${rangeEnd.toISOString()}::timestamptz
   ), subjects as (
     select distinct p.id, s.type, s.key, s.name, p.classification->>'intent' = 'broken' as bug
@@ -70,6 +70,7 @@ export async function getFeedbackAnalytics(
   )`
   const predicate = and(
     isNull(feedbackPost.archivedAt),
+    matchesGame(),
     gte(feedbackPost.createdAt, rangeStart),
     lt(feedbackPost.createdAt, rangeEnd),
     matchesSearch(filters.q),

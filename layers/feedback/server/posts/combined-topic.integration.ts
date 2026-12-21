@@ -202,15 +202,15 @@ test('combined topic migration supports an empty reset catalog', async () => {
   })
 })
 
-test('Drizzle does not rerun the combined topic migration or increment its catalog version', async () => {
+test('Drizzle does not rerun the combined topic migration after later catalog retirement', async () => {
   await withMigrationDatabase(async (database) => {
     const db = drizzle(database)
     const config = { migrationsFolder: './drizzle' }
     await migrate(db, config)
-    const catalog = await snapshot(database, 'feedback_tag')
+    const posts = await snapshot(database, 'feedback_post')
     const history = await snapshot(database, 'drizzle.__drizzle_migrations')
     await migrate(db, config)
-    assert.deepEqual(await snapshot(database, 'feedback_tag'), catalog)
+    assert.deepEqual(await snapshot(database, 'feedback_post'), posts)
     assert.deepEqual(await snapshot(database, 'drizzle.__drizzle_migrations'), history)
   })
 })

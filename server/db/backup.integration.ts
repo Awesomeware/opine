@@ -16,6 +16,7 @@ import { archivePost, setPostLocked } from '../../layers/feedback/server/review/
 import { closeDatabase } from './index.ts'
 import { readCommunity } from '../community/config.ts'
 import { resetDatabase } from './maintenance.ts'
+import { selectGame, selectedGame } from '../../layers/feedback/shared/games/index.ts'
 
 const databaseUrl = process.env.OPINE_TEST_DATABASE_URL
 assert.ok(databaseUrl, 'Run integration tests with pnpm test:integration.')
@@ -102,12 +103,20 @@ test('operator backup restores configuration, all records and working identities
       '.env': `BETTER_AUTH_SECRET=${authSecret}\nDATABASE_URL=${databaseUrl}\n`,
       'config/community.json': '{"name":"Restored community","url":"https://example.test"}\n',
       'config/rules.md': '# Our rules\n\nCriticism is welcome.\n',
-      'config/topic-groups.json':
-        '{"character":"Characters","world":"World","experience":"Experience","services":"Services"}\n',
+      'config/game.json': JSON.stringify({ game: selectedGame.id }) + '\n',
     }
     for (const [path, value] of Object.entries(configuration)) {
       await writeFile(join(installation, path), value)
     }
+
+    await rm(join(installation, 'config/game.json'))
+    const missingSelection = await cli(
+      'backup',
+      [installation, join(directory, 'missing-selection')],
+      databaseName,
+    )
+    assert.notEqual(missingSelection.code, 0, missingSelection.output)
+    await writeFile(join(installation, 'config/game.json'), configuration['config/game.json'])
 
     await seedExampleData()
     const member = await createMember({ roles: ['administrator', 'community-manager'] })
@@ -133,6 +142,11 @@ test('operator backup restores configuration, all records and working identities
     await cp(join(backup, 'config'), join(restoredInstallation, 'config'), { recursive: true })
     await cp(join(backup, '.env'), join(restoredInstallation, '.env'))
     const restoredEnvironment = parse(await readFile(join(restoredInstallation, '.env')))
+    assert.equal(
+      selectGame(JSON.parse(await readFile(join(restoredInstallation, 'config/game.json'), 'utf8')))
+        .id,
+      selectedGame.id,
+    )
     assert.deepEqual(readCommunity(join(restoredInstallation, 'config')), {
       name: 'Restored community',
       footerDisclaimer: '',
@@ -147,6 +161,12 @@ test('operator backup restores configuration, all records and working identities
     await source.query(`create database "${targetName}"`)
     created = true
     await target.connect()
+    const missingGame = join(directory, 'missing-game-backup')
+    await cp(backup, missingGame, { recursive: true })
+    await rm(join(missingGame, 'config/game.json'))
+    const refusedGame = await cli('restore', [missingGame, '--confirm', targetName], targetName)
+    assert.notEqual(refusedGame.code, 0, refusedGame.output)
+    assert.deepEqual(await contents(target), [])
     const refused = await cli('restore', [backup, '--confirm', 'wrong'], targetName)
     assert.notEqual(refused.code, 0, refused.output)
     assert.deepEqual(await contents(target), [])

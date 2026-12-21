@@ -15,7 +15,6 @@ const { owner, manager, administrator } = useFeedbackNavigation()
             ![
               '/feedback/notifications',
               '/feedback/review',
-              '/feedback/topics',
               '/feedback/dashboard',
               '/feedback/moderation',
             ].includes(route.path)),
@@ -28,7 +27,6 @@ const { owner, manager, administrator } = useFeedbackNavigation()
     <NuxtLink v-if="manager" to="/feedback/review">Review queue</NuxtLink>
     <NuxtLink v-if="manager" to="/feedback/moderation">Moderation</NuxtLink>
     <NuxtLink v-if="manager || administrator" to="/feedback/dashboard">Dashboard</NuxtLink>
-    <NuxtLink v-if="administrator" to="/feedback/topics">Manage topics</NuxtLink>
   </nav>
 </template>
 <style scoped>

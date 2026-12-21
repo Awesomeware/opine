@@ -39,7 +39,7 @@ These describe release acceptance, not a claim that every journey is already imp
 - V1-J20: As an administrator, I can grant and revoke privileged roles without automatically making my own contributions official.
 - V1-J21: As an administrator, I can configure the installation's name, rules and community link through the [documented configuration mechanism](docs/community.md), with public rules available without signing in.
 
-- V1-J22: As an administrator, I can create, rename, describe, group, disable, and re-enable topics and select supported detail templates. Disabled topics remain readable on existing posts; saved templates retain their meaning.
+- V1-J22: As an installation operator, I can select `eqlegends` as the game package and receive its complete code-defined topics, fields and dashboard mappings. There is no topic administration or template selection.
 
 ## Operate an independent installation
 
@@ -68,7 +68,7 @@ The walkthrough requires no curator, summary, duplicate merge, or Discord bot in
 - Change topic or intent with populated details. Review the removal explanation and cancel without losing the draft, then confirm and verify no stale hidden fields are saved.
 - Search a named subject and combine topic and intent filters in public and manager lists. Match primary topics and results beyond the first page without duplicates.
 - Review service and fair-play guidance and configured private-channel links. All submitted details remain public.
-- Change a topic template while a form is open. The next assignment must show a conflict and retain the draft for explicit review; existing saved posts keep their supported template.
+- Verify the configured game supplies every topic and field without fetching an editable catalog. Old template properties, unknown topic IDs and another game ID must be rejected by the API.
 
 ## Explore feedback trends
 

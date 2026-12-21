@@ -1,10 +1,8 @@
 import type { FeedbackClassification } from '../shared/posts/classification.ts'
 import { sql } from 'drizzle-orm'
 import {
-  boolean,
   check,
   index,
-  integer,
   jsonb,
   pgEnum,
   pgTable,
@@ -43,19 +41,18 @@ export const feedbackPost = pgTable(
       'feedback_post_classification_required',
       sql`coalesce(
       jsonb_typeof(${table.classification}) = 'object'
-      and jsonb_typeof(${table.classification}->'primaryTopicId') = 'string'
-      and (${table.classification}->>'primaryTopicId') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and (${table.classification} - array['gameId', 'topicId', 'intent', 'details']) = '{}'::jsonb
+      and jsonb_typeof(${table.classification}->'gameId') = 'string'
+      and (${table.classification}->>'gameId') ~ '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+      and jsonb_typeof(${table.classification}->'topicId') = 'string'
+      and (${table.classification}->>'topicId') ~ '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
       and (${table.classification}->>'intent') in ('adjust', 'suggest', 'broken', 'experience', 'question', 'praise')
-      and not (${table.classification} ? 'relatedTopicIds')
-      and jsonb_typeof(${table.classification}->'templateKey') = 'string'
-      and char_length(${table.classification}->>'templateKey') > 0
-      and jsonb_typeof(${table.classification}->'templateVersion') = 'number'
-      and (${table.classification}->>'templateVersion') ~ '^[1-9][0-9]*$'
       and jsonb_typeof(${table.classification}->'details') = 'object', false)`,
     ),
     check('feedback_post_public_id_valid', sql`${table.publicId} ~ '^[A-Za-z0-9_-]{12}$'`),
     index('feedback_post_newest_idx').on(table.createdAt.desc(), table.id.desc()),
     index('feedback_post_author_idx').on(table.authorId),
+    index('feedback_post_topic_idx').on(sql`(${table.classification}->>'topicId')`),
     check(
       'feedback_post_title_valid',
       sql`char_length(btrim(${table.title})) between 1 and 200 and char_length(${table.title}) <= 200`,
@@ -198,42 +195,5 @@ export const feedbackNotification = pgTable(
   (table) => [
     uniqueIndex('feedback_notification_recipient_response_idx').on(table.userId, table.responseId),
     index('feedback_notification_inbox_idx').on(table.userId, table.createdAt, table.id),
-  ],
-)
-export const feedbackTag = pgTable(
-  'feedback_tag',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    name: text('name').notNull(),
-    icon: text('icon'),
-    description: text('description').notNull(),
-    group: text('group').notNull(),
-    templateKey: text('template_key').notNull(),
-    templateVersion: integer('template_version').notNull(),
-    isActive: boolean('is_active').notNull().default(true),
-    version: integer('version').notNull().default(1),
-  },
-  (table) => [
-    uniqueIndex('feedback_tag_name_unique').on(sql`lower(${table.name})`),
-    check(
-      'feedback_tag_name_valid',
-      sql`char_length(btrim(${table.name})) between 1 and 40 and char_length(${table.name}) <= 40`,
-    ),
-    check('feedback_tag_version_positive', sql`${table.version} > 0`),
-  ],
-)
-export const feedbackPostTag = pgTable(
-  'feedback_post_tag',
-  {
-    postId: uuid('post_id')
-      .notNull()
-      .references(() => feedbackPost.id, { onDelete: 'cascade' }),
-    tagId: uuid('tag_id')
-      .notNull()
-      .references(() => feedbackTag.id, { onDelete: 'restrict' }),
-  },
-  (table) => [
-    primaryKey({ columns: [table.postId, table.tagId] }),
-    index('feedback_post_tag_tag_idx').on(table.tagId),
   ],
 )

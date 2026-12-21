@@ -1,11 +1,10 @@
-import { computed, reactive, ref } from 'vue'
+import { reactive, ref } from 'vue'
 import type { FeedbackPost } from '../../../shared/posts/contracts'
 import { useRequestScope } from '../../composables/useRequestScope'
 import { feedbackFailure, feedbackWriteError } from '../../api/errors'
 import { startDiscordSignIn } from '../../../../auth/app/api/session'
 import { postEditInput, type PostForm } from '../utils/post-editor-input'
 import { editPost } from '../api/posts'
-import { getTags } from '../api/tags'
 
 /** Owns one mounted account/resource edit. Remount on identity changes; closing the form discards unsaved input. */
 export function usePostEditor(owner: string, post: FeedbackPost) {
@@ -25,24 +24,6 @@ export function usePostEditor(owner: string, post: FeedbackPost) {
         ]),
       ),
     },
-  })
-
-  const baselineTags = ref(post.tags)
-  const {
-    data: tagData,
-    pending: tagsPending,
-    error: tagsError,
-    refresh: refreshTags,
-  } = useAsyncData(`editor-tags.${owner}.${post.publicId}`, getTags)
-  const availableTags = computed(() => {
-    const tags = [...(tagData.value?.tags ?? [])]
-    for (const tag of baselineTags.value) {
-      if (!tags.some((value) => value.id === tag.id)) {
-        tags.push(tag)
-      }
-    }
-
-    return tags
   })
 
   const saving = ref(false)
@@ -91,17 +72,6 @@ export function usePostEditor(owner: string, post: FeedbackPost) {
 
       fieldErrors.value = failure.fieldErrors
 
-      if (failure.status === 400 || failure.status === 409) {
-        await refreshTags()
-        if (!scope.isActive()) {
-          return false
-        }
-        if (!Object.keys(fieldErrors.value).length) {
-          fieldErrors.value.classification =
-            'Review your classification. The topic catalog may have changed; choose an available topic for new assignments.'
-        }
-      }
-
       message.value = Object.keys(fieldErrors.value).length
         ? 'Please check the highlighted fields.'
         : feedbackWriteError(error)
@@ -124,10 +94,5 @@ export function usePostEditor(owner: string, post: FeedbackPost) {
     expired,
     signIn,
     save,
-    baselineTags,
-    availableTags,
-    tagsPending,
-    tagsError,
-    refreshTags,
   }
 }

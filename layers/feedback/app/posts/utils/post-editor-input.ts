@@ -1,4 +1,5 @@
 import { validatePostEditInput } from '../../../shared/posts/input.ts'
+import { selectedGame } from '../../../shared/games/index.ts'
 import type { FeedbackClassification } from '../../../shared/posts/classification'
 
 export type ClassificationDraft = Omit<FeedbackClassification, 'intent'> & {
@@ -7,10 +8,9 @@ export type ClassificationDraft = Omit<FeedbackClassification, 'intent'> & {
 
 export function emptyClassification(): ClassificationDraft {
   return {
-    primaryTopicId: '',
+    gameId: selectedGame.id,
+    topicId: '',
     intent: '',
-    templateKey: '',
-    templateVersion: 1,
     details: {},
   }
 }

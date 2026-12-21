@@ -124,9 +124,19 @@ and inspection entrypoints remain tracked in the [implementation plan](plans/mod
 
 Each post has one required primary topic and intent, and optional contextual details. Title and description remain central. General game feedback and Share an experience are valid explicit choices, never preselected defaults. Intent choices are Adjust something, Suggest something new, Something seems broken, Share an experience, Ask a question, and Praise or preserve something. They are independent of comment contribution types, reactions and private review state.
 
-The default catalog has seventeen topics across Character and combat, World and activities, Game experience, and Studio and services. Group labels are configured in `config/topic-groups.json` and bundled into the application and Storybook. Its names and template assignments live in the installation defaults in `server/posts/tags.ts` within the feedback layer. Administrators use **Manage topics** (`/feedback/topics`) to create, rename, describe, group, disable or re-enable topics, and choose a supported detail template. Names are case-insensitively unique, trimmed and bounded to 40 characters; descriptions to 200; optional decorative icons to 16 UTF-16 code units. Catalog edits require the current version. Internal table and API names retain `tag` terminology; there is one catalog, not parallel tags and topics.
+The selected [game package](community.md#game-package) owns topics and their fields.
+`eqlegends` supplies seventeen topics across Character and combat, World and
+activities, Game experience, and Studio and services. The same browser-safe code
+supplies labels, icons, groups, controls, validation and analytics mappings. Topics
+are not administered in the UI or stored in a catalog table. Each topic defines
+its fields directly, with no template identifier or version.
 
-Detail templates are browser-safe, code-owned and versioned. They define bounded text and up to five free-text subject names. The same field definitions drive author controls and API validation; user-authored fields cannot be accepted only by the API. Game-entity names and class combinations are never looked up or autocompleted from a catalog. There is no arbitrary form builder. All detail fields are optional. Bug reproduction steps, game version and platform belong in the main description; there are no separate diagnostic fields. No attachments, logs, fingerprints or telemetry are collected.
+Fields define bounded text or up to five free-text names. Every writable
+user-authored field has a control; only validated frontend machinery such as the
+configured game ID is exempt. All contextual fields are optional. Entity names
+and class combinations have no lookup catalog or autocomplete. Bug reproduction
+steps, game version and platform belong in the description; there are no separate
+diagnostic fields, attachments, logs, fingerprints or telemetry.
 
 The combined **Classes, builds, spells and abilities** topic offers optional **Class or class combination** free text and up to five **Spell or ability names**. Authors may fill in either, both or neither. Items also offers optional **Relevant class or build** alongside item names. Class and ability dashboard breakdowns remain separate.
 
@@ -134,13 +144,31 @@ The form uses one page with only identifying contextual fields: class/class comb
 
 All details are public. Customer service concerns the service process and experience, not individual tickets. Fair play concerns policy and enforcement experience, not reports identifying other players. Prompts direct individual cases to operator-configured support/report destinations when present; see [community configuration](community.md). Do not request private account, ticket, payment or medical information.
 
-List rows show primary topic, intent and a compact subject summary; detail pages show populated labeled fields. Public and manager lists accept comma-separated stable IDs in `topics`, intent keys in `intents`, and literal case-insensitive text in `q`. Topics match primary assignments. Each multi-selection uses OR; dimensions combine with AND before pagination. Text includes public contextual values, escaping SQL wildcard characters. Disabled topics remain searchable/filterable. Names can change without breaking ID-based URLs. Old tag filters and write payloads are rejected; there is no legacy-link bridge or unclassified-post state.
+List rows show topic, intent and a compact subject summary; detail pages show
+populated labelled fields. Public and manager lists accept comma-separated topic
+slugs in `topics`, intent keys in `intents`, and literal case-insensitive text in
+`q`. Each multi-selection uses OR; dimensions combine with AND before pagination.
+Text search includes public contextual values and escapes SQL wildcard characters.
+Names may change without changing stable topic slugs. Old UUID filter links must
+be reselected; there is no legacy-link bridge or unclassified-post state.
 
-Creation requires one complete `classification` object: `primaryTopicId`, `intent`, `templateKey`, `templateVersion`, and `details`. On edit, omission preserves the existing classification; an explicit object replaces it completely. The server validates keys, types, bounds, intent and template support, then validates assignment against the catalog under locks. New primary selections must use the current topic template. Concurrent reassignment returns a typed conflict; the client refreshes the catalog and asks for review while preserving the draft. Existing posts render and edit using their stored supported template, even after catalog changes. Keep validators/renderers while referenced.
+Creation requires `classification: { gameId, topicId, intent, details }`. `gameId`
+is set from installation configuration, and the server rejects a different game.
+The selected topic defines the only accepted detail keys and value bounds. Unknown
+topics, template metadata, primary/related topic properties and retired fields are
+rejected, including empty values. Omitted classification on an edit preserves the
+saved value; an explicit classification replaces it completely. Post responses
+contain the classification, without a duplicate `tags` catalog projection.
 
-Disabled topics may stay assigned or be removed. An already-primary disabled topic may stay primary; a different disabled topic cannot be newly selected. Topic assignment, classification, text, author follow and events commit atomically. Actual classification/detail changes set the normal edit marker; normalized no-op saves do not append events or mark edits. Administrators cannot override author ownership.
+Post content, classification, author follow and events commit atomically. Actual
+changes set the edit marker; normalized no-op saves do not append events or mark
+edits. Administrators cannot override author ownership. Immutable bundled topics
+require no catalog locks, version conflicts or refresh requests.
 
-The one-time prototype cutover discards the old data through an explicitly targeted reset; see [migrations](migrations.md#classification-prototype-cutover). This is not permission for future releases to discard feedback. Future retention and backup rules continue to apply.
+The [game-package migration](migrations.md#game-packages) removes the old catalog,
+join and template metadata, including archived posts. Package changes that remove
+or reinterpret stored fields require an explicit migration; historical templates
+are not kept as a runtime compatibility mechanism.
 
 ## Tables
 
@@ -172,12 +200,10 @@ Titles are limited to 200 characters and descriptions to 10,000. Content is rend
 
 Indexes support newest-first browsing, topic filtering, author lookup, and user follows. Pagination uses creation time plus ID to handle equal timestamps deterministically. Search uses literal case-insensitive substring matching across title, description and public contextual values; it has no dedicated full-text search index. Reassess search indexing with actual data volume rather than changing search semantics accidentally.
 
-The internal topic catalog tables extend this schema:
-
-| Table               | Fields and constraints                                                                                                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `feedback_tag`      | UUID `id`; unique case-insensitive text `name`; nullable text `icon`; boolean `is_active`; positive integer `version`; required `description`, `group`, `template_key`, `template_version`. |
-| `feedback_post_tag` | Composite primary key `(post_id, tag_id)`; post deletion cascades assignments; referenced tag deletion is restricted. An index supports tag lookup.                                         |
+Classification is one JSONB value matching the shared backend/frontend contract:
+`gameId`, `topicId`, `intent`, and `details`. The database checks its exact shape and
+indexes `topicId`; shared validation checks the selected game's topics and fields.
+There are no topic-definition or post/topic-join tables.
 
 ## Contribution retention
 
@@ -199,7 +225,7 @@ Each signed-in member may select Agree or Disagree, change their choice, or sele
 
 Authors may edit their own post text, classification and contextual details, and ordinary comments. Internal review is excluded. A text, classification/detail, or contribution-type change sets `edited_at`; an unchanged save does not. Authors may change their opinion type. Opinion body and type changes require 10 minutes since publication or the last successful change; unchanged saves neither consume nor restart the cooldown. The server checks the stored timestamp under the comment row lock, so concurrent edits cannot bypass the limit. Rejected edits return 429 with Retry-After and retain the editor draft. Discussion edits have no such cooldown. Edits cannot convert an opinion into Discussion or vice versa. Omitting type preserves the current value; explicitly clearing it is rejected. There are no original-content copies or revision tables. Existing reactions and comments remain attached after edits.
 
-Post and comment edits are authorized to the original author and use the latest successful save. They have no numeric versions or conflict-review UI. The server returns the saved public resource from the mutation transaction; the browser immediately applies that confirmed content and edit marker without depending on a second fetch. Subsequent refresh failures are separate read errors. Topic administration retains its version checks because administrators share ownership of the catalog.
+Post and comment edits are authorized to the original author and use the latest successful save. They have no numeric versions or conflict-review UI. The server returns the saved public resource from the mutation transaction; the browser immediately applies that confirmed content and edit marker without depending on a second fetch. Subsequent refresh failures are separate read errors.
 
 Feedback writes have no idempotency keys or receipt table. The browser sends each mutation once and does not automatically retry it. If the response is lost, the form retains its text and asks the user to check the saved content before submitting again. A post retry during its cooldown returns 429; a later retry can create another post. A repeated opinion creation is rejected because the member already has an opinion; a repeated Discussion creation can create another comment. Repeated changed opinion edits are subject to the 10-minute cooldown; other repeated edits save the submitted content; repeated official publications can create separate responses. No concurrency version is required for either. Reactions, follows and read markers simply set the requested state; repeating the same state is harmless, while a later request for a different state applies that change.
 
@@ -211,7 +237,7 @@ Official publication is independent of internal review and accepts only response
 
 Use cases coordinate capability-owned persistence functions by passing one transaction explicitly. Post creation includes its author follow; official publication includes the immutable response and follower notifications. Business mutations append their [event metadata](events.md) in that same transaction. See [capability ownership and transaction boundaries](architecture.md#operations-spanning-capabilities) for code locations.
 
-Creation inserts the post, tags, and author follow atomically. Selected tag rows are locked while validating assignments. An actor row lock serializes creation-limit checks and inserts. Failed writes roll back their content and do not consume an allowance. Migration `0006_remove_write_receipts.sql` drops only obsolete receipt records, preserving posts, comments and their timestamps.
+Creation inserts the classified post and author follow atomically. An actor row lock serializes creation-limit checks and inserts. Failed writes roll back their content and do not consume an allowance. Migration `0006_remove_write_receipts.sql` drops only obsolete receipt records, preserving posts, comments and their timestamps.
 
 Official publication locks the post and atomically writes the immutable response and follower notifications. Follow changes take the same post lock. Lock/unlock/archive decisions and content writes serialize on the post row; writers check the current locked/archived state under that lock. Following checks archive state but is allowed while locked. The HTTP boundary requires community-manager access; administrator alone is insufficient. Actor creation locks use `FOR NO KEY UPDATE`, allowing notification foreign keys to reference other active members. Role revocation is not coordinated with these locks.
 
@@ -241,16 +267,16 @@ Feedback mutation bodies are capped at 128 KiB before full buffering, including 
 
 The approved [dashboard target](design/README.md#feedback-dashboard-target) defines the layout and interactions. One date range scopes the total posts, author-declared bug reports (`broken` intent), named-subject coverage, subject ranking and explorer. Choose **Last 7 days** or **Last month** (exactly 30 days, the default). Both are rolling windows from the current instant backward, rather than completed calendar periods. The start instant is inclusive and the captured current instant is exclusive. Weekly buckets run Monday–Sunday in UTC; monthly buckets follow calendar months. Both are clipped to the selected window and labelled partial when either boundary cuts a bucket. These are counts of submitted posts, not confirmed defects, unique players or sentiment estimates.
 
-Named-subject categories, labels and source mappings come from the public, versioned `config/feedback-analytics.json` file. The same validated configuration drives server queries, URL validation and dashboard tabs. Sources identify supported stored template/version/field pairs; topic names do not affect grouping. See [configuration instructions](community.md#dashboard-subject-groups). The default mappings are:
+Named-subject categories, labels and source mappings belong to the selected game package. The same validated definitions drive server queries, URL validation and dashboard tabs. Sources identify topic IDs and fields; topic names do not affect grouping. See [configuration instructions](community.md#dashboard-subject-groups). The default mappings are:
 
-| Subject | Stored fields                                                  |
-| ------- | -------------------------------------------------------------- |
-| Zone    | `encounters.zone`, `quests.zone`                               |
-| Item    | `items.names`                                                  |
-| Ability | `abilities.names`                                              |
-| Class   | `abilities.classes`, custom `classes.classes`, `items.classes` |
+| Subject | Stored fields                        |
+| ------- | ------------------------------------ |
+| Zone    | `encounters.zone`, `quests.zone`     |
+| Item    | `items.names`                        |
+| Ability | `abilities.names`                    |
+| Class   | `abilities.classes`, `items.classes` |
 
-Names are trimmed, internal whitespace collapsed and case ignored within each type. Slash (`/`), ASCII hyphen (`-`), comma (`,`) and semicolon (`;`) separate names in every configured source, including individual entries in name arrays. Empty pieces are ignored. Whitespace alone never separates names: `Harm Touch` and `Shadow Knight` remain whole names. A post counts once per normalized subject, even with repeated names. Subject rows may overlap and cannot be summed into a post total. Display text preserves a stored spelling; no alias inference joins PoH and Plane of Hate. The default configuration does not classify mixed crafting/economy names as items. Configuration changes reinterpret existing stored details without rewriting them; there is no alias inference or canonical entity catalog. Coverage counts posts with at least one supported named subject.
+Names are trimmed, internal whitespace collapsed and case ignored within each type. Slash (`/`), ASCII hyphen (`-`), comma (`,`) and semicolon (`;`) separate names in every configured source, including individual entries in name arrays. Empty pieces are ignored. Whitespace alone never separates names: `Harm Touch` and `Shadow Knight` remain whole names. A post counts once per normalized subject, even with repeated names. Subject rows may overlap and cannot be summed into a post total. Display text preserves a stored spelling; no alias inference joins PoH and Plane of Hate. The default configuration does not classify mixed crafting/economy names as items. Changing subject mappings changes the current analytics projection. Changes to the meaning of stored fields require a migration; there is no alias inference or canonical entity catalog. Coverage counts posts with at least one supported named subject.
 
 Broad search is a separate literal, case-insensitive search over titles, descriptions and public contextual values. It excludes comments and private notes. It can find class mentions in ability feedback without claiming those posts explicitly named a class field. Selecting a subject clears text, intent and period-bucket filters; searching clears the exact subject. Chart bars select their bucket and bug intent, clearing text and subject. Overview metrics and rankings remain scoped by the date range, independent of explorer filters. Date or weekly/monthly changes clear the bucket and reset pagination. Result titles open existing feedback pages.
 

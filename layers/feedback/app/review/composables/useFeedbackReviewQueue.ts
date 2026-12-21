@@ -6,8 +6,6 @@ import {
   type ReviewPost,
   type ReviewFilters,
 } from '../api/review'
-import { getTags } from '../../posts/api/tags'
-import type { FeedbackTag } from '../../../shared/posts/contracts'
 import {
   reviewQueues,
   reviewSorts,
@@ -20,7 +18,6 @@ import { useRequestScope } from '../../composables/useRequestScope'
 import { feedbackFailure, feedbackWriteError } from '../../api/errors'
 
 /**
- * Queue and tag reads have separate lifetimes: an unavailable catalog must remain visible and retryable.
  * Create within setup so disposal prevents late requests from updating local state.
  */
 export function useFeedbackReviewQueue() {
@@ -52,11 +49,6 @@ export function useFeedbackReviewQueue() {
   const writeError = ref('')
   const message = ref('')
   let reloadAfterSave = false
-
-  const tags = ref<FeedbackTag[]>([])
-  const tagsError = ref('')
-  const tagsLoading = ref(false)
-  const tagsScope = useRequestScope()
 
   async function load(more = false) {
     if (saving.value || (more && loading.value)) {
@@ -198,30 +190,8 @@ export function useFeedbackReviewQueue() {
     }
   }
 
-  async function loadTags() {
-    const isCurrent = tagsScope.startRequest()
-    tagsLoading.value = true
-    tagsError.value = ''
-
-    try {
-      const result = await getTags()
-      if (isCurrent()) {
-        tags.value = result.tags
-      }
-    } catch {
-      if (isCurrent()) {
-        tagsError.value = 'Unable to load topics.'
-      }
-    } finally {
-      if (isCurrent()) {
-        tagsLoading.value = false
-      }
-    }
-  }
-
   onMounted(() => {
     void load()
-    void loadTags()
   })
 
   return {
@@ -235,10 +205,6 @@ export function useFeedbackReviewQueue() {
     filters,
     applied,
     posts,
-    tags,
-    tagsError,
-    tagsLoading,
-    loadTags,
     cursor,
     loading,
     loaded,

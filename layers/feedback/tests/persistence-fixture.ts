@@ -4,12 +4,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { getDatabase } from '../../../server/db/index.ts'
 import { eventLog } from '../../../server/events/schema.ts'
 import { user } from '../../auth/server/schema.ts'
-import {
-  feedbackComment,
-  feedbackOfficialResponse,
-  feedbackPost,
-  feedbackTag,
-} from '../server/schema.ts'
+import { feedbackComment, feedbackOfficialResponse, feedbackPost } from '../server/schema.ts'
 
 export const persistenceContent = {
   title: 'Persistent feedback proposal',
@@ -18,7 +13,7 @@ export const persistenceContent = {
   editedComment: 'A clearer example of the problem.',
   firstResponse: 'We acknowledge the issue.',
   latestResponse: 'We are collecting examples.',
-  topicName: 'Persistence tag',
+  topicName: 'Classes, builds, spells and abilities',
 }
 
 export interface PersistenceFixture {
@@ -34,7 +29,6 @@ export interface PersistenceFixture {
   archivedPostId: string
   archivedAt: string
   moderationEvents: { id: string; eventType: string; details: Record<string, unknown> }[]
-  tagId: string
   userIds: string[]
   authorCookie: { name: string; value: string; url: string }
   followerCookie: { name: string; value: string; url: string }
@@ -68,7 +62,6 @@ export async function cleanPersistenceFixture(fixture: PersistenceFixture) {
   await database
     .delete(feedbackPost)
     .where(inArray(feedbackPost.id, [fixture.postId, fixture.lockedPostId, fixture.archivedPostId]))
-  await database.delete(feedbackTag).where(eq(feedbackTag.id, fixture.tagId))
   await database.delete(eventLog).where(inArray(eventLog.actorId, fixture.userIds))
   await database.delete(user).where(inArray(user.id, fixture.userIds))
 }

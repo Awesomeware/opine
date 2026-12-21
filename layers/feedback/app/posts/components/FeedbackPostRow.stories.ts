@@ -14,25 +14,11 @@ const meta = {
       id: 'example-grouping',
       publicId: 'grouping1234',
       classification: {
-        primaryTopicId: 'gameplay',
+        gameId: 'eqlegends',
+        topicId: 'general',
         intent: 'experience',
-        templateKey: 'none',
-        templateVersion: 1,
         details: {},
       },
-      tags: [
-        {
-          id: 'gameplay',
-          name: 'Gameplay',
-          icon: '🕹️',
-          isActive: true,
-          version: 1,
-          description: '',
-          group: 'experience',
-          templateKey: 'none',
-          templateVersion: 1,
-        },
-      ],
       title: 'Finding a group takes most of my evening',
       excerpt: 'Forty minutes organising a group, barely an hour left to play.',
       lockedAt: null,
@@ -64,10 +50,6 @@ export const LongContent: StoryObj<typeof meta> = {
 
 export const Locked: StoryObj<typeof meta> = {
   args: { post: { ...meta.args.post, lockedAt: '2026-11-20T13:00:00.000Z' } },
-}
-
-export const WithoutTags: StoryObj<typeof meta> = {
-  args: { post: { ...meta.args.post, tags: [] } },
 }
 
 export const Narrow: StoryObj<typeof meta> = {

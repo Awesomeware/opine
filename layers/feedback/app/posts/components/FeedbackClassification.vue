@@ -1,26 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import Badge from '../../../../ui/app/components/Badge.vue'
-import { feedbackIntents, getDetailTemplate } from '../../../shared/posts/classification'
+import { feedbackIntents } from '../../../shared/posts/classification'
 import type { FeedbackClassification } from '../../../shared/posts/classification'
-import type { FeedbackTag } from '../../../shared/posts/contracts'
+import { getTopic } from '../../../shared/games'
 
 const props = defineProps<{
   classification: FeedbackClassification
-  topics: FeedbackTag[]
   compact?: boolean
 }>()
-const primary = computed(() =>
-  props.topics.find((topic) => topic.id === props.classification.primaryTopicId),
-)
+const primary = computed(() => getTopic(props.classification.topicId))
 const intent = computed(() =>
   feedbackIntents.find((intent) => intent.value === props.classification.intent),
 )
 const fields = computed(() =>
-  (
-    getDetailTemplate(props.classification.templateKey, props.classification.templateVersion)
-      ?.fields ?? []
-  ).filter((field) => String(props.classification.details[field.key] ?? '').trim()),
+  (primary.value?.fields ?? []).filter((field) =>
+    String(props.classification.details[field.key] ?? '').trim(),
+  ),
 )
 const subject = computed(() =>
   fields.value

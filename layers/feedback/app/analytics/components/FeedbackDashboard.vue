@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getTopic } from '../../../shared/games'
 import { computed, nextTick, ref, watch } from 'vue'
 import Button from '../../../../ui/app/components/Button.vue'
 import Notice from '../../../../ui/app/components/Notice.vue'
@@ -395,12 +396,8 @@ function intentLabel(value: string) {
             <p class="excerpt">{{ post.excerpt }}</p>
             <div class="post-meta">
               <span>{{ intentLabel(post.classification.intent) }}</span>
-              <span
-                v-if="post.tags.find((topic) => topic.id === post.classification.primaryTopicId)"
-              >
-                {{
-                  post.tags.find((topic) => topic.id === post.classification.primaryTopicId)?.name
-                }}
+              <span v-if="getTopic(post.classification.topicId)">
+                {{ getTopic(post.classification.topicId)?.name }}
               </span>
               <time :datetime="post.createdAt">{{ date(post.createdAt) }}</time>
             </div>

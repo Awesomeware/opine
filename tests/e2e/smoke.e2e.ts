@@ -12,6 +12,14 @@ test('renders the application with a ready database', async ({ page, request }) 
   expect(await response.json()).toEqual({ status: 'ok' })
 })
 
+test('unknown API routes return JSON 404 instead of the SPA document', async ({ request }) => {
+  const response = await request.get('/api/not-a-route')
+  expect(response.status()).toBe(404)
+  expect(response.headers()['content-type']).toContain('application/json')
+  expect((await response.json()).statusMessage).toBe('API route not found.')
+  expect((await request.get('/api/auth/get-session')).status()).toBe(200)
+})
+
 test('installation files configure the community and rules render Markdown safely', async ({
   page,
   request,

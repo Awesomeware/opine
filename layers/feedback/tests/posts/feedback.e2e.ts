@@ -1,3 +1,4 @@
+import { getTopic } from '../../shared/games/index.ts'
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { eq } from 'drizzle-orm'
@@ -8,9 +9,8 @@ import {
   feedbackFollow,
   feedbackOfficialResponse,
   feedbackPost,
-  feedbackTag,
 } from '../../server/schema.ts'
-import { classification, createTag, createFeedbackPost } from '../fixtures.ts'
+import { classification, createFeedbackPost } from '../fixtures.ts'
 
 test.afterAll(closeDatabase)
 
@@ -106,12 +106,12 @@ test('public browsing combines filters, loads more, and handles empty and missin
   page,
 }, testInfo) => {
   const member = await createMember()
-  const tag = await createTag({ name: 'Browse combat' })
+  const tag = getTopic('interface')!
   try {
     for (let index = 0; index < 43; index++) {
       await createFeedbackPost({
         authorId: member.user.id,
-        tagIds: [tag.id],
+        classification: classification({ topicId: tag.id }),
         title: `Combat clarity ${index}`,
       })
     }
@@ -152,7 +152,6 @@ test('public browsing combines filters, loads more, and handles empty and missin
     await expect(page.getByRole('button', { name: 'Sign in with Discord to post' })).toBeVisible()
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
-    await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, tag.id))
     await member.cleanup()
   }
 })
@@ -218,7 +217,7 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
   const member = await createMember({ roles: ['community-manager'] })
   const database = getDatabase()
   const post = await createFeedbackPost({ authorId: member.user.id })
-  const tag = await createTag({ name: `Temporary ${randomUUID().slice(0, 8)}` })
+  const tag = getTopic('interface')!
   const [comment] = await database
     .insert(feedbackComment)
     .values({
@@ -290,56 +289,64 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
   } finally {
     await database.delete(feedbackComment).where(eq(feedbackComment.postId, post.id))
     await database.delete(feedbackPost).where(eq(feedbackPost.id, post.id))
-    await database.delete(feedbackTag).where(eq(feedbackTag.id, tag!.id))
     await member.cleanup()
   }
 })
 
-test('public multi-tag filters match either tag and survive history, reload and clearing', async ({
+test('public topic filters match either topic and survive history, reload and clearing', async ({
   page,
 }) => {
   const member = await createMember()
-  const first = await createTag({ name: 'Filter combat' })
-  const second = await createTag({ name: 'Filter exploration' })
+  const prefix = `Topic-filter ${randomUUID()}`
+  const title = (value: string) => `${prefix} ${value}`
+  const expectSearchPreserved = () => expect(new URL(page.url()).searchParams.get('q')).toBe(prefix)
+  const first = getTopic('abilities')!
+  const second = getTopic('items')!
   try {
     await createFeedbackPost({
       authorId: member.user.id,
-      title: 'First tag only',
-      tagIds: [first.id],
+      title: title('First topic only'),
+      classification: classification({ topicId: first.id }),
     })
     await createFeedbackPost({
       authorId: member.user.id,
-      title: 'Second tag only',
-      tagIds: [second.id],
+      title: title('Second topic only'),
+      classification: classification({ topicId: second.id }),
     })
     await createFeedbackPost({
       authorId: member.user.id,
-      title: 'Another first-topic post',
-      tagIds: [first.id],
+      title: title('Another first-topic post'),
+      classification: classification({ topicId: first.id }),
     })
-    await createFeedbackPost({ authorId: member.user.id, title: 'Neither selected tag' })
-    await page.goto(`/feedback?topics=${encodeURIComponent(first.id)}`)
+    await createFeedbackPost({ authorId: member.user.id, title: title('Neither selected topic') })
+    await page.goto(`/feedback?${new URLSearchParams({ topics: first.id, q: prefix })}`)
     const rows = page.locator('article.post-row')
+    expectSearchPreserved()
     await expect(rows).toHaveCount(2)
     const firstOption = page.getByLabel(first.name, { exact: true })
     const secondOption = page.getByLabel(second.name, { exact: true })
     await secondOption.focus()
     await secondOption.press('Space')
+    expectSearchPreserved()
     await expect(rows).toHaveCount(2)
     await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
+    expectSearchPreserved()
     await expect(rows).toHaveCount(3)
     await expect(
-      page.getByRole('link', { name: 'Another first-topic post', exact: true }),
+      page.getByRole('link', { name: title('Another first-topic post'), exact: true }),
     ).toHaveCount(1)
     expect(new URL(page.url()).searchParams.getAll('topics')).toEqual([`${first.id},${second.id}`])
     await page.goBack()
+    expectSearchPreserved()
     await expect(rows).toHaveCount(2)
     await expect(firstOption).toBeChecked()
     await expect(secondOption).not.toBeChecked()
     await page.goForward()
+    expectSearchPreserved()
     await expect(rows).toHaveCount(3)
     await expect(secondOption).toBeChecked()
     await page.reload()
+    expectSearchPreserved()
     await expect(rows).toHaveCount(3)
     await expect(firstOption).toBeChecked()
     await expect(secondOption).toBeChecked()
@@ -348,13 +355,13 @@ test('public multi-tag filters match either tag and survive history, reload and 
     await expect(secondOption).not.toBeChecked()
     await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
     await expect(
-      page.getByRole('link', { name: 'Neither selected tag', exact: true }),
+      page.getByRole('link', { name: title('Neither selected topic'), exact: true }),
     ).toBeVisible()
+    expectSearchPreserved()
+    await expect(rows).toHaveCount(4)
     expect(new URL(page.url()).searchParams.has('topics')).toBe(false)
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
-    await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, first.id))
-    await getDatabase().delete(feedbackTag).where(eq(feedbackTag.id, second.id))
     await member.cleanup()
   }
 })

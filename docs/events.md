@@ -30,10 +30,9 @@ A non-NULL actor is the authenticated internal user responsible for the action. 
 | `official_response.published`                   | Post and response identity                                               |
 | `reaction.changed`                              | Post identity and previous/new reaction, including removal               |
 | `post.followed`, `post.unfollowed`              | Post identity                                                            |
-| `tag.created`, `tag.updated`                    | Topic identity, version and changed field names where relevant           |
 | `role.granted`, `role.revoked`                  | Target user identity and role                                            |
 
-Topic operations retain the internal `tag.created`/`tag.updated` event names. Classification/detail edits record `classification` in changed field names; catalog changes may record description, group and template-reference field names. Neither stores free-text subject/details snapshots.
+Classification/detail edits record `classification` in changed field names without free-text detail snapshots. Topics are code-defined, so no topic-management events are emitted. As a one-time retirement exception, the game-package migration deletes only old `tag.created` and `tag.updated` events along with the retired catalog; all other event rows retain their normal retention rules.
 
 Details are typed per event in [the server append operation](../server/events/repository.ts), constructed by trusted operations rather than accepted as arbitrary client payloads. Store IDs, versions, changed field names and small facts needed to explain the action. Moderation events may additionally carry a bounded moderator-authored private note, intervention ID, targeted account, source resource and restriction transition. These notes are not copied content snapshots. Do not store post/comment bodies, previous content, secrets, or complete requests. Historical category-change events may remain in existing installations, but no new category events are emitted.
 

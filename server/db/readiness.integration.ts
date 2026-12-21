@@ -16,6 +16,17 @@ test('readiness rejects empty, outdated, and incomplete schemas and accepts this
       await assert.rejects(checkDatabaseReadiness())
       await migrate(getDatabase(), { migrationsFolder: './drizzle' })
       await checkDatabaseReadiness()
+      await database.query(
+        "insert into auth_user(id,name,email) values ('readiness-game','Author','readiness-game@example.test')",
+      )
+      await database.query(`insert into feedback_post(public_id,author_id,title,description,classification,archived_at)
+        values ('ReadyGame001','readiness-game','Other game','Retain this content',
+          '{"gameId":"othergame","topicId":"general","intent":"experience","details":{}}',now())`)
+      await assert.rejects(checkDatabaseReadiness(), /Stored feedback belongs to a different game/)
+      await database.query(
+        "update feedback_post set classification = jsonb_set(classification, '{gameId}', '\"eqlegends\"'::jsonb)",
+      )
+      await checkDatabaseReadiness()
       await database.query('update drizzle.__drizzle_migrations set created_at = 0')
       await assert.rejects(checkDatabaseReadiness(), /Required database migration is missing/)
       await database.query('drop table drizzle.__drizzle_migrations')

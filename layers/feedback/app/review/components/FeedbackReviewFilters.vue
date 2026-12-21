@@ -3,12 +3,8 @@ import { useId } from 'vue'
 import FeedbackDiscoveryFilters from '../../posts/components/FeedbackDiscoveryFilters.vue'
 import Button from '../../../../ui/app/components/Button.vue'
 import FilterToolbar from '../../../../ui/app/components/FilterToolbar.vue'
-import type { FeedbackTag } from '../../../shared/posts/contracts'
 import type { ReviewQueue, ReviewSort } from '../../../shared/review/private-contracts'
 
-withDefaults(defineProps<{ availableTags: FeedbackTag[]; tagsUnavailable?: boolean }>(), {
-  tagsUnavailable: false,
-})
 const topics = defineModel<string[]>('topics', { required: true })
 const intents = defineModel<string[]>('intents', { required: true })
 const search = defineModel<string>('search', { required: true })
@@ -24,8 +20,6 @@ const id = useId()
       v-model:topics="topics"
       v-model:intents="intents"
       v-model:search="search"
-      :available-topics="availableTags"
-      :unavailable="tagsUnavailable"
     />
     <div class="field">
       <label :for="`${id}-queue`">Queue</label>

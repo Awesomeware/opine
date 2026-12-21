@@ -28,20 +28,6 @@ test('prepare explicit persistence state before database and application restart
 
   // This is the only scenario that deliberately survives the main test phase.
   // Every persisted mutation goes through HTTP so notifications and saved content are real.
-  const tag = await result(
-    await request.post('/api/feedback/tags', {
-      headers: headers(manager.cookieHeader),
-      data: {
-        name: content.topicName,
-        description: 'Persistent spell context',
-        group: 'character',
-        templateKey: 'abilities',
-        templateVersion: 1,
-      },
-    }),
-    201,
-  )
-
   const post = await result(
     await request.post('/api/feedback/posts', {
       headers: headers(),
@@ -49,9 +35,8 @@ test('prepare explicit persistence state before database and application restart
         title: 'Initial proposal',
         description: content.description,
         classification: classification({
-          primaryTopicId: tag.id,
+          topicId: 'abilities',
           intent: 'broken',
-          templateKey: 'abilities',
           details: {
             names: ['Persistent unknown spell'],
             classes: 'Druid',
@@ -70,9 +55,8 @@ test('prepare explicit persistence state before database and application restart
         title: content.title,
         description: content.description,
         classification: classification({
-          primaryTopicId: tag.id,
+          topicId: 'abilities',
           intent: 'broken',
-          templateKey: 'abilities',
           details: {
             names: ['Persistent unknown spell'],
             classes: 'Druid',
@@ -207,7 +191,6 @@ test('prepare explicit persistence state before database and application restart
     archivedPostId: archivedPost.id,
     archivedAt: archived!.archivedAt!.toISOString(),
     moderationEvents: savedEvents,
-    tagId: tag.id,
     userIds: [author.user.id, follower.user.id, manager.user.id],
     authorCookie: author.cookie,
     followerCookie: follower.cookie,

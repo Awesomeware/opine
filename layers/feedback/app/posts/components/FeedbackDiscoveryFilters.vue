@@ -2,9 +2,9 @@
 import { useId } from 'vue'
 import MultiSelectFilter from '../../../../ui/app/components/MultiSelectFilter.vue'
 import { feedbackIntents } from '../../../shared/posts/classification'
-import type { FeedbackTag } from '../../../shared/posts/contracts'
+import { topics as availableTopics } from '../../../shared/games'
 
-defineProps<{ availableTopics: FeedbackTag[]; unavailable?: boolean; inline?: boolean }>()
+defineProps<{ inline?: boolean }>()
 const search = defineModel<string>('search', { required: true })
 const topics = defineModel<string[]>('topics', { required: true })
 const intents = defineModel<string[]>('intents', { required: true })
@@ -25,7 +25,6 @@ const id = useId()
     clear-label="Clear topics"
     help="Matches any selected topic"
     :options="availableTopics.map((topic) => ({ value: topic.id, label: topic.name }))"
-    :disabled="unavailable"
   />
   <MultiSelectFilter
     v-model="intents"

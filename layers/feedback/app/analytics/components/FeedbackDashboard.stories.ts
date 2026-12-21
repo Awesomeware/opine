@@ -1,3 +1,4 @@
+import { selectedGame } from '../../../shared/games'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { computed, ref } from 'vue'
 import { analyticsPeriods } from '../../../shared/analytics/periods'
@@ -23,7 +24,7 @@ const scenarios: {
     intent: 'broken',
     type: 'class',
     name: 'Druid',
-    topic: 'Classes, builds, spells and abilities',
+    topic: 'abilities',
   },
   {
     title: 'Thrash goes on cooldown while stunned',
@@ -31,7 +32,7 @@ const scenarios: {
     intent: 'broken',
     type: 'ability',
     name: 'Thrash',
-    topic: 'Classes, builds, spells and abilities',
+    topic: 'abilities',
   },
   {
     title: 'Remove the melee damage cap at level 30 and below',
@@ -39,7 +40,7 @@ const scenarios: {
     intent: 'adjust',
     type: 'class',
     name: 'Warrior',
-    topic: 'Classes, builds, spells and abilities',
+    topic: 'abilities',
   },
   {
     title: 'The PoH dungeon crawl takes too long',
@@ -47,7 +48,7 @@ const scenarios: {
     intent: 'experience',
     type: 'zone',
     name: 'PoH',
-    topic: 'Zones and encounters',
+    topic: 'encounters',
   },
   {
     title: 'Checkmate feels impossibly rare in Nek Castle',
@@ -55,7 +56,7 @@ const scenarios: {
     intent: 'adjust',
     type: 'item',
     name: 'Checkmate',
-    topic: 'Items and equipment',
+    topic: 'items',
   },
   {
     title: 'Harm Touch is too weak below level 40',
@@ -63,7 +64,7 @@ const scenarios: {
     intent: 'adjust',
     type: 'ability',
     name: 'Harm Touch',
-    topic: 'Classes, builds, spells and abilities',
+    topic: 'abilities',
   },
   {
     title: 'Rampage cooldown stops reducing at 60 seconds',
@@ -71,7 +72,7 @@ const scenarios: {
     intent: 'broken',
     type: 'ability',
     name: 'Rampage',
-    topic: 'Classes, builds, spells and abilities',
+    topic: 'abilities',
   },
   {
     title: 'Make Druid healing indicators easier to read',
@@ -79,7 +80,7 @@ const scenarios: {
     intent: 'suggest',
     type: 'class',
     name: 'Druid',
-    topic: 'Interface and controls',
+    topic: 'interface',
   },
 ]
 const records = Array.from({ length: 48 }, (_, index) => {
@@ -98,24 +99,10 @@ const records = Array.from({ length: 48 }, (_, index) => {
     author: { name: 'Thalen' },
     lockedAt: null,
     latestResponsePublicId: null,
-    tags: [
-      {
-        id: scenario.topic,
-        name: scenario.topic,
-        icon: null,
-        isActive: true,
-        description: '',
-        group: 'character',
-        templateKey: 'none',
-        templateVersion: 1,
-        version: 1,
-      },
-    ],
     classification: {
-      primaryTopicId: scenario.topic,
+      gameId: selectedGame.id,
+      topicId: scenario.topic,
       intent: scenario.intent,
-      templateKey: 'none',
-      templateVersion: 1,
       details: {},
     },
   }

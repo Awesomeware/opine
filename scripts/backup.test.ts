@@ -13,7 +13,7 @@ test('backup and restore preserve private PostgreSQL diagnostics without exposin
     const bin = join(directory, 'bin')
     await mkdir(join(installation, 'config'), { recursive: true })
     await mkdir(bin)
-    for (const path of ['.env', 'config/community.json', 'config/rules.md'])
+    for (const path of ['.env', 'config/community.json', 'config/rules.md', 'config/game.json'])
       await writeFile(join(installation, path), 'fixture')
     const secret = 'private-password-and-connection-details'
     for (const command of ['pg_dump', 'pg_restore']) {

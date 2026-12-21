@@ -48,16 +48,27 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 
 ## Feedback dashboard
 
-- [x] Configure dashboard subject groups through [public JSON configuration](community.md#dashboard-subject-groups), with shared delimiter parsing for counts and exploration.
+- [x] Define dashboard subject groups in the [selected game package](community.md#dashboard-subject-groups), with shared delimiter parsing for counts and exploration.
 
 - [x] Implement the approved [dashboard target](design/README.md#feedback-dashboard-target): role-gated analytics, exact named-subject counts, UTC bug trends, URL-backed exploration and shared Storybook components. Domain behavior is documented in [feedback](feedback.md#feedback-dashboard).
+
+## Game packages — locally verified
+
+- [x] Select `eqlegends` through build-time `config/game.json`; package topics own
+      fields, groups, guidance and analytics. Remove template/catalog administration,
+      duplicate topic projections and database catalog/join tables.
+- [x] Verify guarded existing-data migration, strict game/topic/field validation,
+      authoring, filtering, analytics, restart persistence and backup selection recovery.
+      See [local verification](release-acceptance.md#game-packages--2026-12-21).
+- [ ] Deploy through the separately authorized [maintenance cutover](migrations.md#game-packages).
+      Production has not been changed by this implementation.
 
 ## Feedback classification
 
 - [x] Remove API-only content fields and their stored values, expose Items class/build, and drive forms and validation from the same definitions. See the [retirement migration](migrations.md#retired-hidden-fields).
 - [x] Combine the built-in class/build and spell/ability topics, with independently optional class and spell/ability fields and a preserving [data migration](migrations.md#combined-character-topic).
-- [x] Required primary topic and intent, optional code-owned contextual fields, public display, combined search/filtering and topic administration.
-- [x] Shared UI components and interactive Storybook coverage, including every detail template, draft discard/recovery, keyboard use and narrow layouts.
+- [x] Required topic and intent, optional code-owned contextual fields, public display and combined search/filtering.
+- [x] Shared UI components and interactive Storybook coverage, including every topic’s fields, draft discard/recovery, keyboard use and narrow layouts.
 - [x] Guarded fresh schema and explicit prototype reset/setup. The local Compose database `opine` at `127.0.0.1:5432` was reset and reseeded on 2026-12-05; no hosted database was changed.
 - [x] Canonical requirements, journeys, domain/UI guidance and cutover instructions updated. See [classification rules](feedback.md#topics-and-intent) and [prototype cutover](migrations.md#classification-prototype-cutover).
 - [x] Deploy classification and hidden-field retirement through `9c07787`; verify the live schema, retained records, field rejection and public reads. See [hosted verification](render.md#hidden-field-retirement--2026-12-21). Real Discord browser acceptance remains tracked below.
@@ -129,7 +140,7 @@ Opinions, Discussion and official response history are separate chronological vi
 - [x] Keep manager tools available on demand and preserve existing workflows.
 - [x] Verify isolated stories and full application journeys, with a basic narrow-screen check.
 
-## 5b. Add author-selected tags
+## 5b. Add author-selected tags (historical; replaced by game packages)
 
 - [x] Add admin-defined tags and optional post assignments, with the thirteen EQ: Legends tags and optional decorative icons.
 - [x] Let administrators create, rename, set or clear icons, disable, and re-enable tags.
@@ -189,7 +200,7 @@ Required before a public pilot. Completes the Render deployment setup, deployed 
 
 - [x] License Opine under [MIT](../LICENSE), preserving third-party license notices.
 
-## Topic simplification
+## Topic simplification (historical)
 
 - [x] Remove categories, category correction/history, and category configuration.
 - [x] Use author-selected tags for topics and public/review-queue filtering.

@@ -13,17 +13,19 @@ Use this installation layout, owned by the dedicated `opine` service account:
   .env                        Production environment, mode 0600
   config/community.json       Public name and community link
   config/rules.md             Community rules
+  config/game.json            Game package selection (also copied into the checkout before build)
   app/                        Checkout of the deployed Git revision
     .env -> /srv/opine/.env    Environment for migration/operator commands
     .output/                  Production build
 ```
 
-Copy `.env.example` into the installation directory and replace its development settings. Configure `DATABASE_URL`, the exact HTTPS `BETTER_AUTH_URL`, a stable `BETTER_AUTH_SECRET`, and Discord credentials following [Authentication](authentication.md#configure-discord). Add `NODE_ENV=production`, `NITRO_HOST=127.0.0.1` and `NITRO_PORT=3000`. Configure public files following [Community configuration](community.md). Keep the environment file and database password out of Git and shell history.
+Copy `.env.example` into the installation directory and replace its development settings. Configure `DATABASE_URL`, the exact HTTPS `BETTER_AUTH_URL`, a stable `BETTER_AUTH_SECRET`, and Discord credentials following [Authentication](authentication.md#configure-discord). Add `NODE_ENV=production`, `NITRO_HOST=127.0.0.1` and `NITRO_PORT=3000`. Configure public files following [Community configuration](community.md). Set `config/game.json` to `{ "game": "eqlegends" }` and copy it into the checkout before building; the game selection is bundled into both server and browser. Keep the environment file and database password out of Git and shell history.
 
 From `/srv/opine/app`, with the pinned Node/pnpm versions available:
 
 ```sh
 ln -s /srv/opine/.env .env
+cp /srv/opine/config/game.json config/game.json
 pnpm install --frozen-lockfile
 pnpm build
 pnpm db:migrate
@@ -85,13 +87,13 @@ server {
 
 Replace the hostname and certificate paths, validate with `sudo nginx -t`, then reload nginx. Arrange certificate renewal and alert on renewal failures. Configure per-client request limits at the trusted proxy, particularly for `/api/auth/`. Opine deliberately uses the socket address for authentication rate limits, so all proxied clients share its application bucket; forwarding headers do not change that. Tune the shared allowance for expected traffic and retain proxy limits. See [sign-in limits](authentication.md#sign-in-rate-limits).
 
-Check `/api/health` for process liveness and `/api/ready` for authentication and database readiness through HTTPS. Startup validates mandatory auth configuration. Readiness checks that this release's required migration is present and its mapped tables and columns are usable; later compatible migrations are allowed. Readiness should return HTTP 200 with `{"status":"ok"}`. A passing readiness check does not prove Discord OAuth: the real deployed sign-in, reload and sign-out check remains in [TODO #10](TODO.md#10-complete-final-deployment-and-retention-checks).
+Check `/api/health` for process liveness and `/api/ready` for authentication and database readiness through HTTPS. Startup validates mandatory auth configuration. Readiness checks that this release's required migration is present and its mapped tables and columns are usable and all stored feedback belongs to the selected game; later compatible migrations are allowed. Readiness should return HTTP 200 with `{"status":"ok"}`. A passing readiness check does not prove Discord OAuth: the real deployed sign-in, reload and sign-out check remains in [TODO #10](TODO.md#10-complete-final-deployment-and-retention-checks).
 
 This deployment follows Nuxt's [Node server deployment](https://nuxt.com/docs/4.x/getting-started/deployment) and nginx's [proxy directives](https://nginx.org/en/docs/http/ngx_http_proxy_module.html).
 
 ## Back up an installation
 
-The backup command creates a new private directory containing `.env`, `config/community.json`, `config/rules.md` and `database.dump`. The dump contains the whole database, including authentication identities and sessions, roles, feedback and discussion, notifications, moderation state, events and Drizzle migration history. It is not a public content export. PostgreSQL cluster roles, server configuration, certificates and the application source/build are not included; retain the deployed Git revision and infrastructure configuration separately.
+The backup command creates a new private directory containing `.env`, `config/community.json`, `config/rules.md`, `config/game.json` and `database.dump`. The dump contains the whole database, including authentication identities and sessions, roles, feedback and discussion, notifications, moderation state, events and Drizzle migration history. It is not a public content export. PostgreSQL cluster roles, server configuration, certificates and the application source/build are not included; retain the deployed Git revision and infrastructure configuration separately.
 
 Use the PostgreSQL 18 client tools. Configure `PGHOST`, `PGPORT`, `PGUSER` and `PGDATABASE` explicitly for the same database as the installation's `DATABASE_URL`. `PGDATABASE` must be a plain database name. These commands do **not** read `DATABASE_URL` or source `.env`. Put the password in the operator's `~/.pgpass` (or `PGPASSFILE`), with mode `0600`; see PostgreSQL's [password file format](https://www.postgresql.org/docs/18/libpq-pgpass.html). Set `PGSSLMODE=verify-full` and the appropriate `PGSSLROOTCERT` for a remote TLS database.
 
@@ -119,7 +121,7 @@ pnpm restore /var/backups/opine/2026-11-21-before-upgrade --confirm opine_restor
 
 Restoration uses one transaction with `pg_restore --single-transaction --no-owner --no-acl`; failures roll back the database changes. Objects belong to the restoring login. Original cluster roles and grants are not recreated. Do **not** run migrations against the empty target before restoring: the archive already includes schema and migration history. See PostgreSQL's [restore reference](https://www.postgresql.org/docs/18/app-pgrestore.html).
 
-The command restores only the database. For a recovery drill, create a separate installation directory, copy the backup's `.env` and `config/` there, and deploy the same application revision used by the backup. Preserve private file permissions. Change `DATABASE_URL` to the restored database, choose an unused loopback port, and adjust `BETTER_AUTH_URL` for the isolated origin. Keep **the original `BETTER_AUTH_SECRET`**: changing it invalidates signed sessions and affects encrypted provider tokens. Do not expose the recovery instance publicly or send it real production traffic.
+The command restores only the database. For a recovery drill, create a separate installation directory, copy the backup's `.env` and `config/` there, and deploy the same application revision used by the backup. Restore `config/game.json` into the source checkout **before rebuilding**, or use the matching image originally built with that game selection. Copying it beside an existing build does not change the bundled game. Preserve private file permissions. Change `DATABASE_URL` to the restored database, choose an unused loopback port, and adjust `BETTER_AUTH_URL` for the isolated origin. Keep **the original `BETTER_AUTH_SECRET`**: changing it invalidates signed sessions and affects encrypted provider tokens. Do not expose the recovery instance publicly or send it real production traffic.
 
 Start the restored server with that installation as its working directory and its `.env` explicitly loaded. Check readiness and the public configuration. Verify populated posts and contributions, accounts and privileged-role assignments, official responses, follows/notifications, and locked/archived timestamps. Locked posts must remain read-only; archived content must remain absent from application queries and notifications. Check migration history and events were retained. Record the backup revision, database/client versions, date, checks and result. A restart-only test is not restoration evidence.
 
@@ -127,13 +129,13 @@ For actual recovery, validate the isolated instance before switching traffic or 
 
 ## Upgrades and routine operation
 
-For an upgrade, review release notes and migrations, test the target revision against a restored copy, and arrange a maintenance window. Stop Opine, take a fresh backup, update the checkout to the chosen revision, install with the frozen lockfile, build, and apply committed migrations. Keep installation `.env` and public configuration separate from checkout defaults. Start the service and check readiness, public configuration and a representative feedback journey. Record the revision and results.
+For an upgrade, review release notes and migrations, test the target revision against a restored copy, and arrange a maintenance window. Ask whether the user wants a backup, stop Opine, take a backup only if approved, update the checkout to the chosen revision, install with the frozen lockfile, build, and apply committed migrations. Keep installation `.env` and public configuration separate from checkout defaults; copy the installation’s game selection into the checkout before building. Start the service and check readiness, public configuration and a representative feedback journey. Record the revision and results.
 
 Do not assume older application code works with a newer schema. If migration or validation fails, keep traffic stopped, diagnose the failure and use a validated recovery database if rollback is necessary. There is no automatic down-migration procedure.
 
 Monitor service restarts, readiness failures, database connections/storage, backup age and certificate expiry. Use `systemctl status opine` and `journalctl -u opine` for service diagnosis; restrict log access. Avoid putting credentials, cookies or full request bodies into proxy logs. The broader operational error-reporting audit remains in [TODO #10](TODO.md#10-complete-final-deployment-and-retention-checks).
 
-Restart the service after changing installation configuration. Use the documented [role commands](authentication.md#grant-the-first-administrator) and Tags UI for routine administration. Account deletion/anonymization requires the separately tracked operator process in #10; do not improvise user deletion SQL that bypasses contribution-retention constraints.
+Restart the service after changing runtime community configuration. Game-package changes require a rebuild and, where stored data is affected, a migration. Use the documented [role commands](authentication.md#grant-the-first-administrator) for routine role administration; there is no topic administration UI. Account deletion/anonymization requires the separately tracked operator process in #10; do not improvise user deletion SQL that bypasses contribution-retention constraints.
 
 ## Restoration evidence
 

@@ -6,11 +6,7 @@ import { filterValues } from '../../utils/filter-values'
 import FilterToolbar from '../../../../ui/app/components/FilterToolbar.vue'
 import FeedbackPostRow from '../../posts/components/FeedbackPostRow.vue'
 import { useRequestScope } from '../../composables/useRequestScope'
-import type {
-  FeedbackTag,
-  FeedbackPage,
-  FeedbackPostSummary,
-} from '../../../shared/posts/contracts'
+import type { FeedbackPage, FeedbackPostSummary } from '../../../shared/posts/contracts'
 
 useHead({ title: 'Community feedback · Opine' })
 
@@ -34,7 +30,6 @@ watch(query, (value) =>
   Object.assign(filters, value, { topics: [...value.topics], intents: [...value.intents] }),
 )
 
-const { data: tags, error: tagsError } = useFetch<{ tags: FeedbackTag[] }>('/api/feedback/tags')
 const apiQuery = computed(() => ({
   ...query.value,
   topics: query.value.topics.join(',') || undefined,
@@ -156,17 +151,12 @@ async function loadMore() {
               v-model:search="filters.q"
               v-model:topics="filters.topics"
               v-model:intents="filters.intents"
-              :available-topics="tags?.tags ?? []"
-              :unavailable="!!tagsError"
               inline
             />
             <template #actions>
               <Button type="submit" variant="primary">Apply filters</Button>
             </template>
           </FilterToolbar>
-          <Notice v-if="tagsError" role="alert">
-            Topics could not be loaded. You can still search feedback.
-          </Notice>
         </div>
       </aside>
       <section class="feed-results" aria-label="Feedback results">

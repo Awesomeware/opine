@@ -3,13 +3,12 @@ import { getDatabase } from '../../../../server/db/index.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { cursorCondition, defaultPageSize, paginateRows } from '../../../../server/pagination.ts'
 import type { ListPostsInput } from '../common/list-input.ts'
-import { feedbackPostTag, feedbackPost, feedbackOfficialResponse } from '../schema.ts'
+import { feedbackPost, feedbackOfficialResponse } from '../schema.ts'
 import type { FeedbackTransaction } from '../common/database.ts'
-import { postTagsField } from './tags.ts'
+import { selectedGame } from '../../shared/games/index.ts'
 import { participationCountFields } from '../discussion/counts.ts'
 
 const postSummaryFields = {
-  tags: postTagsField,
   classification: feedbackPost.classification,
   lockedAt: feedbackPost.lockedAt,
   id: feedbackPost.id,
@@ -45,23 +44,19 @@ export async function getPost(
     })
     .from(feedbackPost)
     .innerJoin(user, eq(user.id, feedbackPost.authorId))
-    .where(and(eq(feedbackPost.id, id), isNull(feedbackPost.archivedAt)))
+    .where(and(eq(feedbackPost.id, id), isNull(feedbackPost.archivedAt), matchesGame()))
     .limit(1)
   return post
 }
 
-/** EXISTS keeps each post unique even when several selected tags match. */
-export function matchesAnyTag(topics?: string[]) {
-  if (!topics?.length) {
-    return undefined
-  }
+export function matchesGame() {
+  return eq(sql`${feedbackPost.classification}->>'gameId'`, selectedGame.id)
+}
 
-  return sql`exists (
-    select 1
-    from ${feedbackPostTag}
-    where ${feedbackPostTag.postId} = ${feedbackPost.id}
-      and ${inArray(feedbackPostTag.tagId, topics)}
-  )`
+export function matchesTopics(topics?: string[]) {
+  return topics?.length
+    ? inArray(sql`${feedbackPost.classification}->>'topicId'`, topics)
+    : undefined
 }
 
 export async function listPosts({
@@ -83,8 +78,9 @@ export async function listPosts({
     .where(
       and(
         isNull(feedbackPost.archivedAt),
+        matchesGame(),
         matchesSearch(q),
-        matchesAnyTag(topics),
+        matchesTopics(topics),
         matchesIntents(intents),
         cursorCondition(feedbackPost, cursor, 'desc'),
       ),

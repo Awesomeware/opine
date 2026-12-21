@@ -1,10 +1,9 @@
-import { and, eq } from 'drizzle-orm'
 import { user } from '../../auth/server/schema.ts'
 import { eventLog } from '../../../server/events/schema.ts'
 import { postingRestriction } from '../../../server/participation/schema.ts'
 import type { FeedbackTransaction } from './common/database.ts'
-import { defaultFeedbackTags } from './posts/tags.ts'
-import { feedbackComment, feedbackPost, feedbackPostTag, feedbackTag } from './schema.ts'
+import { selectedGame } from '../shared/games/index.ts'
+import { feedbackComment, feedbackPost } from './schema.ts'
 
 function demoId(number: number) {
   return `eeb00000-0000-4000-8000-${number.toString().padStart(12, '0')}`
@@ -22,18 +21,6 @@ export const moderationDemoCommentId = demoId(100)
 // reviewer lifted, extend an existing timeout, or replenish content after a later edit.
 export async function seedModerationExamples(transaction: FeedbackTransaction, now: number) {
   const at = (hoursAgo: number) => new Date(now - hoursAgo * 60 * 60 * 1000)
-  const topic = defaultFeedbackTags.find((candidate) => candidate.name === 'General game feedback')!
-  const [availableTopic] = await transaction
-    .select()
-    .from(feedbackTag)
-    .where(and(eq(feedbackTag.id, topic.id), eq(feedbackTag.isActive, true)))
-  if (
-    !availableTopic ||
-    availableTopic.templateKey !== topic.templateKey ||
-    availableTopic.templateVersion !== topic.templateVersion
-  )
-    return 0
-
   const createdUsers = await transaction
     .insert(user)
     .values(
@@ -106,10 +93,9 @@ export async function seedModerationExamples(transaction: FeedbackTransaction, n
           ? 'Local moderation sample: this deliberately off-topic promotional feedback is archived. Its original text is retained for moderator inspection.'
           : 'Local moderation sample: this feedback remains readable even though its author cannot currently participate. Other members can still discuss it.',
         classification: {
-          primaryTopicId: topic.id,
+          gameId: selectedGame.id,
+          topicId: 'general',
           intent: 'experience',
-          templateKey: topic.templateKey,
-          templateVersion: topic.templateVersion,
           details: {},
         },
         createdAt: at(48 + index),
@@ -120,7 +106,6 @@ export async function seedModerationExamples(transaction: FeedbackTransaction, n
       .returning({ id: feedbackPost.id })
     if (!post) continue
     createdPosts++
-    await transaction.insert(feedbackPostTag).values({ postId, tagId: topic.id })
     if (example.archived) {
       await transaction.insert(eventLog).values({
         id: demoId(600 + index),

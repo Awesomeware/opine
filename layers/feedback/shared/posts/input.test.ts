@@ -4,10 +4,9 @@ import { postLimits, validatePostInput, validatePostEditInput } from './input.ts
 
 const input = {
   classification: {
-    primaryTopicId: '10000000-0000-4000-8000-000000000014',
+    gameId: 'eqlegends',
+    topicId: 'general',
     intent: 'experience',
-    templateKey: 'none',
-    templateVersion: 1,
     details: {},
   },
   title: ' A better map ',

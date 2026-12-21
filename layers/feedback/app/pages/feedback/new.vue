@@ -14,19 +14,7 @@ const classificationPending = ref(false)
 const { data: community } = useCommunity()
 const route = useRoute()
 const submission = useFeedbackSubmission()
-const {
-  session,
-  tagData,
-  tagsPending,
-  tagsError,
-  refreshTags,
-  form,
-  fieldErrors,
-  busy,
-  message,
-  signIn,
-  retrySession,
-} = submission
+const { session, form, fieldErrors, busy, message, signIn, retrySession } = submission
 const errorSummary = ref<InstanceType<typeof Notice> | null>(null)
 
 async function publish() {
@@ -79,18 +67,12 @@ async function publish() {
       <p class="field-help">
         Topic, intent, title and feedback are required. All other details are optional.
       </p>
-      <p v-if="tagsPending" role="status">Loading topics…</p>
-      <Notice v-if="tagsError" role="alert">
-        Unable to load topics. Your draft is preserved.
-        <Button type="button" @click="refreshTags()">Retry topics</Button>
-      </Notice>
       <FeedbackClassificationForm
         @pending="classificationPending = $event"
         v-model="form.classification"
         :support-url="community?.supportUrl"
         :report-url="community?.reportUrl"
-        :topics="tagData?.tags ?? []"
-        :disabled="busy || tagsPending || !!tagsError"
+        :disabled="busy"
         :error="fieldErrors.classification"
       >
         <div class="field">

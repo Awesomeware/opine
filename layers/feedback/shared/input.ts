@@ -8,10 +8,6 @@ export function fields(input: unknown, allowed: string[]) {
   return Object.keys(value).every((key) => allowed.includes(key)) ? value : null
 }
 
-export function validVersion(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value < 2147483647
-}
-
 export const commentLimit = 10_000
 
 export function validateBody(value: unknown): Validation<{ body: string }> {

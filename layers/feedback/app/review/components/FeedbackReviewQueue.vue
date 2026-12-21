@@ -21,10 +21,6 @@ const {
   filters,
   applied,
   posts,
-  tags,
-  tagsError,
-  tagsLoading,
-  loadTags,
   cursor,
   loading,
   loaded,
@@ -119,14 +115,8 @@ async function loadMore() {
     v-model:search="filters.q"
     v-model:queue="filters.queue"
     v-model:sort="filters.sort"
-    :available-tags="tags"
-    :tags-unavailable="tagsLoading || !!tagsError"
     @apply="apply"
   />
-  <Notice v-if="tagsError" class="queue-notice" as="div" role="alert">
-    <p>{{ tagsError }}</p>
-    <Button :busy="tagsLoading" @click="loadTags">Retry topics</Button>
-  </Notice>
   <Notice v-if="error" class="queue-notice" as="div" role="alert">
     <p>{{ error }}</p>
     <Button @click="load()">Retry queue</Button>

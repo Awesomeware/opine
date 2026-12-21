@@ -1,4 +1,4 @@
-import { validateClassificationAssignment } from './classification.ts'
+import { requireClassification } from './classification.ts'
 import { and, desc, eq, gte } from 'drizzle-orm'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
@@ -9,7 +9,6 @@ import { followPost } from '../subscriptions/following.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 import { positiveInteger } from '../common/config.ts'
 import type { FeedbackTransaction } from '../common/database.ts'
-import { replacePostTopic } from './tags.ts'
 
 // The caller supplies an authenticated internal user ID and validated input.
 export async function createPost(authorId: string, input: PostInput) {
@@ -18,9 +17,8 @@ export async function createPost(authorId: string, input: PostInput) {
 
     await enforcePostLimit(transaction, authorId)
 
-    const { classification, ...postInput } = input
-    if (!classification) throw new FeedbackWriteError(400, 'Choose a primary topic and intent.')
-    await validateClassificationAssignment(transaction, classification)
+    const { classification: submittedClassification, ...postInput } = input
+    const classification = requireClassification(submittedClassification)
     const createdAt = new Date()
     let post: { id: string; publicId: string } | undefined
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -38,7 +36,6 @@ export async function createPost(authorId: string, input: PostInput) {
       throw new FeedbackWriteError(503, 'Unable to assign a public ID. Please try again.')
     }
 
-    await replacePostTopic(transaction, post.id, classification.primaryTopicId)
     await appendEvent(transaction, {
       type: 'post.created',
       actorId: authorId,

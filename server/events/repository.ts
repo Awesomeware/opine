@@ -42,8 +42,6 @@ type EventDetails = {
   'reaction.changed': PostDetails & { from: Reaction; to: Reaction }
   'post.followed': PostDetails
   'post.unfollowed': PostDetails
-  'tag.created': { tagId: string; version: number }
-  'tag.updated': { tagId: string; version: number; changedFields: string[] }
   'role.granted': { userId: string; role: PrivilegedRole }
   'role.revoked': { userId: string; role: PrivilegedRole }
 }
