@@ -21,11 +21,9 @@ for (const theme of ['light', 'dark'] as const) {
   test(`${theme} palette retains readable text, controls and illustrated icons`, async ({
     page,
   }) => {
-    await page.goto(story)
-    await page.evaluate((appearance) => {
-      document.documentElement.dataset.appearance = appearance
-    }, theme)
+    await page.goto(`${story}&globals=appearance:${theme}`)
     await expect(page.locator('.ui-brand')).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('data-appearance', theme)
     const contrasts = await page.evaluate(() => {
       const probe = document.createElement('span')
       document.body.append(probe)
@@ -98,11 +96,9 @@ for (const theme of ['light', 'dark'] as const) {
   test(`${theme} colors are independently customizable and reflow at both screen sizes`, async ({
     page,
   }, testInfo) => {
-    await page.goto(story)
-    await page.evaluate((appearance) => {
-      document.documentElement.dataset.appearance = appearance
-    }, theme)
+    await page.goto(`${story}&globals=appearance:${theme}`)
     await expect(page.locator('.ui-brand')).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('data-appearance', theme)
     await page.evaluate(() => document.fonts.ready)
     for (const [name, width, height] of [
       ['desktop', 1280, 900],
