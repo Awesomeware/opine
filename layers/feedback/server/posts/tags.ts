@@ -8,8 +8,7 @@ import { FeedbackWriteError } from '../common/errors.ts'
 import type { FeedbackTransaction } from '../common/database.ts'
 
 export const defaultFeedbackTags = [
-  ['Classes and builds', '🧙', 'character', 'classes'],
-  ['Spells and abilities', '🪄', 'character', 'abilities'],
+  ['Classes, builds, spells and abilities', '🪄', 'character', 'abilities'],
   ['Items and equipment', '🏹', 'character', 'items'],
   ['Zones, NPCs, and encounters', '🗺️', 'world', 'encounters'],
   ['Quests and other content', '📜', 'world', 'quests'],
@@ -27,7 +26,8 @@ export const defaultFeedbackTags = [
   ['Customer service', '🤝', 'services', 'service'],
   ['Fair play and enforcement', '⚖️', 'services', 'enforcement'],
 ].map(([name, icon, group, templateKey], index) => ({
-  id: `10000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+  // Built-in ID 001 was merged into 002; retain all remaining installation IDs.
+  id: `10000000-0000-4000-8000-${String(index + 2).padStart(12, '0')}`,
   name: name!,
   icon: icon!,
   group: group!,

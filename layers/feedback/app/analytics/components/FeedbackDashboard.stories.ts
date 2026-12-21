@@ -23,7 +23,7 @@ const scenarios: {
     intent: 'broken',
     type: 'class',
     name: 'Druid',
-    topic: 'Spells and abilities',
+    topic: 'Classes, builds, spells and abilities',
   },
   {
     title: 'Thrash goes on cooldown while stunned',
@@ -31,7 +31,7 @@ const scenarios: {
     intent: 'broken',
     type: 'ability',
     name: 'Thrash',
-    topic: 'Spells and abilities',
+    topic: 'Classes, builds, spells and abilities',
   },
   {
     title: 'Remove the melee damage cap at level 30 and below',
@@ -39,7 +39,7 @@ const scenarios: {
     intent: 'adjust',
     type: 'class',
     name: 'Warrior',
-    topic: 'Classes and builds',
+    topic: 'Classes, builds, spells and abilities',
   },
   {
     title: 'The PoH dungeon crawl takes too long',
@@ -63,7 +63,7 @@ const scenarios: {
     intent: 'adjust',
     type: 'ability',
     name: 'Harm Touch',
-    topic: 'Spells and abilities',
+    topic: 'Classes, builds, spells and abilities',
   },
   {
     title: 'Rampage cooldown stops reducing at 60 seconds',
@@ -71,7 +71,7 @@ const scenarios: {
     intent: 'broken',
     type: 'ability',
     name: 'Rampage',
-    topic: 'Spells and abilities',
+    topic: 'Classes, builds, spells and abilities',
   },
   {
     title: 'Make Druid healing indicators easier to read',

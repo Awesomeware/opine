@@ -54,6 +54,7 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 
 ## Feedback classification — implemented locally
 
+- [x] Combine the built-in class/build and spell/ability topics, with independently optional class and spell/ability fields and a preserving [data migration](migrations.md#combined-character-topic).
 - [x] Required primary topic and intent, optional code-owned contextual fields, up to two related topics, public display, combined search/filtering and topic administration.
 - [x] Shared UI components and interactive Storybook coverage, including every detail template, draft discard/recovery, keyboard use and narrow layouts.
 - [x] Guarded fresh schema and explicit prototype reset/setup. The local Compose database `opine` at `127.0.0.1:5432` was reset and reseeded on 2026-12-05; no hosted database was changed.

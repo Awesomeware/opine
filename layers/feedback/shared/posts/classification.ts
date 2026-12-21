@@ -80,7 +80,7 @@ export const detailTemplates: {
   {
     key: 'abilities',
     version: 1,
-    label: 'Spells and abilities',
+    label: 'Classes, builds, spells and abilities',
     fields: [
       names('names', 'Spell or ability names'),
       text('rank', 'Rank or version'),

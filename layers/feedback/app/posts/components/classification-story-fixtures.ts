@@ -2,7 +2,7 @@ import type { FeedbackTag } from '../../../shared/posts/contracts'
 export const classificationTopics: FeedbackTag[] = [
   {
     id: '00000000-0000-4000-8000-000000000001',
-    name: 'Spells and abilities',
+    name: 'Classes, builds, spells and abilities',
     description: 'How your abilities work and feel.',
     icon: '✨',
     group: 'character',

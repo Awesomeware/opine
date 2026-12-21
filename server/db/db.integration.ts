@@ -308,7 +308,7 @@ test('classification upgrade refuses existing prototype posts and requires class
     await applyMigrations(database, 15)
     assert.equal(
       (await database.query('select count(*)::int as count from feedback_tag')).rows[0].count,
-      18,
+      17,
     )
     await assert.rejects(
       database.query(

@@ -195,7 +195,9 @@ test('examples classify the player scenarios with contextual details and past ac
 
 test('example tags respect disabled choices and preserve authors’ removed assignments', async () => {
   const database = getDatabase()
-  const abilities = defaultFeedbackTags.find((tag) => tag.name === 'Spells and abilities')!
+  const abilities = defaultFeedbackTags.find(
+    (tag) => tag.name === 'Classes, builds, spells and abilities',
+  )!
   await database
     .update(schema.feedbackTag)
     .set({ isActive: false })
@@ -210,23 +212,23 @@ test('example tags respect disabled choices and preserve authors’ removed assi
     ).length,
     0,
   )
-  assert.equal((await database.select().from(schema.feedbackPostTag)).length, 3)
-  assert.equal((await database.select().from(schema.feedbackPost)).length, 3)
+  assert.equal((await database.select().from(schema.feedbackPostTag)).length, 2)
+  assert.equal((await database.select().from(schema.feedbackPost)).length, 2)
   await database
     .delete(schema.feedbackPostTag)
-    .where(eq(schema.feedbackPostTag.postId, examplePostIds[2]))
+    .where(eq(schema.feedbackPostTag.postId, examplePostIds[3]))
   await database
     .update(schema.feedbackTag)
     .set({ isActive: true, name: 'Abilities' })
     .where(eq(schema.feedbackTag.id, abilities.id))
-  assert.deepEqual(await seedExampleData(), { createdPosts: 4 })
+  assert.deepEqual(await seedExampleData(), { createdPosts: 5 })
   assert.equal((await database.select().from(schema.feedbackPostTag)).length, 6)
   assert.equal(
     (
       await database
         .select()
         .from(schema.feedbackPostTag)
-        .where(eq(schema.feedbackPostTag.postId, examplePostIds[2]))
+        .where(eq(schema.feedbackPostTag.postId, examplePostIds[3]))
     ).length,
     0,
   )

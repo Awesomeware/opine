@@ -80,3 +80,16 @@ test('class details accept class and level but reject the removed play context',
     },
   )
 })
+
+test('combined character details allow class, abilities, both, or neither', () => {
+  for (const details of [
+    {},
+    { classes: 'Druid / Warrior' },
+    { names: ['Harm Touch', 'Thrash'] },
+    { classes: 'Druid / Warrior', names: ['Thrash'] },
+  ]) {
+    const result = validateClassification({ ...base, details })
+    assert.equal(result.success, true)
+    if (result.success) assert.deepEqual(result.data.details, details)
+  }
+})

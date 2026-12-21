@@ -141,6 +141,13 @@
       "when": 1797682100618,
       "tag": "0019_moderation_tools",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797887254625,
+      "tag": "0020_combined_character_topic",
+      "breakpoints": true
     }
   ]
 }

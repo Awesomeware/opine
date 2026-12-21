@@ -7,7 +7,7 @@ const meta = {
   component: FeedbackTopicFields,
   args: {
     modelValue: {
-      name: 'Spells and abilities',
+      name: 'Classes, builds, spells and abilities',
       icon: '✨',
       description: 'How spells and abilities feel in play.',
       group: 'character',

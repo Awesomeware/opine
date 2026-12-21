@@ -49,7 +49,7 @@ const fields = computed(() => [
 // Stored fields remain available for compatibility checks when editing older posts.
 const formFieldKeys: Record<string, string[]> = {
   classes: ['classes'],
-  abilities: ['names'],
+  abilities: ['classes', 'names'],
   items: ['names'],
   encounters: ['zone', 'names'],
   quests: ['names', 'zone'],

@@ -65,14 +65,25 @@ test('classification preserves drafts until affected details are explicitly disc
   await page.getByRole('button', { name: 'Game experience', exact: true }).click()
   await page.getByRole('radio', { name: 'General game feedback', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Spell or ability names')
+  await expect(page.getByRole('alert')).toContainText('Class or class combination')
   await page.getByRole('button', { name: 'Keep current classification' }).click()
-  await expect(page.getByRole('radio', { name: 'Spells and abilities', exact: true })).toBeChecked()
-  await expect(page.getByRole('radio', { name: 'Spells and abilities', exact: true })).toBeFocused()
+  await expect(
+    page.getByRole('radio', { name: 'Classes, builds, spells and abilities', exact: true }),
+  ).toBeChecked()
+  await expect(
+    page.getByRole('radio', { name: 'Classes, builds, spells and abilities', exact: true }),
+  ).toBeFocused()
   await expect(
     page.getByRole('textbox', { name: 'Spell or ability names 1', exact: true }),
   ).toHaveValue('Moonfire')
+  await expect(
+    page.getByLabel('Class or class combination (optional)', { exact: true }),
+  ).toHaveValue('Druid / Wizard')
   await page.getByRole('radio', { name: 'General game feedback', exact: true }).click()
   await page.getByRole('button', { name: 'Discard affected details' }).click()
+  await expect(
+    page.getByLabel('Class or class combination (optional)', { exact: true }),
+  ).toHaveCount(0)
   await expect(
     page.getByRole('textbox', { name: 'Spell or ability names 1', exact: true }),
   ).toHaveCount(0)
@@ -115,7 +126,10 @@ test('all topics show only essential context through the production form at narr
   const expectedFields: Record<string, { text?: string[]; names?: string }> = {
     'No extra details': {},
     'Classes and builds': { text: ['Class or class combination'] },
-    'Spells and abilities': { names: 'Spell or ability names' },
+    'Classes, builds, spells and abilities': {
+      text: ['Class or class combination'],
+      names: 'Spell or ability names',
+    },
     'Items and equipment': { names: 'Item names' },
     'Zones, NPCs, and encounters': { text: ['Zone'], names: 'NPC, enemy, or encounter names' },
     'Quests and other content': { text: ['Zone'], names: 'Quest or content names' },

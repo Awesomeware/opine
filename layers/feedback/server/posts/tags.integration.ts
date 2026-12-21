@@ -36,7 +36,7 @@ const metadata = {
   templateVersion: 1,
 }
 const content = { title: 'Topic feedback', description: 'Feedback body', desiredImprovement: null }
-function classification(primary = defaultFeedbackTags[13]!, relatedTopicIds: string[] = []) {
+function classification(primary = defaultFeedbackTags[12]!, relatedTopicIds: string[] = []) {
   return {
     primaryTopicId: primary.id,
     relatedTopicIds,
@@ -48,7 +48,19 @@ function classification(primary = defaultFeedbackTags[13]!, relatedTopicIds: str
 }
 test('topic catalog seeds metadata, rejects duplicate names, and retains administrator versions', async () => {
   const tags = await listTags()
-  assert.equal(tags.length, 18)
+  assert.equal(tags.length, 17)
+  assert.deepEqual(
+    tags.map((tag) => tag.id).sort(),
+    Array.from(
+      { length: 17 },
+      (_, index) => `10000000-0000-4000-8000-${String(index + 2).padStart(12, '0')}`,
+    ),
+  )
+  assert.equal(
+    tags.find((tag) => tag.templateKey === 'abilities')?.name,
+    'Classes, builds, spells and abilities',
+  )
+  assert.ok(!tags.some((tag) => tag.templateKey === 'classes'))
   for (const topic of defaultFeedbackTags)
     assert.ok(tags.some((row) => row.id === topic.id && row.templateKey === topic.templateKey))
   const admin = await createMember({ roles: ['administrator'] })
@@ -117,7 +129,7 @@ test('classification saves atomically, preserves omitted edits, and retains disa
 test('catalog reassignment conflicts for new assignments but stored templates remain editable', async () => {
   const member = await createMember()
   const other = await createMember()
-  const primary = defaultFeedbackTags[1]!
+  const primary = defaultFeedbackTags[0]!
   const selected = { ...classification(primary), details: { names: ['Fireball'] } }
   const post = await createPost(member.user.id, { ...content, classification: selected })
   await updateTag(primary.id, { ...primary, templateKey: 'none', isActive: true, version: 1 }, null)
@@ -142,7 +154,7 @@ test('catalog reassignment conflicts for new assignments but stored templates re
 })
 test('template reassignment racing submission either preserves the displayed template or conflicts atomically', async () => {
   const member = await createMember()
-  const primary = defaultFeedbackTags[1]!
+  const primary = defaultFeedbackTags[0]!
   const selected = { ...classification(primary), details: { names: ['Fireball'] } }
   const [creation, reassignment] = await Promise.allSettled([
     createPost(member.user.id, { ...content, classification: selected }),
@@ -185,7 +197,7 @@ test('topic disable and assignment serialize', async () => {
 })
 test('context search and topic/intent filters combine before pagination for public and manager reads', async () => {
   const member = await createMember()
-  const primary = defaultFeedbackTags[1]!
+  const primary = defaultFeedbackTags[0]!
   const selected = {
     ...classification(primary),
     intent: 'adjust' as const,
@@ -269,7 +281,10 @@ test('icon migration preserves custom names, disabled tags, assignments and nami
     assert.equal(tags.find((tag) => tag.name === 'UI')!.icon, '💻')
     assert.equal(tags.find((tag) => tag.name === '$$$')!.icon, '🛍️')
     assert.equal(tags.find((tag) => tag.name === 'Marketplace')!.icon, null)
-    assert.equal(tags.find((tag) => tag.name === 'Class Specific')!.id, defaultFeedbackTags[2]!.id)
+    assert.equal(
+      tags.find((tag) => tag.name === 'Class Specific')!.id,
+      '10000000-0000-4000-8000-000000000003',
+    )
     assert.equal(tags.filter((tag) => tag.name === 'Items').length, 1)
     assert.equal(tags.find((tag) => tag.name === 'Items')!.icon, null)
   })

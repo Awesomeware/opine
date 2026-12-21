@@ -111,3 +111,22 @@ follow the [maintenance procedure](render.md#breaking-change-releases) when old 
 could overlap enabled moderation. Do not roll back to code that exposes archived content or lets
 restricted accounts contribute. Keep traffic blocked until a compatible enforcing version is
 verified. Local migration and fixture setup do not authorize a hosted rollout.
+
+## Combined character topic
+
+Migration `0020_combined_character_topic.sql` combines the two built-in class/build
+and spell/ability topics as **Classes, builds, spells and abilities**. It retains
+the abilities topic ID ending `002`, moves primary and related assignments from
+`001`, removes duplicate assignments, and retains every other topic ID. The
+migration locks affected tables while moving assignments. Post content, authors,
+contextual details and timestamps are preserved; this is not an author edit or a
+reset. Administrator-created topics and their stored templates remain supported.
+
+Ordinary built-in `classes` v1 posts become `abilities` v1, which already supports
+class combinations and historical level details. Other stored templates remain
+unchanged. The previous application can read this format; pre-deploy migration
+requires no schema reset. As always, compare all pending migrations with the
+actual live revision before pushing. Previously opened forms referring to `001`
+must reload the topic catalog before saving. Saved topic-filter URLs containing
+`001` must be reselected using the combined topic; the separate class and ability
+dashboard subject filters are unchanged.
