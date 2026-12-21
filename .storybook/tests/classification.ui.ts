@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { detailTemplates } from '../../layers/feedback/shared/posts/classification'
 const story = (id: string) => `/iframe.html?id=${id}&viewMode=story`
 
 test('grouped choices support keyboard selection and search', async ({ page }) => {
@@ -88,8 +89,7 @@ test('classification preserves drafts until affected details are explicitly disc
     page.getByRole('textbox', { name: 'Spell or ability names 1', exact: true }),
   ).toHaveCount(0)
   await page.getByRole('radio', { name: 'Share an experience', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('Brief reproduction steps')
-  await page.getByRole('button', { name: 'Discard affected details' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByRole('radio', { name: 'Share an experience', exact: true })).toBeChecked()
 })
 
@@ -103,7 +103,7 @@ test('stored templates retain their privacy notice and survive returning to the 
   await expect(page.getByLabel('Service channel (optional)')).toHaveCount(0)
   await page.getByRole('button', { name: 'Game experience', exact: true }).click()
   await page.getByRole('radio', { name: 'General game feedback', exact: true }).click()
-  await page.getByRole('button', { name: 'Discard affected details' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await page.getByRole('radio', { name: 'Customer service', exact: true }).check()
   await expect(page.getByLabel('Service channel (optional)')).toHaveCount(0)
   await expect(
@@ -123,32 +123,14 @@ test('all topics show only essential context through the production form at narr
     await expect(group).toHaveAttribute('aria-expanded', 'false')
     await group.click()
   }
-  const expectedFields: Record<string, { text?: string[]; names?: string }> = {
-    'No extra details': {},
-    'Classes and builds': { text: ['Class or class combination'] },
-    'Classes, builds, spells and abilities': {
-      text: ['Class or class combination'],
-      names: 'Spell or ability names',
-    },
-    'Items and equipment': { names: 'Item names' },
-    'Zones, NPCs, and encounters': { text: ['Zone'], names: 'NPC, enemy, or encounter names' },
-    'Quests and other content': { text: ['Zone'], names: 'Quest or content names' },
-    'Progression and rewards': {},
-    'Crafting, trading, and economy': { names: 'Craft, item, or currency' },
-    'Social and group play': {},
-    Events: { names: 'Event names' },
-    'Interface and controls': { text: ['Screen, window, or action'] },
-    Accessibility: { text: ['Affected feature'] },
-    'Performance and stability': {},
-    'Art, audio, and world presentation': { names: 'Asset, location, or content names' },
-    'Communication and community relations': { text: ['Public reference link'] },
-    'Pricing, shop, and value': { text: ['Product or offer'] },
-    'Customer service': {},
-    'Fair play and enforcement': { text: ['Public policy link'] },
-  }
-  await expect(topics.getByRole('radio')).toHaveCount(Object.keys(expectedFields).length)
+  await expect(topics.getByRole('radio')).toHaveCount(detailTemplates.length)
   await page.getByRole('radio', { name: 'Something seems broken', exact: true }).check()
-  for (const [topic, fields] of Object.entries(expectedFields)) {
+  for (const template of detailTemplates) {
+    const topic = template.label
+    const fields = {
+      text: template.fields.filter((field) => field.kind === 'text').map((field) => field.label),
+      names: template.fields.find((field) => field.kind === 'names')?.label,
+    }
     const choice = topics.getByRole('radio', { name: topic, exact: true })
     await choice.check()
     await expect(choice).toBeChecked()

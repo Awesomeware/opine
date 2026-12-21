@@ -195,22 +195,6 @@ test('pill badges support decorative icons and text-only labels', async ({ page 
   await expect(badge.locator('[aria-hidden="true"]')).toHaveCount(0)
 })
 
-test('public tags render as descriptive labels rather than interactive filters', async ({
-  page,
-}) => {
-  await page.goto(story('feedback-tags--default'))
-  const tags = page.getByRole('list', { name: 'Related topics', exact: true })
-  await expect(tags.getByRole('listitem')).toHaveText([/🕹️\s*Gameplay/, 'UI'])
-  await expect(tags.locator('[aria-hidden="true"]')).toHaveText('🕹️')
-  await expect(tags).toMatchAriaSnapshot(`
-    - list "Related topics":
-      - listitem: Gameplay
-      - listitem: UI
-  `)
-  await expect(tags.getByRole('button')).toHaveCount(0)
-  await expect(tags.getByRole('link')).toHaveCount(0)
-})
-
 test('shared form defaults keep native checkboxes compact and keyboard usable', async ({
   page,
 }) => {
@@ -434,9 +418,7 @@ test('topic filters support multiple keyboard choices, clearing, and narrow refl
   await expect(gameplay).toBeChecked()
   await expect(ui).toBeChecked()
   await expect(disclosure).toHaveText(/2 selected/)
-  await expect(
-    page.getByText('Matches any primary or related topic selected', { exact: true }),
-  ).toBeVisible()
+  await expect(page.getByText('Matches any selected topic', { exact: true })).toBeVisible()
   await expect(page.getByRole('status')).toHaveText('Filters have not been applied.')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,

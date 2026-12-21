@@ -59,8 +59,6 @@ const examples: ExamplePost[] = [
     details: {
       names: ['Druid heal-over-time line'],
       classes: 'Druid',
-      reproduction:
-        'Cast a druid HoT on a pet, target a player, then try casting the same HoT on that player.',
     },
     comments: [
       {
@@ -94,8 +92,6 @@ const examples: ExamplePost[] = [
     intent: 'broken',
     details: {
       names: ['Thrash'],
-      reproduction:
-        'Have Thrash ready, become stunned, press Thrash during the stun, then check its cooldown after the stun ends.',
     },
     comments: [
       {
@@ -120,7 +116,7 @@ const examples: ExamplePost[] = [
       'The melee damage cap at level 30 and below makes weapon upgrades feel less useful than they should. Ranged auto-attacks do not seem to hit the same restriction. I would like the melee cap removed so the two approaches are treated consistently while levelling.',
     topic: 'Classes, builds, spells and abilities',
     intent: 'adjust',
-    details: { classes: 'Melee builds', level: '30 and below' },
+    details: { classes: 'Melee builds' },
     comments: [
       {
         type: 'different_view',
@@ -140,7 +136,7 @@ const examples: ExamplePost[] = [
       'A full PoH crawl asks for more uninterrupted time than our group can usually manage. By the later part of the run, people need to leave even when the group is doing well. I would like the pacing reviewed so we can make meaningful progress in a shorter session without losing the dungeon-crawl feel.',
     topic: 'Zones, NPCs, and encounters',
     intent: 'adjust',
-    details: { zone: 'PoH', aspect: 'Other' },
+    details: { zone: 'PoH' },
     comments: [
       {
         type: 'context',
@@ -160,7 +156,7 @@ const examples: ExamplePost[] = [
       'We have been running Nek Castle for Checkmate and the drop feels extremely rare. It might be around 1%, or even less, but that is a guess from our runs rather than a measured drop rate. Please review whether the reward is meant to take this much repetition.',
     topic: 'Zones, NPCs, and encounters',
     intent: 'adjust',
-    details: { zone: 'Nek Castle', aspect: 'Drops' },
+    details: { zone: 'Nek Castle' },
     comments: [
       {
         type: 'discussion',
@@ -180,7 +176,7 @@ const examples: ExamplePost[] = [
       'On a shadowknight at level 40 and below, Harm Touch does not feel worth using. The impact is too small for an ability that should be a memorable part of the class. Please look at its lower-level scaling rather than judging it only by how it performs later on.',
     topic: 'Classes, builds, spells and abilities',
     intent: 'adjust',
-    details: { names: ['Harm Touch'], classes: 'Shadowknight', level: '40 and below' },
+    details: { names: ['Harm Touch'], classes: 'Shadowknight' },
     comments: [
       {
         type: 'context',
@@ -202,8 +198,6 @@ const examples: ExamplePost[] = [
     intent: 'broken',
     details: {
       names: ['Rampage'],
-      reproduction:
-        'Apply cooldown-reduction effects that should bring Rampage below 60 seconds, use Rampage, and compare the actual reuse time with the expected reduction.',
     },
     comments: [
       {
@@ -268,7 +262,7 @@ const localExamples: ExamplePost[] = [
       'I enjoy the atmosphere and the feeling of exploring Nek Castle. If its drops are adjusted, please keep the dungeon itself worth exploring rather than turning it into a quick stop for one item.',
     topic: 'Zones, NPCs, and encounters',
     intent: 'praise',
-    details: { zone: 'Nek Castle', aspect: 'Other' },
+    details: { zone: 'Nek Castle' },
     comments: [
       {
         type: 'context',
@@ -336,7 +330,6 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
         continue
       const classification = {
         primaryTopicId: primary.id,
-        relatedTopicIds: [],
         intent: example.intent,
         templateKey: primary.templateKey,
         templateVersion: primary.templateVersion,
@@ -350,7 +343,6 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
           title: example.title,
           classification,
           description: example.description,
-          desiredImprovement: null,
           lockedAt: example.locked
             ? at(hoursAgo - example.comments.length - example.responses.length - 1)
             : null,
@@ -362,12 +354,10 @@ export async function seedExampleData({ localDemo = false }: { localDemo?: boole
       // Treat each post and its participation as one example; never replenish edited data.
       if (!post) continue
       createdPosts++
-      await transaction.insert(feedbackPostTag).values(
-        [classification.primaryTopicId, ...classification.relatedTopicIds].map((tagId) => ({
-          postId,
-          tagId,
-        })),
-      )
+      await transaction.insert(feedbackPostTag).values({
+        postId,
+        tagId: classification.primaryTopicId,
+      })
       await transaction
         .insert(feedbackFollow)
         .values(players.map((userId) => ({ postId, userId, createdAt: at(hoursAgo) })))

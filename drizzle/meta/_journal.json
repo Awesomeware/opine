@@ -148,6 +148,13 @@
       "when": 1797887254625,
       "tag": "0020_combined_character_topic",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797888134745,
+      "tag": "0021_retire_hidden_fields",
+      "breakpoints": true
     }
   ]
 }

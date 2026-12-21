@@ -22,7 +22,7 @@ test('rejects oversized declared and streamed bodies before collecting the entir
 
 test('accepts maximum escaped Unicode content and does not trust a smaller declared length', async () => {
   const body = Buffer.from(
-    `{"title":"${'\\u754c'.repeat(200)}","description":"${'\\u754c'.repeat(10000)}","desiredImprovement":"${'\\u754c'.repeat(5000)}"}`,
+    `{"title":"${'\\u754c'.repeat(200)}","description":"${'\\u754c'.repeat(10000)}"}`,
   )
   assert.deepEqual(await readBoundedBody(request([body])), body)
   await assert.rejects(readBoundedBody(request([Buffer.alloc(requestBodyLimit + 1)], '1')), {

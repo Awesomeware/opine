@@ -5,10 +5,8 @@ import { postEditInput, emptyClassification, type PostForm } from './post-editor
 const post: PostForm = {
   title: 'Title',
   description: 'Feedback',
-  desiredImprovement: '',
   classification: {
     primaryTopicId: '00000000-0000-4000-8000-000000000001',
-    relatedTopicIds: [],
     intent: 'experience',
     templateKey: 'none',
     templateVersion: 1,
@@ -16,11 +14,10 @@ const post: PostForm = {
   },
 }
 
-test('post edits send complete classification and explicitly clear related topics', () => {
+test('post edits send only current form fields and complete classification', () => {
   const result = postEditInput(post)
   assert.ok(result.success)
-  assert.deepEqual(result.data.classification, post.classification)
-  assert.equal(result.data.desiredImprovement, null)
+  assert.deepEqual(result.data, post)
 })
 test('a new draft never silently selects a topic or intent', () => {
   const result = postEditInput({ ...post, classification: emptyClassification() })

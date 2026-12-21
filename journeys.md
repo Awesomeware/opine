@@ -64,9 +64,9 @@ The walkthrough requires no curator, summary, duplicate merge, or Discord bot in
 ## Classification walkthrough
 
 - Submit broad feedback with General game feedback and a chosen intent, leaving all details empty. Neither choice is preselected.
-- Submit a spell adjustment with multiple free-text names and a class combination. Submit suspected breakage with optional diagnostics; positive feedback needs no complaint or remedy.
+- Submit a spell adjustment with multiple free-text names and a class combination. Submit item feedback with an optional relevant class/build. Submit suspected breakage with diagnostic information in the description; positive feedback needs no complaint or remedy.
 - Change topic or intent with populated details. Review the removal explanation and cancel without losing the draft, then confirm and verify no stale hidden fields are saved.
-- Search a named subject and combine topic and intent filters in public and manager lists. Match related topics and results beyond the first page without duplicates.
+- Search a named subject and combine topic and intent filters in public and manager lists. Match primary topics and results beyond the first page without duplicates.
 - Review service and fair-play guidance and configured private-channel links. All submitted details remain public.
 - Change a topic template while a form is open. The next assignment must show a conflict and retain the draft for explicit review; existing saved posts keep their supported template.
 

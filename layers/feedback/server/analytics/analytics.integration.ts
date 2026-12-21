@@ -272,12 +272,12 @@ test('last seven days uses exact instants and includes current-week reports', as
   assert.equal((await getFeedbackAnalytics({ ...filters, days: 30 }, now)).totals.posts, 3)
 })
 
-test('edits update historical membership; literal search includes supported old context without guessing subjects', async () => {
+test('edits update historical membership; literal search includes visible non-subject context without guessing subjects', async () => {
   const make = await fixtures()
   const post = await make({
-    templateKey: 'abilities',
+    templateKey: 'communication',
     intent: 'broken',
-    details: { names: ['Thrash'], rank: 'Druid_% version' },
+    details: { reference: 'https://example.test/Druid_%' },
   })
   assert.equal((await getFeedbackAnalytics({ ...filters, q: 'Druid_%' }, now)).results.total, 1)
   assert.equal((await getFeedbackAnalytics({ ...filters, q: 'DruidX' }, now)).results.total, 0)

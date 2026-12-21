@@ -8,7 +8,6 @@ const meta = {
     topics: classificationTopics,
     classification: {
       primaryTopicId: classificationTopics[0]!.id,
-      relatedTopicIds: [classificationTopics[1]!.id],
       intent: 'adjust',
       templateKey: 'abilities',
       templateVersion: 1,

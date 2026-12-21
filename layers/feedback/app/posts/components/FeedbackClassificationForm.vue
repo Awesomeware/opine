@@ -8,7 +8,6 @@ import {
   feedbackIntents,
   topicGroups,
   getDetailTemplate,
-  bugDetailFields,
 } from '../../../shared/posts/classification'
 import type { FeedbackTag } from '../../../shared/posts/contracts'
 import type { ClassificationDraft } from '../utils/post-editor-input'
@@ -41,30 +40,7 @@ watch(pending, async (value) => {
 const template = computed(() =>
   getDetailTemplate(model.value.templateKey, model.value.templateVersion),
 )
-const fields = computed(() => [
-  ...(template.value?.fields ?? []),
-  ...(model.value.intent === 'broken' ? bugDetailFields : []),
-])
-// Keep identifiers in the form; explanations belong in the main feedback text.
-// Stored fields remain available for compatibility checks when editing older posts.
-const formFieldKeys: Record<string, string[]> = {
-  classes: ['classes'],
-  abilities: ['classes', 'names'],
-  items: ['names'],
-  encounters: ['zone', 'names'],
-  quests: ['names', 'zone'],
-  economy: ['names'],
-  events: ['names'],
-  interface: ['feature'],
-  accessibility: ['feature'],
-  presentation: ['names'],
-  communication: ['reference'],
-  pricing: ['product'],
-  enforcement: ['reference'],
-}
-const visibleFields = computed(() =>
-  fields.value.filter((field) => formFieldKeys[model.value.templateKey]?.includes(field.key)),
-)
+const fields = computed(() => template.value?.fields ?? [])
 const topicOptions = computed(() =>
   props.topics
     .filter(
@@ -98,10 +74,7 @@ const primary = computed({ get: () => model.value.primaryTopicId, set: changeTop
 const intent = computed({ get: () => model.value.intent, set: changeIntent })
 
 function propose(next: ClassificationDraft) {
-  const nextFields = [
-    ...(getDetailTemplate(next.templateKey, next.templateVersion)?.fields ?? []),
-    ...(next.intent === 'broken' ? bugDetailFields : []),
-  ]
+  const nextFields = getDetailTemplate(next.templateKey, next.templateVersion)?.fields ?? []
   const compatible = new Set(
     nextFields
       .filter((field) =>
@@ -109,8 +82,7 @@ function propose(next: ClassificationDraft) {
           (current) =>
             current.key === field.key &&
             current.kind === field.kind &&
-            (field.kind !== 'names' || current.label === field.label) &&
-            JSON.stringify(current.options) === JSON.stringify(field.options),
+            (field.kind !== 'names' || current.label === field.label),
         ),
       )
       .map((field) => field.key),
@@ -145,7 +117,6 @@ function changeTopic(topicId: string) {
       topicId === props.originalPrimary
         ? (props.originalTemplateVersion ?? topic.templateVersion)
         : topic.templateVersion,
-    relatedTopicIds: model.value.relatedTopicIds.filter((value) => value !== topicId),
   })
 }
 function changeIntent(value: string) {
@@ -215,8 +186,8 @@ function setDetail(key: string, value: string | string[]) {
       details are public; use the game's private reporting channel for individual reports.
       <a v-if="reportUrl" :href="reportUrl">Report privately</a>
     </p>
-    <div v-if="visibleFields.length" class="specifics">
-      <template v-for="field in visibleFields" :key="field.key">
+    <div v-if="fields.length" class="specifics">
+      <template v-for="field in fields" :key="field.key">
         <TextEntries
           v-if="field.kind === 'names'"
           :label="field.label"

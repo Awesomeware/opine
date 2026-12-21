@@ -30,7 +30,6 @@ export const feedbackPost = pgTable(
     classification: jsonb('classification').$type<FeedbackClassification>().notNull(),
     title: text('title').notNull(),
     description: text('description').notNull(),
-    desiredImprovement: text('desired_improvement'),
     editedAt: timestamp('edited_at', { withTimezone: true, precision: 3 }),
     lockedAt: timestamp('locked_at', { withTimezone: true, precision: 3 }),
     archivedAt: timestamp('archived_at', { withTimezone: true, precision: 3 }),
@@ -47,8 +46,7 @@ export const feedbackPost = pgTable(
       and jsonb_typeof(${table.classification}->'primaryTopicId') = 'string'
       and (${table.classification}->>'primaryTopicId') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       and (${table.classification}->>'intent') in ('adjust', 'suggest', 'broken', 'experience', 'question', 'praise')
-      and jsonb_typeof(${table.classification}->'relatedTopicIds') = 'array'
-      and jsonb_array_length(${table.classification}->'relatedTopicIds') <= 2
+      and not (${table.classification} ? 'relatedTopicIds')
       and jsonb_typeof(${table.classification}->'templateKey') = 'string'
       and char_length(${table.classification}->>'templateKey') > 0
       and jsonb_typeof(${table.classification}->'templateVersion') = 'number'
@@ -65,10 +63,6 @@ export const feedbackPost = pgTable(
     check(
       'feedback_post_description_valid',
       sql`char_length(btrim(${table.description})) between 1 and 10000 and char_length(${table.description}) <= 10000`,
-    ),
-    check(
-      'feedback_post_improvement_valid',
-      sql`${table.desiredImprovement} is null or (char_length(btrim(${table.desiredImprovement})) between 1 and 5000 and char_length(${table.desiredImprovement}) <= 5000)`,
     ),
   ],
 )

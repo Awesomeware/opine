@@ -13,7 +13,6 @@ const meta = {
     setup() {
       const classification = ref({
         ...args.modelValue,
-        relatedTopicIds: [...args.modelValue.relatedTopicIds],
         details: Object.fromEntries(
           Object.entries(args.modelValue.details).map(([key, value]) => [
             key,
@@ -34,15 +33,12 @@ export const Populated: Story = {
   args: {
     modelValue: {
       primaryTopicId: classificationTopics[0]!.id,
-      relatedTopicIds: [],
       intent: 'broken',
       templateKey: 'abilities',
       templateVersion: 1,
       details: {
         names: ['Moonfire'],
         classes: 'Druid / Wizard',
-        reproduction: 'Cast while moving.',
-        platform: 'Windows',
       },
     },
   },
@@ -62,11 +58,10 @@ export const StoredServiceTemplate: Story = {
     originalTemplateVersion: 1,
     modelValue: {
       primaryTopicId: classificationTopics[2]!.id,
-      relatedTopicIds: [],
       intent: 'experience',
       templateKey: 'service',
       templateVersion: 1,
-      details: { channel: 'Email' },
+      details: {},
     },
   },
 }

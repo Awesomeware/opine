@@ -36,7 +36,6 @@ export function classification(
 ): FeedbackClassification {
   return {
     primaryTopicId: '10000000-0000-4000-8000-000000000014',
-    relatedTopicIds: [],
     intent: 'experience',
     templateKey: 'none',
     templateVersion: 1,
@@ -51,6 +50,7 @@ export async function createFeedbackPost(
 ) {
   assertTestDatabase()
   const { tagIds = [], ...postInput } = options
+  assert.ok(tagIds.length <= 1, 'Feedback fixtures accept one primary topic.')
   const [primary] = tagIds.length
     ? await getDatabase().select().from(feedbackTag).where(eq(feedbackTag.id, tagIds[0]!))
     : []
@@ -60,7 +60,6 @@ export async function createFeedbackPost(
       primary
         ? {
             primaryTopicId: primary.id,
-            relatedTopicIds: tagIds.slice(1),
             templateKey: primary.templateKey,
             templateVersion: primary.templateVersion,
           }
@@ -77,11 +76,6 @@ export async function createFeedbackPost(
     .returning()
   await getDatabase()
     .insert(feedbackPostTag)
-    .values(
-      [selected.primaryTopicId, ...selected.relatedTopicIds].map((tagId) => ({
-        postId: post!.id,
-        tagId,
-      })),
-    )
+    .values({ postId: post!.id, tagId: selected.primaryTopicId })
   return post!
 }

@@ -21,7 +21,6 @@ export function useFeedbackSubmission() {
   const form = reactive<SubmissionForm>({
     title: '',
     description: '',
-    desiredImprovement: '',
     classification: emptyClassification(),
   })
   const fieldErrors = ref<Partial<Record<keyof typeof form, string>>>({})
@@ -50,7 +49,6 @@ export function useFeedbackSubmission() {
       Object.assign(form, {
         title: '',
         description: '',
-        desiredImprovement: '',
         classification: emptyClassification(),
       })
       fieldErrors.value = {}

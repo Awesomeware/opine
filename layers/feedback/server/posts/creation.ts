@@ -9,7 +9,7 @@ import { followPost } from '../subscriptions/following.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 import { positiveInteger } from '../common/config.ts'
 import type { FeedbackTransaction } from '../common/database.ts'
-import { replacePostTags } from './tags.ts'
+import { replacePostTopic } from './tags.ts'
 
 // The caller supplies an authenticated internal user ID and validated input.
 export async function createPost(authorId: string, input: PostInput) {
@@ -38,10 +38,7 @@ export async function createPost(authorId: string, input: PostInput) {
       throw new FeedbackWriteError(503, 'Unable to assign a public ID. Please try again.')
     }
 
-    await replacePostTags(transaction, post.id, [
-      classification.primaryTopicId,
-      ...classification.relatedTopicIds,
-    ])
+    await replacePostTopic(transaction, post.id, classification.primaryTopicId)
     await appendEvent(transaction, {
       type: 'post.created',
       actorId: authorId,

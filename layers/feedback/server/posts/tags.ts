@@ -1,4 +1,4 @@
-import { asc, eq, inArray, sql } from 'drizzle-orm'
+import { asc, eq, sql } from 'drizzle-orm'
 import { appendEvent } from '../../../../server/events/repository.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
 import type { FeedbackTag } from '../../shared/posts/contracts.ts'
@@ -129,31 +129,12 @@ export async function updateTag(tagId: string, input: TagEditInput, actorId: str
   }
 }
 
-export async function replacePostTags(
+// The caller validates and share-locks the primary topic before replacing its join.
+export async function replacePostTopic(
   transaction: FeedbackTransaction,
   postId: string,
-  tagIds: string[],
-  previous: string[] = [],
+  tagId: string,
 ) {
-  if (tagIds.length) {
-    const tags = await transaction
-      .select()
-      .from(feedbackTag)
-      .where(inArray(feedbackTag.id, tagIds))
-      .orderBy(asc(feedbackTag.id))
-      .for('share')
-    if (
-      tags.length !== tagIds.length ||
-      tags.some((tag) => !tag.isActive && !previous.includes(tag.id))
-    ) {
-      throw new FeedbackWriteError(
-        400,
-        'Choose active topics. Unavailable topics already attached may be kept or removed.',
-      )
-    }
-  }
   await transaction.delete(feedbackPostTag).where(eq(feedbackPostTag.postId, postId))
-  if (tagIds.length) {
-    await transaction.insert(feedbackPostTag).values(tagIds.map((tagId) => ({ postId, tagId })))
-  }
+  await transaction.insert(feedbackPostTag).values({ postId, tagId })
 }

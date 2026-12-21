@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { validateClassification } from './classification.ts'
+import { detailTemplates, feedbackIntents, validateClassification } from './classification.ts'
+import { validatePostInput, validatePostEditInput } from './input.ts'
 const base = {
   primaryTopicId: '10000000-0000-4000-8000-000000000002',
-  relatedTopicIds: [],
   intent: 'adjust',
   templateKey: 'abilities',
   templateVersion: 1,
@@ -27,7 +27,7 @@ test('normalizes bounded author-supplied names and rejects unknown fields', () =
   ])
     assert.equal(validateClassification({ ...base, details }).success, false)
 })
-test('requires complete classification and distinct bounded related topics', () => {
+test('requires complete classification and rejects related topics', () => {
   for (const value of [
     undefined,
     {},
@@ -39,48 +39,6 @@ test('requires complete classification and distinct bounded related topics', () 
   ])
     assert.equal(validateClassification(value).success, false)
 })
-test('diagnostics only belong to the broken intent and remain optional', () => {
-  assert.equal(
-    validateClassification({ ...base, details: { reproduction: 'Cast twice' } }).success,
-    false,
-  )
-  assert.equal(
-    validateClassification({
-      ...base,
-      intent: 'broken',
-      details: { reproduction: 'Cast twice', platform: 'Linux' },
-    }).success,
-    true,
-  )
-  assert.equal(
-    validateClassification({
-      ...base,
-      intent: 'broken',
-      details: { reproduction: 'x'.repeat(1001) },
-    }).success,
-    false,
-  )
-})
-
-test('class details accept class and level but reject the removed play context', () => {
-  const classification = {
-    ...base,
-    templateKey: 'classes',
-    details: { classes: 'Mage / Cleric', level: '20–30' },
-  }
-  assert.equal(validateClassification(classification).success, true)
-  assert.deepEqual(
-    validateClassification({
-      ...classification,
-      details: { ...classification.details, playContext: 'Solo' },
-    }),
-    {
-      success: false,
-      fieldErrors: { classification: 'Remove details that do not apply to this topic or intent.' },
-    },
-  )
-})
-
 test('combined character details allow class, abilities, both, or neither', () => {
   for (const details of [
     {},
@@ -91,5 +49,74 @@ test('combined character details allow class, abilities, both, or neither', () =
     const result = validateClassification({ ...base, details })
     assert.equal(result.success, true)
     if (result.success) assert.deepEqual(result.data.details, details)
+  }
+})
+
+const retiredDetails: Record<string, string[]> = {
+  classes: ['level', 'playContext'],
+  abilities: ['rank', 'level'],
+  items: ['source'],
+  encounters: ['level', 'aspect'],
+  quests: ['stage'],
+  progression: ['system', 'stage', 'activity'],
+  economy: ['activity', 'aspect'],
+  social: ['activity', 'level'],
+  events: ['date', 'activity'],
+  interface: ['input', 'obstacle'],
+  accessibility: ['obstacle', 'input'],
+  performance: ['symptom', 'activity', 'frequency'],
+  presentation: ['aspect'],
+  communication: ['channel', 'date'],
+  pricing: ['context', 'price'],
+  service: ['channel', 'date', 'aspect', 'experience'],
+  enforcement: ['policy', 'activity'],
+}
+
+test('every retired detail is rejected by create and edit, including null and empty values', () => {
+  for (const template of detailTemplates) {
+    const keys = [
+      ...(retiredDetails[template.key] ?? []),
+      'reproduction',
+      'gameVersion',
+      'platform',
+    ]
+    for (const key of keys) {
+      for (const value of ['Retired value', '', null, []]) {
+        for (const intent of ['broken', 'experience']) {
+          const classification = {
+            ...base,
+            templateKey: template.key,
+            intent,
+            details: { [key]: value },
+          }
+          const input = { title: 'Feedback', description: 'Body', classification }
+          for (const validate of [validatePostInput, validatePostEditInput]) {
+            assert.equal(
+              validate(input).success,
+              false,
+              `${template.key}.${key}: ${intent} ${JSON.stringify(value)}`,
+            )
+          }
+        }
+      }
+    }
+  }
+})
+
+test('every declared detail field is writable for every intent', () => {
+  for (const template of detailTemplates) {
+    for (const intent of feedbackIntents) {
+      const details = Object.fromEntries(
+        template.fields.map((field) => [field.key, field.kind === 'names' ? ['Name'] : 'Value']),
+      )
+      const result = validateClassification({
+        ...base,
+        templateKey: template.key,
+        intent: intent.value,
+        details,
+      })
+      assert.equal(result.success, true, `${template.key}: ${intent.value}`)
+      if (result.success) assert.deepEqual(result.data.details, details)
+    }
   }
 })

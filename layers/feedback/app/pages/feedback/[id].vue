@@ -141,10 +141,6 @@ async function copyLink() {
           />
           <div v-else class="prose">
             <FeedbackText :text="post.description" />
-            <template v-if="post.desiredImprovement">
-              <h2>Suggested improvement</h2>
-              <FeedbackText :text="post.desiredImprovement" />
-            </template>
           </div>
           <FeedbackReactions
             :locked="!!post.lockedAt || !!restriction"

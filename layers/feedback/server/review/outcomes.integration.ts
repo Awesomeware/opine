@@ -225,7 +225,6 @@ test('concurrent managers append responses while author edits preserve the curre
   const edited = await editPost(author.user.id, post.id, {
     title: 'Clarified original feedback',
     description: post.description,
-    desiredImprovement: null,
   })
   assert.equal(edited.post.title, 'Clarified original feedback')
 
@@ -340,12 +339,10 @@ test('the review queue defaults to all oldest posts and combines labels with any
   const database = getDatabase()
   const oldest = await createFeedbackPost({
     authorId: author.user.id,
-
     createdAt: new Date('2020-01-01'),
   })
   const second = await createFeedbackPost({
     authorId: author.user.id,
-
     createdAt: new Date('2020-01-02'),
   })
   const [tag] = await database
@@ -500,7 +497,6 @@ test('locking makes contributions read-only, preserves following, and logs only 
     editPost(author.user.id, post.id, {
       title: post.title,
       description: post.description,
-      desiredImprovement: null,
     }),
     status(423),
   )
@@ -588,7 +584,6 @@ test('archiving hides every post projection and notification without deleting re
     editPost(author.user.id, post.id, {
       title: post.title,
       description: post.description,
-      desiredImprovement: null,
     }),
     status(404),
   )

@@ -53,7 +53,6 @@ test('submission persists the author follow and exposes only public author infor
     classification: classification(),
     title: 'Clearer combat feedback',
     description: 'I cannot tell when a hit connects.',
-    desiredImprovement: 'Show a hit indicator.',
   })
   assert.ok(result)
   const [stored] = await getDatabase().select().from(feedbackPost)
@@ -80,7 +79,6 @@ test('submission persists the author follow and exposes only public author infor
       'tags',
       'classification',
       'description',
-      'desiredImprovement',
       'latestResponsePublicId',
       'opinionCount',
       'discussionCount',
@@ -129,7 +127,6 @@ test('a failed automatic follow rolls back the whole submission', async () => {
           classification: classification(),
           title: 'Atomic submission',
           description: 'A post must never survive without its initial author follow.',
-          desiredImprovement: null,
         }),
       )
       assert.equal((await database.select().from(feedbackPost)).length, 0)
@@ -145,7 +142,6 @@ test('a failed automatic follow rolls back the whole submission', async () => {
       classification: classification(),
       title: 'Submission after rollback',
       description: 'A failed write does not consume the cooldown.',
-      desiredImprovement: null,
     }),
   )
 })
@@ -198,7 +194,6 @@ test('concurrent submissions cannot exceed the per-member allowance', async () =
         classification: classification(),
         title: 'Rate-limited feedback',
         description: 'Concurrent requests must share the same submission allowance.',
-        desiredImprovement: null,
       }),
     ),
   )
@@ -226,7 +221,6 @@ test('post cooldown timestamps begin after waiting for the creation lock', async
       classification: classification(),
       title: 'Wait for the creation lock',
       description: 'The cooldown starts when this post is written.',
-      desiredImprovement: null,
     })
     const deadline = Date.now() + 5000
     let waiting = false
@@ -266,7 +260,6 @@ test('post cooldown rejects repeat submissions and expires from the stored times
     classification: classification(),
     title: 'Improve navigation',
     description: 'Make paths easier to read.',
-    desiredImprovement: null,
   }
   const post = await createPost(author.user.id, input)
   assert.ok(post)
@@ -291,7 +284,6 @@ test('authors edit current post content only, unchanged saves do not mark edits,
   const original = {
     title: post.title,
     description: post.description,
-    desiredImprovement: post.desiredImprovement,
   }
   await assert.rejects(editPost(commenter.user.id, post.id, original), status(403))
   assert.deepEqual(
@@ -413,7 +405,6 @@ test('post creation retries public ID collisions and stops after five attempts',
     classification: classification(),
     title: 'Retry collision',
     description: 'A new post',
-    desiredImprovement: null,
   })
   assert.equal(attempts, 3)
   assert.notEqual(result.publicId, existing.publicId)
@@ -432,7 +423,6 @@ test('post creation retries public ID collisions and stops after five attempts',
       classification: classification(),
       title: 'Exhaust collisions',
       description: 'No partial post',
-      desiredImprovement: null,
     }),
     (error: unknown) => error instanceof FeedbackWriteError && error.statusCode === 503,
   )

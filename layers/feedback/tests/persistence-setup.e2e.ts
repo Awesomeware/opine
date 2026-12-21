@@ -54,8 +54,7 @@ test('prepare explicit persistence state before database and application restart
           templateKey: 'abilities',
           details: {
             names: ['Persistent unknown spell'],
-            reproduction: 'Cast twice.',
-            platform: 'Linux',
+            classes: 'Druid',
           },
         }),
       },
@@ -70,15 +69,13 @@ test('prepare explicit persistence state before database and application restart
       data: {
         title: content.title,
         description: content.description,
-        desiredImprovement: null,
         classification: classification({
           primaryTopicId: tag.id,
           intent: 'broken',
           templateKey: 'abilities',
           details: {
             names: ['Persistent unknown spell'],
-            reproduction: 'Cast twice.',
-            platform: 'Linux',
+            classes: 'Druid',
           },
         }),
       },

@@ -175,11 +175,9 @@ test('examples classify the player scenarios with contextual details and past ac
     if (examplePostIds.some((id) => id === post.id)) {
       assert.ok(Object.keys(classification.details).length > 0, post.title)
     }
-    assert.deepEqual(classification.relatedTopicIds, [])
-    assert.equal(post.desiredImprovement, null)
-    if (classification.intent === 'broken') {
-      assert.ok(classification.details.reproduction, post.title)
-    }
+    assert.equal('relatedTopicIds' in classification, false)
+    assert.equal('desiredImprovement' in post, false)
+    assert.equal('reproduction' in classification.details, false)
   }
   const comments = await database.select().from(schema.feedbackComment)
   const responses = await database.select().from(schema.feedbackOfficialResponse)

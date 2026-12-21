@@ -9,7 +9,7 @@ import { feedbackPost } from '../schema.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 import { lockPost } from './workflow.ts'
 import { getPost } from './queries.ts'
-import { replacePostTags } from './tags.ts'
+import { replacePostTopic } from './tags.ts'
 
 export async function editPost(actorId: string, postId: string, input: PostEditInput) {
   return getDatabase().transaction(async (transaction) => {
@@ -26,18 +26,12 @@ export async function editPost(actorId: string, postId: string, input: PostEditI
     if (
       !classificationChanged &&
       post.title === input.title &&
-      post.description === input.description &&
-      post.desiredImprovement === input.desiredImprovement
+      post.description === input.description
     ) {
       return { post: (await getPost(postId, actorId, { database: transaction }))! }
     }
     if (classificationChanged) {
-      await replacePostTags(
-        transaction,
-        postId,
-        [input.classification!.primaryTopicId, ...input.classification!.relatedTopicIds],
-        [post.classification.primaryTopicId, ...post.classification.relatedTopicIds],
-      )
+      await replacePostTopic(transaction, postId, input.classification!.primaryTopicId)
     }
     const now = new Date()
     await transaction
@@ -46,13 +40,12 @@ export async function editPost(actorId: string, postId: string, input: PostEditI
         ...(input.classification ? { classification: input.classification } : {}),
         title: input.title,
         description: input.description,
-        desiredImprovement: input.desiredImprovement,
         editedAt: now,
         updatedAt: now,
       })
       .where(eq(feedbackPost.id, postId))
 
-    const changedFields = (['title', 'description', 'desiredImprovement'] as const).filter(
+    const changedFields = (['title', 'description'] as const).filter(
       (field) => post[field] !== input[field],
     )
     await appendEvent(transaction, {

@@ -16,10 +16,8 @@ export function usePostEditor(owner: string, post: FeedbackPost) {
   const form = reactive<PostForm>({
     title: post.title,
     description: post.description,
-    desiredImprovement: post.desiredImprovement ?? '',
     classification: {
       ...post.classification,
-      relatedTopicIds: [...post.classification.relatedTopicIds],
       details: Object.fromEntries(
         Object.entries(post.classification.details).map(([key, value]) => [
           key,

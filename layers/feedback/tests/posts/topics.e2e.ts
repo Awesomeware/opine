@@ -266,6 +266,150 @@ test('combined topic creates and edits with both, either, or neither optional de
   }
 })
 
+test('item class context supports keyboard creation, editing and reload', async ({
+  page,
+  request,
+}) => {
+  const author = await createMember()
+  try {
+    await page.context().addCookies([author.cookie])
+    await page.goto('/feedback/new')
+    await page.getByLabel('Title', { exact: true }).fill('Equipment for hybrid builds')
+    await page
+      .getByLabel('Feedback', { exact: true })
+      .fill('This equipment needs clearer class requirements.')
+    const topics = page.getByRole('group', { name: 'What is this about?', exact: true })
+    await topics.getByLabel('Search choices', { exact: true }).fill('Items')
+    const items = topics.getByRole('radio', { name: 'Items and equipment', exact: true })
+    await items.focus()
+    await items.press('Space')
+    const intent = page.getByRole('radio', { name: 'Adjust something', exact: true })
+    await intent.focus()
+    await intent.press('Space')
+    const classes = page.getByLabel('Relevant class or build (optional)', { exact: true })
+    await classes.focus()
+    await page.keyboard.type('Druid / Wizard')
+    await page.getByRole('button', { name: 'Submit feedback', exact: true }).click()
+    await page.waitForURL(/\/feedback\/[A-Za-z0-9_-]{12}$/)
+    const postId = new URL(page.url()).pathname.split('/').at(-1)!
+    for (const [index, value] of ['Druid / Wizard', 'Cleric / Warrior', ''].entries()) {
+      if (index > 0) {
+        await classes.focus()
+        await classes.press('ControlOrMeta+A')
+        await classes.press('Backspace')
+        if (value) await page.keyboard.type(value)
+        await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+        await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
+      }
+      const saved = (await (await request.get(`/api/feedback/posts/${postId}`)).json()).post
+      expect(saved.classification.templateKey).toBe('items')
+      expect(saved.classification.details).toEqual(value ? { classes: value } : {})
+      await page.reload()
+      await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
+      await expect(classes).toHaveValue(value)
+    }
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, author.user.id))
+    await author.cleanup()
+  }
+})
+
+test('create and edit reject retired content, related topics and detail keys even when empty', async ({
+  request,
+}) => {
+  const author = await createMember()
+  const { createFeedbackPost } = await import('../fixtures.ts')
+  const post = await createFeedbackPost({ authorId: author.user.id })
+  const input = {
+    title: 'Current feedback',
+    description: 'Only visible details are writable.',
+    classification: classification(),
+  }
+  const retiredDetails: Record<string, string[]> = {
+    classes: ['level'],
+    abilities: ['rank', 'level'],
+    items: ['source'],
+    encounters: ['level', 'aspect'],
+    quests: ['stage'],
+    progression: ['system', 'stage', 'activity'],
+    economy: ['activity', 'aspect'],
+    social: ['activity', 'level'],
+    events: ['date', 'activity'],
+    interface: ['input', 'obstacle'],
+    accessibility: ['obstacle', 'input'],
+    performance: ['symptom', 'activity', 'frequency'],
+    presentation: ['aspect'],
+    communication: ['channel', 'date'],
+    pricing: ['context', 'price'],
+    service: ['channel', 'date', 'aspect', 'experience'],
+    enforcement: ['policy', 'activity'],
+    none: ['reproduction', 'gameVersion', 'platform'],
+  }
+  const topics = await Promise.all(
+    Object.keys(retiredDetails).map((templateKey) => createTag({ templateKey })),
+  )
+  const rejected: { data: Record<string, unknown>; field: 'form' | 'classification' }[] = []
+  for (const value of ['Retired content', '', null]) {
+    rejected.push({ data: { ...input, desiredImprovement: value }, field: 'form' })
+  }
+  for (const value of [[input.classification.primaryTopicId], [], null]) {
+    rejected.push({
+      data: { ...input, classification: { ...input.classification, relatedTopicIds: value } },
+      field: 'classification',
+    })
+  }
+  for (const [templateKey, keys] of Object.entries(retiredDetails)) {
+    const topic = topics.find((topic) => topic.templateKey === templateKey)!
+    for (const key of keys) {
+      for (const value of ['Retired content', '', null]) {
+        rejected.push({
+          data: {
+            ...input,
+            classification: {
+              ...input.classification,
+              primaryTopicId: topic.id,
+              intent: 'broken',
+              templateKey,
+              details: { [key]: value },
+            },
+          },
+          field: 'classification',
+        })
+      }
+    }
+  }
+  try {
+    for (const { data, field } of rejected) {
+      for (const method of ['POST', 'PATCH']) {
+        const response = await request.fetch(
+          method === 'POST' ? '/api/feedback/posts' : `/api/feedback/posts/${post.publicId}`,
+          {
+            method,
+            headers: headers(author.cookieHeader),
+            data,
+          },
+        )
+        expect(response.status(), `${method}: ${JSON.stringify(data)}`).toBe(400)
+        expect((await response.json()).data.fieldErrors).toHaveProperty(field)
+      }
+    }
+    const saved = (await (await request.get(`/api/feedback/posts/${post.publicId}`)).json()).post
+    expect(saved.title).toBe(post.title)
+    expect(saved.classification).toEqual(post.classification)
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, author.user.id))
+    await getDatabase()
+      .delete(feedbackTag)
+      .where(
+        inArray(
+          feedbackTag.id,
+          topics.map((topic) => topic.id),
+        ),
+      )
+    await author.cleanup()
+  }
+})
+
 test('topic retries authorize again and old classification payloads are rejected', async ({
   request,
 }) => {
@@ -361,7 +505,7 @@ test('public and manager lists combine literal contextual search, topic OR and i
     name: `Search ${randomUUID().slice(0, 8)}`,
     templateKey: 'abilities',
   })
-  const related = await createTag({ name: `Related ${randomUUID().slice(0, 8)}` })
+  const alternate = await createTag({ name: `Alternate ${randomUUID().slice(0, 8)}` })
   const { createFeedbackPost } = await import('../fixtures.ts')
   try {
     const matching = await createFeedbackPost({
@@ -370,7 +514,6 @@ test('public and manager lists combine literal contextual search, topic OR and i
       createdAt: new Date('2020-01-01'),
       classification: classification({
         primaryTopicId: primary.id,
-        relatedTopicIds: [related.id],
         intent: 'broken',
         templateKey: 'abilities',
         details: { names: ['Unknown 50%_spell'] },
@@ -390,7 +533,7 @@ test('public and manager lists combine literal contextual search, topic OR and i
     }
     for (const endpoint of ['/api/feedback/posts', '/api/feedback/review']) {
       const query = new URLSearchParams({
-        topics: `${primary.id},${related.id}`,
+        topics: `${primary.id},${alternate.id}`,
         intents: 'broken,experience',
         q: '50%_spell',
         limit: '1',
@@ -409,7 +552,7 @@ test('public and manager lists combine literal contextual search, topic OR and i
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, manager.user.id))
     await getDatabase()
       .delete(feedbackTag)
-      .where(inArray(feedbackTag.id, [primary.id, related.id]))
+      .where(inArray(feedbackTag.id, [primary.id, alternate.id]))
     await manager.cleanup()
   }
 })

@@ -37,7 +37,6 @@ export async function getPost(
       ...postSummaryFields,
       ...(includeCountMetadata ? participationCountFields() : {}),
       description: feedbackPost.description,
-      desiredImprovement: feedbackPost.desiredImprovement,
       updatedAt: feedbackPost.updatedAt,
       editedAt: feedbackPost.editedAt,
       canEdit: viewerId

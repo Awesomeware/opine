@@ -59,7 +59,6 @@ test('participation endpoints reject unauthenticated, cross-origin, and invalid 
         data: {
           title: 'Changed',
           description: post.description,
-          desiredImprovement: null,
         },
       },
     ]
@@ -105,7 +104,6 @@ test('participation endpoints reject unauthenticated, cross-origin, and invalid 
     const postEdit = {
       title: 'A clearer combat indicator',
       description: 'Make hits easier to read.',
-      desiredImprovement: null,
     }
     expect((await request.patch(base, { headers: headers(), data: postEdit })).status()).toBe(403)
     expect(
@@ -127,7 +125,6 @@ test('post edits use the latest authorized save without versions', async ({ requ
     const postEdit = {
       title: 'A clearer combat indicator',
       description: 'Make hits easier to read.',
-      desiredImprovement: null,
     }
     const firstEdit = await request.patch(base, {
       headers: headers(author.cookieHeader),
@@ -479,7 +476,6 @@ test('members submit and edit comments and save their current post content', asy
           data: {
             title: 'A change from another tab',
             description: post.description,
-            desiredImprovement: null,
           },
         })
       ).status(),

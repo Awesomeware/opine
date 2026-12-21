@@ -53,8 +53,7 @@ test('content, sessions, cooldown, outcomes, tags, inbox, and moderation survive
         templateKey: 'abilities',
         details: {
           names: ['Persistent unknown spell'],
-          reproduction: 'Cast twice.',
-          platform: 'Linux',
+          classes: 'Druid',
         },
       }),
     )

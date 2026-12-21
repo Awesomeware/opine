@@ -20,7 +20,7 @@ export type InspectionEntry = {
   archivedAt: string | null
 }
 export type InspectionDetail = {
-  post: InspectionPost & { description: string; desiredImprovement: string | null }
+  post: InspectionPost & { description: string }
   entries: InspectionEntry[]
   nextCursor: string | null
 }

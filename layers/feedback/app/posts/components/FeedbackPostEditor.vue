@@ -98,7 +98,7 @@ async function save() {
       </div>
     </FeedbackClassificationForm>
     <p
-      v-for="field in ['title', 'description', 'desiredImprovement', 'form']"
+      v-for="field in ['title', 'description', 'form']"
       :id="`${endpoint}-${field}-error`"
       :key="field"
       v-show="fieldErrors[field]"

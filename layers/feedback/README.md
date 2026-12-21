@@ -20,7 +20,7 @@ The browser's `app/<capability>/api/` modules send HTTP requests; `server/api/` 
 
 - `GET /api/feedback/posts` lists public posts newest first. It accepts `q`, comma-separated topic IDs (`topics`) and intent keys (`intents`), `limit` (1–50, default 20), and an opaque cursor. Search is a case-insensitive literal substring of the title, description or public contextual values, including literal `%` and `_` characters. Results contain an excerpt and public author name, without private account fields.
 - `GET /api/feedback/posts/:id` returns the public post and the author's current display name. Invalid or missing IDs return 404.
-- `POST /api/feedback/posts` requires a member session and the configured same-origin `Origin` header. It accepts only title, description, optional suggested improvement, and required classification. The server supplies author, identity, and timestamps. Success returns 201 with `{ id, publicId }`.
+- `POST /api/feedback/posts` requires a member session and the configured same-origin `Origin` header. It accepts only title, description, and required classification. The server supplies author, identity, and timestamps. Success returns 201 with `{ id, publicId }`.
 
 The `server/posts/` functions own post use cases. In particular, `createPost` expects an already-authenticated internal user ID and validated input; it must not be exposed directly to arbitrary client-supplied authors. Future features must preserve this boundary.
 

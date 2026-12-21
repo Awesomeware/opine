@@ -23,7 +23,7 @@ const id = useId()
     label="Topics"
     empty-label="All topics"
     clear-label="Clear topics"
-    help="Matches any primary or related topic selected"
+    help="Matches any selected topic"
     :options="availableTopics.map((topic) => ({ value: topic.id, label: topic.name }))"
     :disabled="unavailable"
   />

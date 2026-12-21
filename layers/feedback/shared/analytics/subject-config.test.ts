@@ -12,7 +12,7 @@ const configuration = () => ({ version: 1, groups: [structuredClone(questGroup)]
 
 test('public subject configuration supports custom categories and supported text or names fields', () => {
   const config = configuration()
-  config.groups[0]!.sources.push({ template: 'quests', version: 1, field: 'stage' })
+  config.groups[0]!.sources.push({ template: 'quests', version: 1, field: 'zone' })
   assert.deepEqual(parseSubjectConfig(config), [
     { ...questGroup, label: 'Quests', singular: 'Quest', sources: config.groups[0]!.sources },
   ])

@@ -102,7 +102,6 @@ export async function inspectPost(
         .select({
           ...postFields,
           description: feedbackPost.description,
-          desiredImprovement: feedbackPost.desiredImprovement,
         })
         .from(feedbackPost)
         .innerJoin(user, eq(user.id, feedbackPost.authorId))

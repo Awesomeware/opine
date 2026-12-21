@@ -113,7 +113,6 @@ const records = Array.from({ length: 48 }, (_, index) => {
     ],
     classification: {
       primaryTopicId: scenario.topic,
-      relatedTopicIds: [],
       intent: scenario.intent,
       templateKey: 'none',
       templateVersion: 1,

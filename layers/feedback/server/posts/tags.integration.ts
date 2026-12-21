@@ -35,11 +35,10 @@ const metadata = {
   templateKey: 'none',
   templateVersion: 1,
 }
-const content = { title: 'Topic feedback', description: 'Feedback body', desiredImprovement: null }
-function classification(primary = defaultFeedbackTags[12]!, relatedTopicIds: string[] = []) {
+const content = { title: 'Topic feedback', description: 'Feedback body' }
+function classification(primary = defaultFeedbackTags[12]!) {
   return {
     primaryTopicId: primary.id,
-    relatedTopicIds,
     intent: 'experience' as const,
     templateKey: primary.templateKey,
     templateVersion: primary.templateVersion,
@@ -84,9 +83,12 @@ test('classification saves atomically, preserves omitted edits, and retains disa
   const other = await createMember()
   const primary = defaultFeedbackTags[0]!
   const related = defaultFeedbackTags[1]!
-  const selected = classification(primary, [related.id])
+  const selected = classification(primary)
   const post = await createPost(member.user.id, { ...content, classification: selected })
-  assert.equal((await getPost(post.id))!.tags.length, 2)
+  assert.deepEqual(
+    (await getPost(post.id))!.tags.map((tag) => tag.id),
+    [primary.id],
+  )
   await updateTag(primary.id, { ...primary, name: 'Renamed', isActive: false, version: 1 }, null)
   assert.equal((await listPosts({ topics: [primary.id] })).posts[0]?.id, post.id)
   assert.equal(
@@ -118,7 +120,10 @@ test('classification saves atomically, preserves omitted edits, and retains disa
     ...content,
     classification: classification(),
   })
-  assert.equal(replaced.post.tags.length, 1)
+  assert.deepEqual(
+    replaced.post.tags.map((tag) => tag.id),
+    [classification().primaryTopicId],
+  )
   assert.ok(replaced.post.editedAt)
   const event = (
     await getDatabase().select().from(eventLog).where(eq(eventLog.eventType, 'post.edited'))

@@ -1,4 +1,4 @@
-import { asc, inArray } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { FeedbackClassification } from '../../shared/posts/classification.ts'
 import type { FeedbackTransaction } from '../common/database.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
@@ -10,29 +10,17 @@ export async function validateClassificationAssignment(
   classification: FeedbackClassification,
   previous?: FeedbackClassification,
 ) {
-  const ids = [classification.primaryTopicId, ...classification.relatedTopicIds]
-  const topics = await transaction
+  const [primary] = await transaction
     .select()
     .from(feedbackTag)
-    .where(inArray(feedbackTag.id, ids))
-    .orderBy(asc(feedbackTag.id))
+    .where(eq(feedbackTag.id, classification.primaryTopicId))
     .for('share')
-  const previousIds = previous ? [previous.primaryTopicId, ...previous.relatedTopicIds] : []
-  if (
-    topics.length !== ids.length ||
-    topics.some(
-      (topic) =>
-        !topic.isActive &&
-        (!previousIds.includes(topic.id) ||
-          (topic.id === classification.primaryTopicId && topic.id !== previous?.primaryTopicId)),
-    )
-  ) {
+  if (!primary || (!primary.isActive && primary.id !== previous?.primaryTopicId)) {
     throw new FeedbackWriteError(
       400,
-      'Choose active topics. Existing unavailable assignments may be kept or removed.',
+      'Choose an active topic. An existing unavailable topic may be kept or replaced.',
     )
   }
-  const primary = topics.find((topic) => topic.id === classification.primaryTopicId)!
   const expected = previous?.primaryTopicId === classification.primaryTopicId ? previous : primary
   if (
     classification.templateKey !== expected.templateKey ||

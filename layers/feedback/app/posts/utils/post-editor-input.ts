@@ -8,7 +8,6 @@ export type ClassificationDraft = Omit<FeedbackClassification, 'intent'> & {
 export function emptyClassification(): ClassificationDraft {
   return {
     primaryTopicId: '',
-    relatedTopicIds: [],
     intent: '',
     templateKey: '',
     templateVersion: 1,
@@ -19,7 +18,6 @@ export function emptyClassification(): ClassificationDraft {
 export type PostForm = {
   title: string
   description: string
-  desiredImprovement: string
   classification: ClassificationDraft
 }
 
@@ -30,7 +28,6 @@ export function postEditInput(form: PostForm) {
   return validatePostEditInput({
     title: form.title,
     description: form.description,
-    desiredImprovement: form.desiredImprovement || null,
     classification: form.classification,
   })
 }

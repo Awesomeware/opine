@@ -71,7 +71,7 @@ export function parseSubjectConfig(input: unknown): SubjectGroup[] {
           (field) => field.key === source.field,
         )
         const key = `${source.template}:${source.version}:${source.field}`
-        if (!field || field.kind === 'choice' || sources.has(key)) {
+        if (!field || sources.has(key)) {
           return invalid(
             `${path}.sources[${sourceIndex}]: use a distinct supported text or names field.`,
           )

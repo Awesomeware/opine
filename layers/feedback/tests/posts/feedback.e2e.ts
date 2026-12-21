@@ -164,7 +164,6 @@ test('submission enforces identity, origin, validation, and rate limits', async 
     classification: classification(),
     title: 'Clearer combat feedback',
     description: 'Hits need more readable feedback.',
-    desiredImprovement: null,
   }
   const headers = { origin, cookie: member.cookieHeader }
   try {
@@ -315,8 +314,8 @@ test('public multi-tag filters match either tag and survive history, reload and 
     })
     await createFeedbackPost({
       authorId: member.user.id,
-      title: 'Both selected tags',
-      tagIds: [first.id, second.id],
+      title: 'Another first-topic post',
+      tagIds: [first.id],
     })
     await createFeedbackPost({ authorId: member.user.id, title: 'Neither selected tag' })
     await page.goto(`/feedback?topics=${encodeURIComponent(first.id)}`)
@@ -329,7 +328,9 @@ test('public multi-tag filters match either tag and survive history, reload and 
     await expect(rows).toHaveCount(2)
     await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
     await expect(rows).toHaveCount(3)
-    await expect(page.getByRole('link', { name: 'Both selected tags', exact: true })).toHaveCount(1)
+    await expect(
+      page.getByRole('link', { name: 'Another first-topic post', exact: true }),
+    ).toHaveCount(1)
     expect(new URL(page.url()).searchParams.getAll('topics')).toEqual([`${first.id},${second.id}`])
     await page.goBack()
     await expect(rows).toHaveCount(2)

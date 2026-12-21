@@ -1,10 +1,9 @@
 import { validateClassification, type FeedbackClassification } from './classification.ts'
 
-export const postLimits = { title: 200, description: 10_000, desiredImprovement: 5_000 } as const
+export const postLimits = { title: 200, description: 10_000 } as const
 export type PostInput = {
   title: string
   description: string
-  desiredImprovement: string | null
   classification: FeedbackClassification
 }
 
@@ -21,27 +20,17 @@ export function validatePostContent(
   const fields = input as Record<string, unknown>
   const fieldErrors: PostFieldErrors = {}
   if (
-    Object.keys(fields).some(
-      (key) => !['title', 'description', 'desiredImprovement', 'classification'].includes(key),
-    )
+    Object.keys(fields).some((key) => !['title', 'description', 'classification'].includes(key))
   ) {
     fieldErrors.form = 'The submission contains unexpected fields.'
   }
   const title = typeof fields.title === 'string' ? fields.title.trim() : ''
   const description = typeof fields.description === 'string' ? fields.description.trim() : ''
-  const desiredImprovement =
-    typeof fields.desiredImprovement === 'string' ? fields.desiredImprovement.trim() || null : null
   if (!title || title.length > postLimits.title)
     fieldErrors.title = `Enter a title between 1 and ${postLimits.title} characters.`
   if (!description || description.length > postLimits.description)
     fieldErrors.description = `Enter your feedback in 1–${postLimits.description} characters.`
-  if (
-    (fields.desiredImprovement != null && typeof fields.desiredImprovement !== 'string') ||
-    (desiredImprovement && desiredImprovement.length > postLimits.desiredImprovement)
-  ) {
-    fieldErrors.desiredImprovement = `Use no more than ${postLimits.desiredImprovement} characters for your suggested improvement.`
-  }
-  for (const field of ['title', 'description', 'desiredImprovement'] as const) {
+  for (const field of ['title', 'description'] as const) {
     if (typeof fields[field] === 'string' && fields[field].includes('\0')) {
       fieldErrors[field] = 'Remove the unsupported null character from this field.'
     }
@@ -58,7 +47,6 @@ export function validatePostContent(
     data: {
       title,
       description,
-      desiredImprovement,
       ...(classification !== undefined ? { classification } : {}),
     },
   }

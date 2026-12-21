@@ -170,7 +170,6 @@ watch(
       </h3>
       <p>By {{ detail.post.author.name }}</p>
       <FeedbackText :text="detail.post.description" />
-      <FeedbackText v-if="detail.post.desiredImprovement" :text="detail.post.desiredImprovement" />
       <label for="inspection-kind">
         Contributions
         <select id="inspection-kind" v-model="kind">

@@ -107,7 +107,6 @@ export async function seedModerationExamples(transaction: FeedbackTransaction, n
           : 'Local moderation sample: this feedback remains readable even though its author cannot currently participate. Other members can still discuss it.',
         classification: {
           primaryTopicId: topic.id,
-          relatedTopicIds: [],
           intent: 'experience',
           templateKey: topic.templateKey,
           templateVersion: topic.templateVersion,

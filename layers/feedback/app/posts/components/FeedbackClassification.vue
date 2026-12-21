@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import Badge from '../../../../ui/app/components/Badge.vue'
-import FeedbackTags from './FeedbackTags.vue'
-import {
-  feedbackIntents,
-  getDetailTemplate,
-  bugDetailFields,
-} from '../../../shared/posts/classification'
+import { feedbackIntents, getDetailTemplate } from '../../../shared/posts/classification'
 import type { FeedbackClassification } from '../../../shared/posts/classification'
 import type { FeedbackTag } from '../../../shared/posts/contracts'
 
@@ -18,18 +13,14 @@ const props = defineProps<{
 const primary = computed(() =>
   props.topics.find((topic) => topic.id === props.classification.primaryTopicId),
 )
-const related = computed(() =>
-  props.topics.filter((topic) => props.classification.relatedTopicIds.includes(topic.id)),
-)
 const intent = computed(() =>
   feedbackIntents.find((intent) => intent.value === props.classification.intent),
 )
 const fields = computed(() =>
-  [
-    ...(getDetailTemplate(props.classification.templateKey, props.classification.templateVersion)
-      ?.fields ?? []),
-    ...(props.classification.intent === 'broken' ? bugDetailFields : []),
-  ].filter((field) => String(props.classification.details[field.key] ?? '').trim()),
+  (
+    getDetailTemplate(props.classification.templateKey, props.classification.templateVersion)
+      ?.fields ?? []
+  ).filter((field) => String(props.classification.details[field.key] ?? '').trim()),
 )
 const subject = computed(() =>
   fields.value
@@ -55,7 +46,6 @@ function display(value: string | string[] | undefined) {
           <dd>{{ display(classification.details[field.key]) }}</dd>
         </div>
       </dl>
-      <FeedbackTags :tags="related" />
     </template>
   </div>
 </template>

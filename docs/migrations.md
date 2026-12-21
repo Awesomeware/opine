@@ -130,3 +130,26 @@ actual live revision before pushing. Previously opened forms referring to `001`
 must reload the topic catalog before saving. Saved topic-filter URLs containing
 `001` must be reselected using the combined topic; the separate class and ability
 dashboard subject filters are unchanged.
+
+## Retired hidden fields
+
+The hidden-field retirement migration permanently removes `desired_improvement`,
+`relatedTopicIds`, non-primary topic assignments, and contextual fields that were
+accepted by the API without author controls. This applies to archived posts too.
+Only fields exposed by the current detail templates survive; `items.classes`
+remains and now has an author control. Post identifiers, primary topics, titles,
+descriptions, authors and timestamps are unchanged. Retired values are neither
+copied elsewhere nor retained for historical display. Earlier migrations remain
+immutable records of the previous schema.
+
+This is an incompatible release: the previous application reads the dropped
+column and expects the old classification shape. Follow the [maintenance
+procedure](render.md#breaking-change-releases) before pushing, drain active work,
+and keep maintenance enabled through private verification. The user explicitly
+authorized discarding these MVP values without a backup for this release. If the
+release fails after migration, repair forward while maintenance remains enabled;
+rolling back application code cannot recover removed values or restore compatibility.
+
+The new API rejects retired fields even when their value is empty or null, on both
+creation and editing. Clients must reload after deployment. An edit that omits
+classification still preserves the current valid classification.

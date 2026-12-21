@@ -26,7 +26,7 @@ export type FeedbackPostSummary = ParticipationCounts & {
 }
 export type FeedbackPost = Omit<FeedbackPostSummary, 'excerpt'> & {
   description: string
-  desiredImprovement: string | null
+
   editedAt: string | null
   canEdit: boolean
   updatedAt: string
