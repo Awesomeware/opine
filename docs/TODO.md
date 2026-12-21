@@ -52,7 +52,7 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 
 - [x] Implement the approved [dashboard target](design/README.md#feedback-dashboard-target): role-gated analytics, exact named-subject counts, UTC bug trends, URL-backed exploration and shared Storybook components. Domain behavior is documented in [feedback](feedback.md#feedback-dashboard).
 
-## Game packages — locally verified
+## Game packages — deployed
 
 - [x] Select `eqlegends` through build-time `config/game.json`; package topics own
       fields, groups, guidance and analytics. Remove template/catalog administration,
@@ -60,8 +60,9 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 - [x] Verify guarded existing-data migration, strict game/topic/field validation,
       authoring, filtering, analytics, restart persistence and backup selection recovery.
       See [local verification](release-acceptance.md#game-packages--2026-12-21).
-- [ ] Deploy through the separately authorized [maintenance cutover](migrations.md#game-packages).
-      Production has not been changed by this implementation.
+- [x] Deploy `cfbc33f` through the authorized [maintenance cutover](migrations.md#game-packages).
+      Verify retired tables, current classifications, public reads and manager access;
+      see [hosted verification](render.md#game-packages--2026-12-22).
 
 ## Feedback classification
 

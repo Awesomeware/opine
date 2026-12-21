@@ -134,3 +134,21 @@ and PATCH rejected removed suggested-improvement, related-topic and diagnostic
 inputs with 400 responses before authentication. Maintenance was then disabled;
 public HTTPS health, readiness, rules, feedback and the 17-topic catalog passed.
 This does not constitute a fresh real-Discord sign-in or authenticated browser test.
+
+### Game packages — 2026-12-22
+
+Revision `cfbc33f` passed [CI run 50920748670](https://github.com/Awesomeware/opine/actions/runs/50920748670)
+and deployed automatically in [Render deployment dep-dckr1ttckfvc73aaaj30](https://dashboard.render.com/web/srv-dc0ulkvf3r2c73b0joi0/deploys/dep-dckr1ttckfvc73aaaj30).
+Maintenance blocked public traffic before the push; the live revision was
+`9c07787`, with no active database work. The user explicitly declined a backup
+for this release. No backup or reset was performed: all three existing posts
+mapped directly to the new package topics.
+
+Private verification confirmed the target revision, removal of both catalog
+tables and retired catalog events, and current game/topic/detail classifications
+on all three posts. Health, readiness, rules and public reads passed; the retired
+catalog endpoint returned 404. Review and analytics returned 401 anonymously and
+200 with an existing manager session. Maintenance was then disabled and public
+HTTPS checks passed for the homepage, health, readiness, rules, feedback and
+retired/private endpoint boundaries. Automatic deployment from `main` after CI
+remains enabled. This does not constitute a fresh Discord consent/browser check.
