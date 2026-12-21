@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FeedbackClassification from './FeedbackClassification.vue'
 import FeedbackResponseIndicator from '../../review/components/FeedbackResponseIndicator.vue'
+import SnippetPresentation from '../../../../ui/app/components/SnippetPresentation.vue'
 import Icon from '../../../../ui/app/components/Icon.vue'
 import Badge from '../../../../ui/app/components/Badge.vue'
 import type { FeedbackPostSummary } from '../../../shared/posts/contracts'
@@ -14,7 +15,7 @@ defineProps<{ post: FeedbackPostSummary }>()
       <h2>
         <slot name="title"><a :href="`/feedback/${post.publicId}`">{{ post.title }}</a></slot>
       </h2>
-      <p class="row-excerpt">{{ post.excerpt }}</p>
+      <SnippetPresentation class="row-excerpt" :text="post.excerpt" />
       <FeedbackClassification :classification="post.classification" compact />
       <p class="row-byline">
         <span>{{ post.author.name }}</span>
@@ -95,14 +96,9 @@ h2 :slotted(a:focus-visible) {
 }
 .row-excerpt {
   max-width: 85ch;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
   margin: 0 0 var(--space-2);
   color: var(--color-text-muted);
   font-size: 0.95rem;
-  overflow-wrap: anywhere;
 }
 .row-byline {
   display: flex;

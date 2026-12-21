@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { getTopic } from '../../../shared/games'
 import { computed, nextTick, ref, watch } from 'vue'
+import SnippetPresentation from '../../../../ui/app/components/SnippetPresentation.vue'
 import Button from '../../../../ui/app/components/Button.vue'
 import Notice from '../../../../ui/app/components/Notice.vue'
 import MetricSummary from '../../../../ui/app/components/MetricSummary.vue'
@@ -393,7 +394,7 @@ function intentLabel(value: string) {
             <slot name="post-link" :post="post">
               <a class="post-title" :href="`/feedback/${post.publicId}`">{{ post.title }}</a>
             </slot>
-            <p class="excerpt">{{ post.excerpt }}</p>
+            <SnippetPresentation class="excerpt" :text="post.excerpt" />
             <div class="post-meta">
               <span>{{ intentLabel(post.classification.intent) }}</span>
               <span v-if="getTopic(post.classification.topicId)">
@@ -676,10 +677,6 @@ h2 {
   margin-top: 6px;
   color: var(--color-text-muted);
   font-size: 14px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 .post-meta {
   display: flex;
