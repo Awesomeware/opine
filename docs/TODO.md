@@ -52,7 +52,7 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 
 - [x] Implement the approved [dashboard target](design/README.md#feedback-dashboard-target): role-gated analytics, exact named-subject counts, UTC bug trends, URL-backed exploration and shared Storybook components. Domain behavior is documented in [feedback](feedback.md#feedback-dashboard).
 
-## Feedback classification — implemented locally
+## Feedback classification
 
 - [x] Remove API-only content fields and their stored values, expose Items class/build, and drive forms and validation from the same definitions. See the [retirement migration](migrations.md#retired-hidden-fields).
 - [x] Combine the built-in class/build and spell/ability topics, with independently optional class and spell/ability fields and a preserving [data migration](migrations.md#combined-character-topic).
@@ -60,7 +60,7 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 - [x] Shared UI components and interactive Storybook coverage, including every detail template, draft discard/recovery, keyboard use and narrow layouts.
 - [x] Guarded fresh schema and explicit prototype reset/setup. The local Compose database `opine` at `127.0.0.1:5432` was reset and reseeded on 2026-12-05; no hosted database was changed.
 - [x] Canonical requirements, journeys, domain/UI guidance and cutover instructions updated. See [classification rules](feedback.md#topics-and-intent) and [prototype cutover](migrations.md#classification-prototype-cutover).
-- [ ] Apply the targeted cutover and verify the hosted installation when deployment is authorized; local checks do not prove deployed behavior.
+- [x] Deploy classification and hidden-field retirement through `9c07787`; verify the live schema, retained records, field rejection and public reads. See [hosted verification](render.md#hidden-field-retirement--2026-12-21). Real Discord browser acceptance remains tracked below.
 
 ## 1. Make local development reproducible
 

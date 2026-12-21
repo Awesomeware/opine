@@ -117,3 +117,20 @@ Revision `8a59191` passed [GitHub Actions run 46523854177](https://github.com/Aw
 A PostgreSQL 18 backup taken through SSH restored into a disposable local database, with counts matching across 11 retained tables. A Render-managed export and protected recovery configuration were also retained locally. After deployment, private checks verified readiness, all three review queue sort modes, anonymous denial on manager routes, absence of private review fields in public post responses, and unchanged retained table counts. Maintenance was then disabled and public HTTPS checks passed. Automatic deployment remains enabled after CI.
 
 This rehearsal used the installation's dummy data. It does not replace a full application recovery drill or real Discord sign-in and authenticated manager browser checks, which remain outstanding.
+
+### Hidden-field retirement — 2026-12-21
+
+Revision `9c07787` passed [CI run 50903670974](https://github.com/Awesomeware/opine/actions/runs/50903670974)
+and deployed automatically in [Render deployment dep-dckpmsijnfac73ed31mg](https://dashboard.render.com/web/srv-dc0ulkvf3r2c73b0joi0/deploys/dep-dckpmsijnfac73ed31mg).
+Maintenance blocked public traffic before the push and database work was verified
+drained. The user explicitly declined a backup for this destructive MVP cleanup;
+none was created or requested for it.
+
+Private verification confirmed the deployed revision, absence of the retired
+column and JSON fields on every post, exactly one primary topic assignment per
+post, and unchanged table counts (including three posts and one comment). Health,
+readiness, public reads and anonymous denial on manager routes passed. Both POST
+and PATCH rejected removed suggested-improvement, related-topic and diagnostic
+inputs with 400 responses before authentication. Maintenance was then disabled;
+public HTTPS health, readiness, rules, feedback and the 17-topic catalog passed.
+This does not constitute a fresh real-Discord sign-in or authenticated browser test.
