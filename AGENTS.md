@@ -65,7 +65,9 @@ Use the [verification workflow](.agents/skills/opine-verify/SKILL.md) when valid
 
 ## Deployment
 
-Pushes to the deployment branch can deploy automatically after CI. Before pushing, compare all pending migrations against the revision actually live, including its reads, writes, and required defaults. Normal compatible changes retain the existing pipeline. For incompatible changes, follow [Render's maintenance procedure](docs/render.md#breaking-change-releases): block and verify public traffic, drain active work, and complete a backup **before pushing**. Keep maintenance enabled through private verification or recovery. A staged compatible release is safe only once its prerequisite revision is confirmed live.
+Before a database wipe, reset, or other destructive operation, always ask whether the user wants a backup and wait for their answer. Create or request a backup only after an explicit yes for that operation; authorization to perform the destructive operation does not authorize a backup. If the user declines, proceed with the otherwise-authorized operation without creating a backup. This consent rule takes precedence over backup steps in referenced procedures.
+
+Pushes to the deployment branch can deploy automatically after CI. Before pushing, compare all pending migrations against the revision actually live, including its reads, writes, and required defaults. Normal compatible changes retain the existing pipeline. For incompatible changes, follow [Render's maintenance procedure](docs/render.md#breaking-change-releases): block and verify public traffic, drain active work, and complete any user-approved backup **before pushing**. Keep maintenance enabled through private verification or recovery. A staged compatible release is safe only once its prerequisite revision is confirmed live.
 
 ## Documentation and completion
 
