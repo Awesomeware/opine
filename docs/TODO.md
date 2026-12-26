@@ -85,6 +85,11 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 - [x] Canonical requirements, journeys, domain/UI guidance and cutover instructions updated. See [classification rules](feedback.md#topics-and-intent) and [prototype cutover](migrations.md#classification-prototype-cutover).
 - [x] Deploy classification and hidden-field retirement through `9c07787`; verify the live schema, retained records, field rejection and public reads. See [hosted verification](render.md#hidden-field-retirement--2026-12-21). Real Discord browser acceptance remains tracked below.
 
+## Game-specific field options
+
+- [x] Add generic single/multiple choice fields and a reusable searchable chip input; EQL supplies [16 classes and 105 zones](eqlegends-data.md). Existing stored context stays readable; unknown selections require explicit correction when editing.
+- [x] Verify catalog validation, keyboard/pointer/IME behavior, pending-text protection, class/zone create-edit-reload, legacy values and dashboard punctuation. Local checks passed: 97 unit, 110 integration, 76 UI and 87 application/restart browser tests, app/Storybook types and builds, lint and formatting. Initial UI/fixture failures were fixed and the affected suites rerun. No production deployment or database rewrite performed.
+
 ## 1. Make local development reproducible
 
 - [x] Add PostgreSQL through Docker Compose.

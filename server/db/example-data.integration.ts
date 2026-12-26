@@ -171,7 +171,10 @@ test('examples classify the player scenarios with contextual details and past ac
     const topic = getTopic(classification.topicId)
     assert.ok(topic)
     assert.equal(classification.gameId, selectedGame.id)
-    if (examplePostIds.some((id) => id === post.id)) {
+    if (post.id === examplePostIds[2]) {
+      // Broad melee feedback does not name a particular class from the catalog.
+      assert.deepEqual(classification.details, {})
+    } else if (examplePostIds.some((id) => id === post.id)) {
       assert.ok(Object.keys(classification.details).length > 0, post.title)
     }
     assert.equal('relatedTopicIds' in classification, false)

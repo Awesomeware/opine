@@ -55,3 +55,25 @@ export const Service: Story = {
 
 /** Exercises every game topic through the production form. */
 export const AllTopics: Story = {}
+
+export const Zone: Story = {
+  args: {
+    modelValue: {
+      gameId: 'eqlegends',
+      topicId: 'encounters',
+      intent: 'adjust',
+      details: { zone: 'Lake Nerius', names: [] },
+    },
+  },
+}
+
+export const UnavailableContext: Story = {
+  args: {
+    modelValue: {
+      gameId: 'eqlegends',
+      topicId: 'abilities',
+      intent: 'adjust',
+      details: { classes: 'Druid / Retired class' },
+    },
+  },
+}

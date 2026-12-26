@@ -1,3 +1,4 @@
+import { choiceValues, serializeChoices } from '../games/choice-values.ts'
 import type { Validation } from '../input.ts'
 import { selectedGame, getTopic } from '../games/index.ts'
 
@@ -60,7 +61,22 @@ export function validateClassification(input: unknown): Validation<FeedbackClass
     if (!field) return invalid('Remove details that do not apply to this topic or intent.')
     const validText = (item: unknown): item is string =>
       typeof item === 'string' && !item.includes('\0') && item.trim().length <= field.maxLength
-    if (field.kind === 'names') {
+    if (field.kind === 'choice') {
+      if (!validText(entry))
+        return invalid(`Choose supported options for ${field.label.toLowerCase()}.`)
+      const entries = choiceValues(entry, field)
+      if (entries.length > field.limit || entries.some((item) => !field.options.includes(item))) {
+        return invalid(
+          `Choose up to ${field.limit} supported ${field.label.toLowerCase()} ${field.limit === 1 ? 'option' : 'options'}.`,
+        )
+      }
+      const normalized = serializeChoices(entries, field)
+      if (normalized.length > field.maxLength)
+        return invalid(
+          `Use at most ${field.maxLength} characters for ${field.label.toLowerCase()}.`,
+        )
+      if (normalized) details[key] = normalized
+    } else if (field.kind === 'names') {
       if (!Array.isArray(entry) || entry.length > 5 || !entry.every(validText))
         return invalid(`Enter up to five names, each at most ${field.maxLength} characters.`)
       const entries = entry.map((item) => item.trim()).filter(Boolean)

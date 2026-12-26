@@ -85,10 +85,16 @@ installation settings above.
 
 The browser-safe [`eqlegends` package](../layers/feedback/shared/games/eqlegends.ts)
 owns its topic names, stable slug IDs, groups, icons, descriptions, optional fields,
-privacy guidance and analytics sources. Each topic declares its fields directly;
+privacy guidance, option catalogs and analytics sources. Each topic declares its fields directly;
 there is no template catalog, template selection or template version. Changes are
 reviewed code changes. A new game is a separate typed package registered in
 `layers/feedback/shared/games/index.ts`, not a parallel editable database catalog.
+
+The generic `choice` field declares `options: string[]`, `multiple: boolean`,
+`limit` and `maxLength`. Options must be nonempty, trimmed and unique ignoring case.
+Single fields require limit 1. Multiple-choice options cannot contain `/`, the separator in the retained string format. Known option names are recognized before interpreting legacy punctuation separators. The same definition
+drives UI and server validation; it can describe any subject, not just classes or
+zones. See [EQL catalog provenance](eqlegends-data.md).
 
 Stored classification includes the game ID. Readiness reports unavailable if any
 post, including an archived post, belongs to another game. Deployment traffic must

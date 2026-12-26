@@ -30,11 +30,31 @@ export function validateGamePackage(game: GamePackage): GamePackage {
     for (const field of topic.fields) {
       if (
         !field.label.trim() ||
-        !['text', 'names'].includes(field.kind) ||
+        !['text', 'names', 'choice'].includes(field.kind) ||
         !Number.isSafeInteger(field.maxLength) ||
         field.maxLength < 1
       ) {
         invalid(`topic ${topic.id} has an invalid field ${field.key}.`)
+      }
+      if (field.kind === 'choice') {
+        const normalized = field.options.map((option) => option.trim().toLowerCase())
+        if (
+          !field.options.length ||
+          new Set(normalized).size !== normalized.length ||
+          field.options.some(
+            (option) =>
+              !option.trim() ||
+              option !== option.trim() ||
+              option.includes('\0') ||
+              option.length > field.maxLength ||
+              (field.multiple && option.includes('/')),
+          ) ||
+          typeof field.multiple !== 'boolean' ||
+          !Number.isSafeInteger(field.limit) ||
+          field.limit < 1 ||
+          (!field.multiple && field.limit !== 1)
+        )
+          invalid(`topic ${topic.id} has invalid choices for ${field.key}.`)
       }
     }
   }

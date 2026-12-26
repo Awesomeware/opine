@@ -1,10 +1,34 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { eq } from 'drizzle-orm'
 import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
 import { feedbackPost } from '../../server/schema.ts'
 import type { FeedbackClassification } from '../../shared/posts/classification.ts'
 import { classification } from '../fixtures.ts'
+
+async function setClasses(page: Page, input: Locator, value: string) {
+  const remove = page.getByRole('button', {
+    name: /^Remove (Druid|Wizard|Cleric|Warrior)$/,
+  })
+  while (await remove.count()) await remove.first().click()
+  for (const name of value ? value.split(' / ') : []) {
+    await input.fill(name)
+    await input.press('Enter')
+    await expect(page.getByRole('button', { name: `Remove ${name}`, exact: true })).toBeVisible()
+  }
+  await expect(input).toHaveValue('')
+}
+
+async function expectClasses(page: Page, input: Locator, value: string) {
+  await expect(input).toHaveValue('')
+  const selected = value ? value.split(' / ') : []
+  await expect(
+    page.getByRole('button', { name: /^Remove (Druid|Wizard|Cleric|Warrior)$/ }),
+  ).toHaveCount(selected.length)
+  for (const name of selected) {
+    await expect(page.getByRole('button', { name: `Remove ${name}`, exact: true })).toBeVisible()
+  }
+}
 
 test.afterAll(closeDatabase)
 const headers = (cookie?: string) => ({
@@ -75,7 +99,7 @@ test('keyboard classification preserves drafts until affected details are explic
     const classes = page.getByLabel('Class or class combination (optional)', { exact: true })
     await classes.focus()
     await expect(classes).toBeFocused()
-    await page.keyboard.type('Druid / Wizard')
+    await setClasses(page, classes, 'Druid / Wizard')
     await page
       .getByLabel('Title', { exact: true })
       .fill('A spell occasionally misses its visual cue')
@@ -84,13 +108,13 @@ test('keyboard classification preserves drafts until affected details are explic
       .fill('I expected a visible cast; instead the effect was invisible.')
     await expect(page.getByText('Add more details (optional)', { exact: true })).toHaveCount(0)
     await expect(page.getByLabel('Rank or version (optional)', { exact: true })).toHaveCount(0)
-    await expect(classes).toHaveValue('Druid / Wizard')
+    await expectClasses(page, classes, 'Druid / Wizard')
     await topics.getByLabel('Search choices', { exact: true }).fill('General')
     await topics.getByRole('radio', { name: 'General game feedback', exact: true }).click()
     await expect(page.getByRole('alert')).toContainText('Class or class combination')
     await expect(page.getByRole('alert')).toContainText('Spell or ability names')
     await page.getByRole('button', { name: 'Keep current classification', exact: true }).click()
-    await expect(classes).toHaveValue('Druid / Wizard')
+    await expectClasses(page, classes, 'Druid / Wizard')
     await expect(page.getByLabel('Spell or ability names 1', { exact: true })).toHaveValue(
       'Uncatalogued spell',
     )
@@ -155,7 +179,7 @@ test('combined topic creates and edits with both, either, or neither optional de
       const classValue = typeof details.classes === 'string' ? details.classes : ''
       const names = Array.isArray(details.names) ? details.names : []
       const classes = page.getByLabel('Class or class combination (optional)', { exact: true })
-      await classes.fill(classValue)
+      await setClasses(page, classes, classValue)
       const removeName = page.getByRole('button', { name: /^Remove Spell or ability names / })
       while (await removeName.count()) await removeName.first().click()
       for (const [nameIndex, name] of names.entries()) {
@@ -181,7 +205,7 @@ test('combined topic creates and edits with both, either, or neither optional de
       await page.reload()
       await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
       await expect(page.getByRole('radio', { name: topicName, exact: true })).toBeChecked()
-      await expect(classes).toHaveValue(classValue)
+      await expectClasses(page, classes, classValue)
       await expect(removeName).toHaveCount(names.length)
       for (const [nameIndex, name] of names.entries()) {
         await expect(
@@ -218,16 +242,13 @@ test('item class context supports keyboard creation, editing and reload', async 
     await intent.press('Space')
     const classes = page.getByLabel('Relevant class or build (optional)', { exact: true })
     await classes.focus()
-    await page.keyboard.type('Druid / Wizard')
+    await setClasses(page, classes, 'Druid / Wizard')
     await page.getByRole('button', { name: 'Submit feedback', exact: true }).click()
     await page.waitForURL(/\/feedback\/[A-Za-z0-9_-]{12}$/)
     const postId = new URL(page.url()).pathname.split('/').at(-1)!
     for (const [index, value] of ['Druid / Wizard', 'Cleric / Warrior', ''].entries()) {
       if (index > 0) {
-        await classes.focus()
-        await classes.press('ControlOrMeta+A')
-        await classes.press('Backspace')
-        if (value) await page.keyboard.type(value)
+        await setClasses(page, classes, value)
         await page.getByRole('button', { name: 'Save changes', exact: true }).click()
         await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
       }
@@ -236,8 +257,130 @@ test('item class context supports keyboard creation, editing and reload', async 
       expect(saved.classification.details).toEqual(value ? { classes: value } : {})
       await page.reload()
       await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
-      await expect(classes).toHaveValue(value)
+      await expectClasses(page, classes, value)
     }
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, author.user.id))
+    await author.cleanup()
+  }
+})
+
+test('zone choices block uncommitted text and persist single replacements through edits', async ({
+  page,
+  request,
+}) => {
+  const author = await createMember()
+  try {
+    await page.context().addCookies([author.cookie])
+    await page.goto('/feedback/new')
+    await page.getByLabel('Title', { exact: true }).fill('Zone encounter pacing')
+    await page.getByLabel('Feedback', { exact: true }).fill('Encounters need clearer respawn cues.')
+    const topics = page.getByRole('group', { name: 'What is this about?', exact: true })
+    await topics.getByLabel('Search choices', { exact: true }).fill('Zones')
+    const encounters = topics.getByRole('radio', {
+      name: 'Zones, NPCs, and encounters',
+      exact: true,
+    })
+    await encounters.check()
+    const adjust = page.getByRole('radio', { name: 'Adjust something', exact: true })
+    await adjust.check()
+    const zone = page.getByRole('combobox', { name: 'Zone (optional)', exact: true })
+    const submit = page.getByRole('button', { name: 'Submit feedback', exact: true })
+    await zone.fill('Invented zone')
+    await zone.press('Tab')
+    await expect(zone).toHaveValue('Invented zone')
+    await expect(encounters).toBeDisabled()
+    await expect(
+      page.getByRole('radio', { name: 'Something seems broken', exact: true }),
+    ).toBeDisabled()
+    await expect(submit).toBeDisabled()
+    await zone.fill('greater faydark')
+    await zone.press('Enter')
+    await expect(
+      page.getByRole('button', { name: 'Remove Greater Faydark', exact: true }),
+    ).toBeVisible()
+    await expect(zone).toHaveValue('')
+    await expect(submit).toBeEnabled()
+    await submit.click()
+    await page.waitForURL(/\/feedback\/[A-Za-z0-9_-]{12}$/)
+    const postId = new URL(page.url()).pathname.split('/').at(-1)!
+    for (const [index, value] of ['Greater Faydark', 'Lake Nerius', ''].entries()) {
+      if (index > 0) {
+        if (value) {
+          await zone.fill(value)
+          await zone.press('Enter')
+          await expect(
+            page.getByRole('button', { name: 'Remove Greater Faydark', exact: true }),
+          ).toHaveCount(0)
+        } else {
+          await page.getByRole('button', { name: 'Remove Lake Nerius', exact: true }).click()
+        }
+        await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+        await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
+      }
+      const saved = (await (await request.get(`/api/feedback/posts/${postId}`)).json()).post
+      expect(saved.classification).toEqual(
+        classification({
+          topicId: 'encounters',
+          intent: 'adjust',
+          details: value ? { zone: value } : {},
+        }),
+      )
+      await page.reload()
+      await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
+      await expect(zone).toHaveValue('')
+      await expect(
+        page.getByRole('button', { name: /^Remove (Greater Faydark|Lake Nerius)$/ }),
+      ).toHaveCount(value ? 1 : 0)
+      if (value)
+        await expect(
+          page.getByRole('button', { name: `Remove ${value}`, exact: true }),
+        ).toBeVisible()
+    }
+    await page.getByRole('button', { name: 'Cancel edit', exact: true }).click()
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, author.user.id))
+    await author.cleanup()
+  }
+})
+
+test('legacy unknown class chips remain visible until explicitly removed during editing', async ({
+  page,
+  request,
+}) => {
+  const author = await createMember()
+  const { createFeedbackPost } = await import('../fixtures.ts')
+  const post = await createFeedbackPost({
+    authorId: author.user.id,
+    classification: classification({
+      topicId: 'abilities',
+      details: { classes: 'druid / Retired class' },
+    }),
+  })
+  try {
+    await page.context().addCookies([author.cookie])
+    await page.goto(`/feedback/${post.publicId}`)
+    await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Remove Druid', exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Remove Retired class', exact: true }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel edit', exact: true }).click()
+    const unchanged = (await (await request.get(`/api/feedback/posts/${post.publicId}`)).json())
+      .post
+    expect(unchanged.classification.details.classes).toBe('druid / Retired class')
+    await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
+    await page.getByRole('button', { name: 'Remove Retired class', exact: true }).click()
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
+    const saved = (await (await request.get(`/api/feedback/posts/${post.publicId}`)).json()).post
+    expect(saved.classification.details.classes).toBe('Druid')
+    await page.reload()
+    await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Remove Druid', exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Remove Retired class', exact: true }),
+    ).toHaveCount(0)
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, author.user.id))
     await author.cleanup()
@@ -263,6 +406,8 @@ test('create and edit reject invalid classifications and extra fields without ch
       { ...input.classification, intent: 'unknown-intent' },
       { ...input.classification, details: { classes: 'Inapplicable to general feedback' } },
       { ...input.classification, unexpected: 'extra classification field' },
+      classification({ topicId: 'abilities', details: { classes: 'Invented class' } }),
+      classification({ topicId: 'encounters', details: { zone: 'Invented zone' } }),
     ].map((invalidClassification) => ({
       data: { ...input, classification: invalidClassification },
       field: 'classification' as const,
@@ -281,6 +426,22 @@ test('create and edit reject invalid classifications and extra fields without ch
         )
         expect(response.status(), `${method}: ${JSON.stringify(data)}`).toBe(400)
         expect((await response.json()).data.fieldErrors).toHaveProperty(field)
+      }
+    }
+    for (const invalid of [
+      classification({ topicId: 'abilities', details: { classes: 'Invented class' } }),
+      classification({ topicId: 'encounters', details: { zone: 'Invented zone' } }),
+    ]) {
+      for (const method of ['POST', 'PATCH']) {
+        const response = await request.fetch(
+          method === 'POST' ? '/api/feedback/posts' : `/api/feedback/posts/${post.publicId}`,
+          { method, headers: headers(), data: { ...input, classification: invalid } },
+        )
+        expect(
+          response.status(),
+          `Anonymous ${method}: invalid option is validated before authentication`,
+        ).toBe(400)
+        expect((await response.json()).data.fieldErrors).toHaveProperty('classification')
       }
     }
     const saved = (await (await request.get(`/api/feedback/posts/${post.publicId}`)).json()).post

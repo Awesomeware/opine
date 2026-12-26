@@ -76,6 +76,8 @@ The [restoration evidence](deployment.md#restoration-evidence) also records a su
 
 - Participation browser checks cover separate feeds, own-opinion editing outside the current page, author Discussion, invalid/duplicate opinion requests, opinion drafts and delayed saves, confirmed opinion/Discussion display when refresh fails, pagination, direct links and keyboard navigation.
 
+- Catalog-choice checks cover reusable single/multiple chip selection, case-insensitive uniqueness, limits, IME, pending text, pointer removal, legacy unavailable values, and punctuation-safe dashboard subjects. Existing application journeys cover class/zone create-edit-reload and server rejection before authentication; existing database suites cover legacy reads and canonical seeds. No additional suite database is needed.
+
 - Isolated Storybook checks exercise shared controls and representative feedback presentation without a database or Nuxt server. Checks include keyboard contribution and topic and intent selection, topic-change discard confirmation, stable response links, official-response indicators, and long content at narrow widths. Stories cover supported states with deterministic data; see [UI development](ui.md). These checks complement the application journeys and do not establish screenshot regression baselines.
 
 - Lightweight tests cover database configuration, pool lifecycle, suite scheduling, the independent role permission matrix, safe auth diagnostics, and feedback/filter/participation/official-workflow validation.

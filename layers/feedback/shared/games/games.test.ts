@@ -70,3 +70,34 @@ test('game definitions reject ambiguous topics, missing controls and invalid ana
     assert.throws(() => validateGamePackage(game), /Invalid game package eqlegends:/)
   }
 })
+
+test('choice field definitions enforce unique bounded options and single/multiple limits', () => {
+  for (const override of [
+    { options: [] },
+    { options: ['Druid', 'druid'] },
+    { options: [' Druid'] },
+    { options: [''] },
+    { options: ['x'.repeat(201)] },
+    { options: ['Druid / Wizard'] },
+    { options: ['Druid\0'] },
+    { limit: 0 },
+    { limit: 1.5 },
+    { multiple: false, limit: 2 },
+  ]) {
+    const game = structuredClone(eqlegends)
+    Object.assign(game.topics[0]!.fields[1]!, override)
+    assert.throws(() => validateGamePackage(game), /invalid choices/)
+  }
+  const game = structuredClone(eqlegends)
+  game.topics[0]!.fields[1] = {
+    key: 'colors',
+    label: 'Colors',
+    kind: 'choice',
+    options: ['Red-Blue', 'Green, Gold'],
+    multiple: true,
+    limit: 2,
+    maxLength: 20,
+  }
+  game.subjectGroups = game.subjectGroups.filter((group) => group.id !== 'class')
+  assert.equal(validateGamePackage(game), game)
+})

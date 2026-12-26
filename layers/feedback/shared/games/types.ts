@@ -1,9 +1,17 @@
-export type DetailField = {
+type FieldBase = {
   key: string
   label: string
-  kind: 'text' | 'names'
   maxLength: number
 }
+
+export type ChoiceField = FieldBase & {
+  kind: 'choice'
+  options: string[]
+  multiple: boolean
+  limit: number
+}
+
+export type DetailField = (FieldBase & { kind: 'text' | 'names' }) | ChoiceField
 
 export type FeedbackTopic = {
   id: string

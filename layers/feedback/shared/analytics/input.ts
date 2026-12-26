@@ -3,7 +3,9 @@ import { feedbackIntents } from '../posts/classification.ts'
 import { subjectTypes, type AnalyticsFilters } from './contracts.ts'
 import { analyticsPeriods } from './periods.ts'
 
-import { splitSubjectNames } from './subject-names.ts'
+import { getTopic } from '../games/index.ts'
+import { subjectGroups } from './subject-config.ts'
+import { normalizeSubject, splitSubjectNames } from './subject-names.ts'
 export { normalizeSubject } from './subject-names.ts'
 
 export function validateAnalyticsInput(
@@ -44,7 +46,18 @@ export function validateAnalyticsInput(
       if (entry.length > 200 || entry.includes('\0'))
         return invalid('Use at most 200 characters without null characters.')
       if (key === 'subject') {
-        const names = splitSubjectNames(entry)
+        const canonicalOption = subjectGroups
+          .find((group) => group.id === value.subjectType)
+          ?.sources.some((source) => {
+            const field = getTopic(source.topicId)?.fields.find(
+              (field) => field.key === source.field,
+            )
+            return (
+              field?.kind === 'choice' &&
+              field.options.some((option) => normalizeSubject(option) === normalizeSubject(entry))
+            )
+          })
+        const names = canonicalOption ? [normalizeSubject(entry)] : splitSubjectNames(entry)
         if (names.length !== 1) return invalid('Choose exactly one named subject.')
         data.subject = names[0]
       } else if (entry.trim()) {

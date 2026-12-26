@@ -1,3 +1,4 @@
+import { eqlegendsClasses, eqlegendsZones } from './eqlegends-options.ts'
 import type { DetailField, GamePackage } from './types.ts'
 
 const text = (key: string, label: string): DetailField => ({
@@ -11,6 +12,25 @@ const names = (key: string, label: string): DetailField => ({
   label,
   kind: 'names',
   maxLength: 100,
+})
+
+const classes = (label: string): DetailField => ({
+  key: 'classes',
+  label,
+  kind: 'choice',
+  maxLength: 200,
+  options: eqlegendsClasses,
+  multiple: true,
+  limit: 5,
+})
+const zone = (): DetailField => ({
+  key: 'zone',
+  label: 'Zone',
+  kind: 'choice',
+  maxLength: 200,
+  options: eqlegendsZones,
+  multiple: false,
+  limit: 1,
 })
 
 export const eqlegends: GamePackage = {
@@ -29,10 +49,7 @@ export const eqlegends: GamePackage = {
       icon: '🪄',
       group: 'character',
       description: 'Feedback about classes, builds, spells and abilities.',
-      fields: [
-        names('names', 'Spell or ability names'),
-        text('classes', 'Class or class combination'),
-      ],
+      fields: [names('names', 'Spell or ability names'), classes('Class or class combination')],
     },
     {
       id: 'items',
@@ -40,7 +57,7 @@ export const eqlegends: GamePackage = {
       icon: '🏹',
       group: 'character',
       description: 'Feedback about items and equipment.',
-      fields: [names('names', 'Item names'), text('classes', 'Relevant class or build')],
+      fields: [names('names', 'Item names'), classes('Relevant class or build')],
     },
     {
       id: 'encounters',
@@ -48,7 +65,7 @@ export const eqlegends: GamePackage = {
       icon: '🗺️',
       group: 'world',
       description: 'Feedback about zones, npcs, and encounters.',
-      fields: [text('zone', 'Zone'), names('names', 'NPC, enemy, or encounter names')],
+      fields: [zone(), names('names', 'NPC, enemy, or encounter names')],
     },
     {
       id: 'quests',
@@ -56,7 +73,7 @@ export const eqlegends: GamePackage = {
       icon: '📜',
       group: 'world',
       description: 'Feedback about quests and other content.',
-      fields: [names('names', 'Quest or content names'), text('zone', 'Zone')],
+      fields: [names('names', 'Quest or content names'), zone()],
     },
     {
       id: 'progression',

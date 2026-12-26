@@ -131,16 +131,25 @@ supplies labels, icons, groups, controls, validation and analytics mappings. Top
 are not administered in the UI or stored in a catalog table. Each topic defines
 its fields directly, with no template identifier or version.
 
-Fields define bounded text or up to five free-text names. Every writable
+Fields define bounded text, up to five free-text names, or catalog choices with a single/multiple mode and selection limit. Every writable
 user-authored field has a control; only validated frontend machinery such as the
-configured game ID is exempt. All contextual fields are optional. Entity names
-and class combinations have no lookup catalog or autocomplete. Bug reproduction
+configured game ID is exempt. All contextual fields are optional. EQL classes and zones use the [curated option catalog](eqlegends-data.md) through a generic searchable chip input; other entity names remain free text. Bug reproduction
 steps, game version and platform belong in the description; there are no separate
 diagnostic fields, attachments, logs, fingerprints or telemetry.
 
-The combined **Classes, builds, spells and abilities** topic offers optional **Class or class combination** free text and up to five **Spell or ability names**. Authors may fill in either, both or neither. Items also offers optional **Relevant class or build** alongside item names. Class and ability dashboard breakdowns remain separate.
+The combined **Classes, builds, spells and abilities** topic offers optional **Class or class combination** with up to five unique class selections and up to five **Spell or ability names**. Authors may fill in either, both or neither. Items also offers optional **Relevant class or build** with the same class choices alongside item names. Zone fields allow one zone. Class and ability dashboard breakdowns remain separate.
 
 The form uses one page with only identifying contextual fields: class/class combination; spell, item, craft/currency, event or asset names; zone and NPC/encounter/content names; interface/accessibility feature; shop product; or a public communication/policy reference link. General feedback, progression, social play, performance and customer service have no extra fields. Explanations, levels, acquisition sources, aspects and bug diagnostics belong in the main feedback text; there is no “Add more details” section. Retired contextual fields are removed from stored data and rejected in new and edited submissions. Topic groups expand from clickable headings; Studio and services appears after the game-related groups. Search reveals matching topics across groups. The nature-of-feedback selector uses compact choices with guidance for the selected option. Changing topic preserves compatible fields, title, description and intent. Removing populated incompatible fields requires an explicit discard interaction. Suggested improvement and related topics are not part of the data model or API. Their earlier stored values are discarded by the explicit retirement migration. Failed reads and writes preserve the in-memory draft; no automatic retries or persisted drafts are introduced.
+
+Choice values are stored as strings: the canonical option name for a single choice,
+or canonical names joined with `/` for multiple choices. Shared validation trims,
+resolves case-insensitive exact names, removes duplicates and enforces allowed
+options, length and selection count. Arrays and unknown choices are rejected.
+There is no inferred alias matching. Existing saved values are not rewritten;
+unknown values remain readable and appear as removable unavailable chips when
+editing. Authors must replace or remove them before explicitly saving classification.
+New seed imports must pass current validation. Omitting classification in an API
+edit still preserves it. This change requires no schema migration.
 
 All details are public. Customer service concerns the service process and experience, not individual tickets. Fair play concerns policy and enforcement experience, not reports identifying other players. Prompts direct individual cases to operator-configured support/report destinations when present; see [community configuration](community.md). Do not request private account, ticket, payment or medical information.
 
@@ -276,7 +285,7 @@ Named-subject categories, labels and source mappings belong to the selected game
 | Ability | `abilities.names`                    |
 | Class   | `abilities.classes`, `items.classes` |
 
-Names are trimmed, internal whitespace collapsed and case ignored within each type. Slash (`/`), ASCII hyphen (`-`), comma (`,`) and semicolon (`;`) separate names in every configured source, including individual entries in name arrays. Empty pieces are ignored. Whitespace alone never separates names: `Harm Touch` and `Shadow Knight` remain whole names. A post counts once per normalized subject, even with repeated names. Subject rows may overlap and cannot be summed into a post total. Display text preserves a stored spelling; no alias inference joins PoH and Plane of Hate. The default configuration does not classify mixed crafting/economy names as items. Changing subject mappings changes the current analytics projection. Changes to the meaning of stored fields require a migration; there is no alias inference or canonical entity catalog. Coverage counts posts with at least one supported named subject.
+Names are trimmed, internal whitespace collapsed and case ignored within each type. Exact catalog options remain atomic, including hyphenated zone names. Otherwise slash (`/`), ASCII hyphen (`-`), comma (`,`) and semicolon (`;`) separate names in configured sources, including individual entries in name arrays. Empty pieces are ignored. Whitespace alone never separates names: `Harm Touch` and `Shadow Knight` remain whole names. A post counts once per normalized subject, even with repeated names. Subject rows may overlap and cannot be summed into a post total. Display text preserves a stored spelling; no alias inference joins PoH and Plane of Hate. The default configuration does not classify mixed crafting/economy names as items. Changing subject mappings changes the current analytics projection. Changes to the meaning of stored fields require a migration; there is no alias inference; the selected game supplies canonical choice options. Coverage counts posts with at least one supported named subject.
 
 Broad search is a separate literal, case-insensitive search over titles, descriptions and public contextual values. It excludes comments and private notes. It can find class mentions in ability feedback without claiming those posts explicitly named a class field. Selecting a subject clears text, intent and period-bucket filters; searching clears the exact subject. Chart bars select their bucket and bug intent, clearing text and subject. Overview metrics and rankings remain scoped by the date range, independent of explorer filters. Date or weekly/monthly changes clear the bucket and reset pagination. Result titles open existing feedback pages.
 

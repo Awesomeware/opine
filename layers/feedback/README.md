@@ -36,7 +36,7 @@ Additional endpoints:
 - `GET /api/feedback/posts/:id/reactions` returns separate agree/disagree counts and the current viewer's choice.
 - `PUT /api/feedback/posts/:id/reactions` accepts `kind: 'agree' | 'disagree' | null`, explicitly setting or removing the member's reaction.
 
-Topics are bundled with the selected game package. There are no topic catalog endpoints or administration routes. Forms and filters import the shared package directly.
+Topics are bundled with the selected game package. There are no topic catalog endpoints or administration routes. Forms and filters import the shared package directly. Game fields can provide single/multiple catalog choices; `shared/games/choice-values.ts` parses retained string values for the generic UI chip input. EQL option data and its source notes are documented in [the catalog](../../docs/eqlegends-data.md).
 
 Participation counts have one server entrypoint: [`server/discussion/counts.ts`](server/discussion/counts.ts). Call `getParticipationCounts(postId)` for all four numeric totals on an available public post. Use `participationCountFields()` when composing a query over `feedbackPost`, so totals are read in the same statement as the surrounding projection. Both helpers use the same definitions; reaction reads reuse the agree/disagree fields while retaining their viewer-choice snapshot.
 

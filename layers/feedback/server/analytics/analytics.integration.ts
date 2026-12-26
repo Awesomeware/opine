@@ -333,3 +333,23 @@ test('the existing newest-post index supports the bounded analytics date range',
     assert.match(JSON.stringify(plan.rows), /feedback_post_newest_idx/)
   })
 })
+
+test('canonical option names containing punctuation remain whole in rankings and drilldowns', async () => {
+  const make = await fixtures()
+  await make({ topicId: 'encounters', details: { zone: 'Temple of Cazic-Thule' } })
+  // Retained legacy combinations also keep known punctuated options intact.
+  await make({ topicId: 'encounters', details: { zone: 'Temple of Cazic-Thule / Lake Nerius' } })
+  const result = await getFeedbackAnalytics(filters, now)
+  assert.deepEqual(
+    result.subjects.map(({ type, key }) => ({ type, key })),
+    [
+      { type: 'zone', key: 'temple of cazic-thule' },
+      { type: 'zone', key: 'lake nerius' },
+    ],
+  )
+  const selected = await getFeedbackAnalytics(
+    { ...filters, subjectType: 'zone', subject: 'temple of cazic-thule' },
+    now,
+  )
+  assert.equal(selected.results.total, 2)
+})

@@ -77,9 +77,8 @@ test('classification preserves drafts until affected details are explicitly disc
   await expect(
     page.getByRole('textbox', { name: 'Spell or ability names 1', exact: true }),
   ).toHaveValue('Moonfire')
-  await expect(
-    page.getByLabel('Class or class combination (optional)', { exact: true }),
-  ).toHaveValue('Druid / Wizard')
+  await expect(page.getByRole('button', { name: 'Remove Druid', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Remove Wizard', exact: true })).toBeVisible()
   await page.getByRole('radio', { name: 'General game feedback', exact: true }).click()
   await page.getByRole('button', { name: 'Discard affected details' }).click()
   await expect(
@@ -127,6 +126,7 @@ test('all topics show only essential context through the production form at narr
     const fields = {
       text: topic.fields.filter((field) => field.kind === 'text').map((field) => field.label),
       names: topic.fields.find((field) => field.kind === 'names')?.label,
+      choices: topic.fields.filter((field) => field.kind === 'choice').map((field) => field.label),
     }
     const choice = topics.getByRole('radio', { name: topic.name, exact: true })
     await choice.check()
@@ -147,7 +147,12 @@ test('all topics show only essential context through the production form at narr
     await expect(page.getByRole('textbox')).toHaveCount(
       1 + (fields.text?.length ?? 0) + Number(Boolean(fields.names)),
     )
-    await expect(page.getByRole('combobox')).toHaveCount(0)
+    await expect(page.getByRole('combobox')).toHaveCount(fields.choices.length)
+    for (const label of fields.choices) {
+      await expect(
+        page.getByRole('combobox', { name: `${label} (optional)`, exact: true }),
+      ).toBeVisible()
+    }
     await expect(page.locator('details')).toHaveCount(0)
     await expect(page.getByText('Add more details (optional)', { exact: true })).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -204,4 +209,39 @@ test('scrollable choices keep a visible stationary bottom border', async ({ page
   })
   await expect(page.getByRole('radio', { name: 'Destination 20', exact: true })).toBeInViewport()
   expect(await frame.boundingBox()).toEqual(before)
+})
+
+test('pending choice text blocks classification changes and committed classes survive compatible topics', async ({
+  page,
+}) => {
+  await page.goto(story('feedback-classificationform--populated'))
+  const classes = page.getByRole('combobox', {
+    name: 'Class or class combination (optional)',
+    exact: true,
+  })
+  const topic = page.getByRole('radio', { name: 'Items and equipment', exact: true })
+  const intent = page.getByRole('radio', { name: 'Adjust something', exact: true })
+  await classes.fill('Invented class')
+  await classes.press('Tab')
+  await expect(classes).toHaveValue('Invented class')
+  await expect(topic).toBeDisabled()
+  await expect(intent).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Remove Druid', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Remove Wizard', exact: true })).toBeVisible()
+  await classes.clear()
+  await expect(topic).toBeEnabled()
+  await expect(intent).toBeEnabled()
+  await intent.check()
+  await expect(intent).toBeChecked()
+  // The incompatible spell name is discarded, but the shared class field survives.
+  await topic.click()
+  await expect(page.getByRole('alert')).toContainText('Spell or ability names')
+  await expect(page.getByRole('alert')).not.toContainText('Class or class combination')
+  await page.getByRole('button', { name: 'Discard affected details', exact: true }).click()
+  await expect(topic).toBeChecked()
+  await expect(
+    page.getByRole('combobox', { name: 'Relevant class or build (optional)' }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Remove Druid', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Remove Wizard', exact: true })).toBeVisible()
 })

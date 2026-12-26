@@ -30,7 +30,14 @@ test('every bundled topic accepts its declared details without a database catalo
   for (const topic of topics) {
     const member = await createMember()
     const details = Object.fromEntries(
-      topic.fields.map((field) => [field.key, field.kind === 'names' ? ['Example'] : 'Example']),
+      topic.fields.map((field) => [
+        field.key,
+        field.kind === 'choice'
+          ? field.options[0]!
+          : field.kind === 'names'
+            ? ['Example']
+            : 'Example',
+      ]),
     )
     const selected = classification({ topicId: topic.id, details })
     const created = await createPost(member.user.id, { ...content, classification: selected })

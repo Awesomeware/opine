@@ -254,6 +254,24 @@ References: [Nuxt layers](https://nuxt.com/docs/4.x/getting-started/layers), [Vu
 
 `GroupedChoice` is a generic native radio fieldset with optional search, group headings, descriptions and errors. `TextEntries` is a generic bounded list of free-text inputs with add/remove controls; it never queries a name catalog. Both live in `layers/ui`, use props/models and native keyboard semantics, and have isolated interactive stories.
 
+`OptionInput` is a generic searchable combobox with removable chips. Callers supply
+options, single/multiple mode, a selection limit, a string-array model, label,
+disabled state and optional error. It contains no game data, network calls or
+feature dependencies. Suggestions filter case-insensitively; duplicate selections
+are prevented. Arrow keys move the active suggestion; Enter selects it or an exact
+match. Tab/blur commits only exact matches. Escape closes suggestions without
+losing text; Backspace in an empty input removes the last chip. Single selections
+can be replaced. IME composition does not commit. Removal returns focus to the
+input. Unknown existing values remain visibly unavailable and removable.
+
+The component emits `pending` for unfinished text and `invalid` for unsupported,
+repeated or excessive saved selections. The feature form aggregates these events
+to block submission. While text is pending, topic/intent switching is disabled with
+an explanation so changing fields cannot lose the search. Select or clear the text
+to continue. Unknown saved selections still permit topic changes through the normal
+discard interaction. Exact full names become chips on Enter, Tab or blur rather
+than during typing, so one option's name can be a prefix of another's.
+
 `FeedbackClassificationForm` composes these controls with the selected game’s topic fields, intent guidance and explicit discard confirmation. Its controls and public display resolve the same topic definition used by API validation. There are no catalog requests, disabled-topic states, template references or topic-admin controls. `FeedbackClassification` renders populated public details. `FeedbackDiscoveryFilters` is shared by the public feed and manager filters; stories compose the same controls as the application.
 
 ## Analytics presentation

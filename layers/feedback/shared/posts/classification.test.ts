@@ -12,11 +12,11 @@ const base = {
 test('normalizes bounded author-supplied names and rejects unknown fields', () => {
   const parsed = validateClassification({
     ...base,
-    details: { names: ['  Fireball ', ''], classes: 'Mage / Cleric' },
+    details: { names: ['  Fireball ', ''], classes: 'Magician / Cleric' },
   })
   assert.equal(parsed.success, true)
   if (parsed.success)
-    assert.deepEqual(parsed.data.details, { classes: 'Mage / Cleric', names: ['Fireball'] })
+    assert.deepEqual(parsed.data.details, { classes: 'Magician / Cleric', names: ['Fireball'] })
   for (const details of [
     { hidden: 'stale' },
     { names: 'Fireball' },
@@ -96,7 +96,10 @@ test('every declared detail field is writable for every intent', () => {
   for (const topic of topics) {
     for (const intent of feedbackIntents) {
       const details = Object.fromEntries(
-        topic.fields.map((field) => [field.key, field.kind === 'names' ? ['Name'] : 'Value']),
+        topic.fields.map((field) => [
+          field.key,
+          field.kind === 'choice' ? field.options[0]! : field.kind === 'names' ? ['Name'] : 'Value',
+        ]),
       )
       const result = validateClassification({
         ...base,
@@ -125,4 +128,37 @@ test('classification accepts only its public contract keys', () => {
       })
     }
   }
+})
+
+test('choice fields canonicalize unique allowed values and reject invented or oversized selections', () => {
+  const parsed = validateClassification({
+    ...base,
+    details: { classes: ' druid, WIZARD;Druid / Cleric' },
+  })
+  assert.equal(parsed.success, true)
+  if (parsed.success) assert.deepEqual(parsed.data.details, { classes: 'Druid / Wizard / Cleric' })
+  for (const classes of [
+    'Invented class',
+    'Druid / Sorcerer',
+    ['Druid'],
+    'Bard / Cleric / Druid / Wizard / Monk / Ranger',
+  ]) {
+    assert.equal(validateClassification({ ...base, details: { classes } }).success, false)
+  }
+  for (const zone of ['Invented zone', 'Lake Nerius / Nektropos Castle', ['Lake Nerius']]) {
+    assert.equal(
+      validateClassification({ ...base, topicId: 'encounters', details: { zone } }).success,
+      false,
+    )
+  }
+  const zone = validateClassification({
+    ...base,
+    topicId: 'encounters',
+    details: { zone: ' temple of cazic-thule ' },
+  })
+  assert.equal(zone.success, true)
+  if (zone.success) assert.deepEqual(zone.data.details, { zone: 'Temple of Cazic-Thule' })
+  const empty = validateClassification({ ...base, details: { classes: ' ' } })
+  assert.equal(empty.success, true)
+  if (empty.success) assert.deepEqual(empty.data.details, {})
 })

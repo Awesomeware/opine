@@ -119,3 +119,13 @@ test('rolling ranges cover exactly 7 or 30 days ending now and clip UTC calendar
   assert.equal(validateAnalyticsInput({ days: '7', bucket: '2026-11-30' }, instant).success, true)
   assert.equal(validateAnalyticsInput({ weeks: '8' }, instant).success, false)
 })
+
+test('canonical choice subjects stay atomic in dashboard URL validation', () => {
+  const result = validateAnalyticsInput({ subjectType: 'zone', subject: 'Temple of Cazic-Thule' })
+  assert.equal(result.success, true)
+  if (result.success) assert.equal(result.data.subject, 'temple of cazic-thule')
+  assert.equal(
+    validateAnalyticsInput({ subjectType: 'ability', subject: 'Temple of Cazic-Thule' }).success,
+    false,
+  )
+})

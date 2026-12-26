@@ -19,22 +19,38 @@ import { feedbackPost } from '../schema.ts'
 
 const pageSize = 10
 
-/** Configured source fields and one splitter serve both rankings and exact drilldowns. */
+/** Catalog options stay whole; legacy free text keeps its existing subject splitting. */
 function subjectRows(classification: SQL) {
   const mappings = subjectGroups.flatMap((group) =>
-    group.sources.map((source) => sql`(${group.id}, ${source.topicId}, ${source.field})`),
+    group.sources.map((source) => {
+      const field = selectedGame.topics
+        .find((topic) => topic.id === source.topicId)
+        ?.fields.find((field) => field.key === source.field)
+      const atomicOptions =
+        field?.kind === 'choice' ? field.options.map((option) => option.toLowerCase()) : []
+      return sql`(${group.id}, ${source.topicId}, ${source.field}, ${JSON.stringify(atomicOptions)}::jsonb)`
+    }),
   )
   return sql`(
     select distinct kind as type, lower(name) as key, name
     from (
       select kind, btrim(regexp_replace(part, ${subjectWhitespacePattern}, ' ', 'g')) as name
-      from (values ${sql.join(mappings, sql`, `)}) as fields(kind, topic_id, field)
+      from (values ${sql.join(mappings, sql`, `)}) as fields(kind, topic_id, field, atomic_options)
       cross join lateral jsonb_array_elements(
         case when jsonb_typeof(${classification}->'details'->fields.field) = 'array'
           then ${classification}->'details'->fields.field
           else jsonb_build_array(${classification}->'details'->fields.field) end
       ) as entries(value)
-      cross join lateral regexp_split_to_table(entries.value #>> '{}', ${subjectDelimiterPattern}) as parts(part)
+      cross join lateral unnest(
+        case when fields.atomic_options = '[]'::jsonb or fields.atomic_options ? lower(btrim(entries.value #>> '{}'))
+          then array[entries.value #>> '{}']
+          else string_to_array(entries.value #>> '{}', '/') end
+      ) as segments(segment)
+      cross join lateral unnest(
+        case when fields.atomic_options ? lower(btrim(segment))
+          then array[segment]
+          else regexp_split_to_array(segment, ${subjectDelimiterPattern}) end
+      ) as parts(part)
       where ${classification}->>'topicId' = fields.topic_id
         and ${classification}->>'gameId' = ${selectedGame.id}
         and jsonb_typeof(entries.value) = 'string'

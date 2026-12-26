@@ -89,3 +89,17 @@ Try a narrow viewport, keyboard selections, pagination, an empty search and a fa
 - Sign in as a restricted demo member: reading/following remains available while new posts,
   comments, edits and reactions are denied. After a CM lifts the restriction, participation
   resumes but archived content stays archived. Reseeding does not reapply a lifted restriction.
+
+## Catalog-backed contextual fields
+
+On Share feedback, choose the classes/builds topic or Items, then search for and
+select one or more classes. Enter selects a suggestion; each choice becomes a
+removable chip. Choose a zone on encounter or quest feedback in the same control,
+with one selection that can be replaced. Submit and reopen the editor: selections
+and public labelled details retain the same canonical names.
+
+Unfinished or unknown input cannot silently disappear on submission or a topic
+change. Select or clear it first. Existing unavailable saved values stay visible;
+remove or replace them before saving classification. Cancelling leaves saved data
+unchanged. Try keyboard navigation, duplicate selection, removal, disabled/busy
+state and a narrow viewport. Item/spell names remain free text.

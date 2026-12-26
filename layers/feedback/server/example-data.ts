@@ -114,7 +114,7 @@ const examples: ExamplePost[] = [
       'The melee damage cap at level 30 and below makes weapon upgrades feel less useful than they should. Ranged auto-attacks do not seem to hit the same restriction. I would like the melee cap removed so the two approaches are treated consistently while levelling.',
     topic: 'abilities',
     intent: 'adjust',
-    details: { classes: 'Melee builds' },
+    details: {},
     comments: [
       {
         type: 'different_view',
@@ -134,7 +134,7 @@ const examples: ExamplePost[] = [
       'A full PoH crawl asks for more uninterrupted time than our group can usually manage. By the later part of the run, people need to leave even when the group is doing well. I would like the pacing reviewed so we can make meaningful progress in a shorter session without losing the dungeon-crawl feel.',
     topic: 'encounters',
     intent: 'adjust',
-    details: { zone: 'PoH' },
+    details: { zone: 'Plane of Hate' },
     comments: [
       {
         type: 'context',
@@ -154,7 +154,7 @@ const examples: ExamplePost[] = [
       'We have been running Nek Castle for Checkmate and the drop feels extremely rare. It might be around 1%, or even less, but that is a guess from our runs rather than a measured drop rate. Please review whether the reward is meant to take this much repetition.',
     topic: 'encounters',
     intent: 'adjust',
-    details: { zone: 'Nek Castle' },
+    details: { zone: 'Nektropos Castle' },
     comments: [
       {
         type: 'discussion',
@@ -174,7 +174,7 @@ const examples: ExamplePost[] = [
       'On a shadowknight at level 40 and below, Harm Touch does not feel worth using. The impact is too small for an ability that should be a memorable part of the class. Please look at its lower-level scaling rather than judging it only by how it performs later on.',
     topic: 'abilities',
     intent: 'adjust',
-    details: { names: ['Harm Touch'], classes: 'Shadowknight' },
+    details: { names: ['Harm Touch'], classes: 'Shadow Knight' },
     comments: [
       {
         type: 'context',
@@ -260,7 +260,7 @@ const localExamples: ExamplePost[] = [
       'I enjoy the atmosphere and the feeling of exploring Nek Castle. If its drops are adjusted, please keep the dungeon itself worth exploring rather than turning it into a quick stop for one item.',
     topic: 'encounters',
     intent: 'praise',
-    details: { zone: 'Nek Castle' },
+    details: { zone: 'Nektropos Castle' },
     comments: [
       {
         type: 'context',

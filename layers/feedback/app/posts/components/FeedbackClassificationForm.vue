@@ -2,6 +2,8 @@
 import Notice from '../../../../ui/app/components/Notice.vue'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import GroupedChoice from '../../../../ui/app/components/GroupedChoice.vue'
+import OptionInput from '../../../../ui/app/components/OptionInput.vue'
+import { choiceValues, serializeChoices } from '../../../shared/games/choice-values'
 import TextEntries from '../../../../ui/app/components/TextEntries.vue'
 import Button from '../../../../ui/app/components/Button.vue'
 import { feedbackIntents } from '../../../shared/posts/classification'
@@ -23,14 +25,34 @@ const discardControl = ref<InstanceType<typeof Button> | null>(null)
 let changedControl: 'topic' | 'intent' = 'topic'
 const pending = ref<ClassificationDraft | null>(null)
 const discarded = ref<string[]>([])
+const choicePending = ref<Record<string, boolean>>({})
+const choiceInvalid = ref<Record<string, boolean>>({})
+const hasPendingText = computed(() => fields.value.some((field) => choicePending.value[field.key]))
+
 watch(pending, async (value) => {
-  emit('pending', !!value)
   await nextTick()
   if (value) discardControl.value?.focus()
   else (changedControl === 'topic' ? topicControl.value : intentControl.value)?.focus()
 })
 const selectedTopic = computed(() => getTopic(model.value.topicId))
 const fields = computed(() => selectedTopic.value?.fields ?? [])
+watch(
+  () =>
+    !!pending.value ||
+    hasPendingText.value ||
+    fields.value.some((field) => choiceInvalid.value[field.key]),
+  (value) => emit('pending', value),
+  { immediate: true, flush: 'sync' },
+)
+watch(fields, (value) => {
+  const keys = new Set(value.filter((field) => field.kind === 'choice').map((field) => field.key))
+  choicePending.value = Object.fromEntries(
+    Object.entries(choicePending.value).filter(([key]) => keys.has(key)),
+  )
+  choiceInvalid.value = Object.fromEntries(
+    Object.entries(choiceInvalid.value).filter(([key]) => keys.has(key)),
+  )
+})
 const topicOptions = topics.map((topic) => ({
   value: topic.id,
   label: topic.name,
@@ -54,7 +76,13 @@ function propose(next: ClassificationDraft) {
           (current) =>
             current.key === field.key &&
             current.kind === field.kind &&
-            (field.kind !== 'names' || current.label === field.label),
+            (field.kind !== 'names' || current.label === field.label) &&
+            (field.kind !== 'choice' ||
+              current.kind !== 'choice' ||
+              (field.multiple === current.multiple &&
+                field.limit === current.limit &&
+                field.options.length === current.options.length &&
+                field.options.every((option, index) => option === current.options[index]))),
         ),
       )
       .map((field) => field.key),
@@ -75,11 +103,13 @@ function propose(next: ClassificationDraft) {
   }
 }
 function changeTopic(topicId: string) {
+  if (hasPendingText.value) return
   changedControl = 'topic'
   if (!getTopic(topicId)) return
   propose({ ...model.value, topicId })
 }
 function changeIntent(value: string) {
+  if (hasPendingText.value) return
   changedControl = 'intent'
   propose({ ...model.value, intent: value as ClassificationDraft['intent'] })
 }
@@ -101,7 +131,7 @@ function setDetail(key: string, value: string | string[]) {
       :options="topicOptions"
       searchable
       collapsible
-      :disabled="disabled || !!pending"
+      :disabled="disabled || !!pending || hasPendingText"
       :error="error"
     />
     <GroupedChoice
@@ -110,8 +140,11 @@ function setDetail(key: string, value: string | string[]) {
       label="What is the nature of the feedback?"
       compact
       :options="intentOptions"
-      :disabled="disabled || !!pending"
+      :disabled="disabled || !!pending || hasPendingText"
     />
+    <p v-if="hasPendingText" class="field-help" role="status">
+      Select an option or clear your search before changing classification or saving.
+    </p>
     <Notice v-if="pending" as="div" role="alert">
       <p>
         Changing classification will remove these details: {{ discarded.join(', ') }}. Your title,
@@ -133,8 +166,20 @@ function setDetail(key: string, value: string | string[]) {
     </p>
     <div v-if="fields.length" class="specifics">
       <template v-for="field in fields" :key="field.key">
+        <OptionInput
+          v-if="field.kind === 'choice'"
+          :label="`${field.label} (optional)`"
+          :options="field.options"
+          :multiple="field.multiple"
+          :limit="field.limit"
+          :model-value="choiceValues(model.details[field.key], field)"
+          :disabled="disabled || !!pending"
+          @pending="choicePending[field.key] = $event"
+          @invalid="choiceInvalid[field.key] = $event"
+          @update:model-value="setDetail(field.key, serializeChoices($event, field))"
+        />
         <TextEntries
-          v-if="field.kind === 'names'"
+          v-else-if="field.kind === 'names'"
           :label="field.label"
           :model-value="
             Array.isArray(model.details[field.key]) ? (model.details[field.key] as string[]) : []
