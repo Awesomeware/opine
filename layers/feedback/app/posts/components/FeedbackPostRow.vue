@@ -16,10 +16,10 @@ defineProps<{ post: FeedbackPostSummary }>()
         <slot name="title"><a :href="`/feedback/${post.publicId}`">{{ post.title }}</a></slot>
       </h2>
       <slot name="summary">
-        <SnippetPresentation class="row-excerpt" :text="post.excerpt" />
         <slot name="classification">
           <FeedbackClassification :classification="post.classification" compact />
         </slot>
+        <SnippetPresentation class="row-excerpt" :text="post.excerpt" />
       </slot>
       <p class="row-byline">
         <span>{{ post.author.name }}</span>
@@ -100,7 +100,7 @@ h2 :slotted(a:focus-visible) {
 }
 .row-excerpt {
   max-width: 85ch;
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-3);
   color: var(--color-text-muted);
   font-size: 0.95rem;
 }

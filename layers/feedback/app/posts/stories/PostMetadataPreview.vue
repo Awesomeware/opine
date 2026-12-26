@@ -11,7 +11,7 @@ const props = defineProps<{
   variant: 'inline' | 'chips' | 'columns' | 'borderless' | 'tags-first'
 }>()
 
-const borderless = computed(() => ['borderless', 'tags-first'].includes(props.variant))
+const borderless = computed(() => props.variant === 'borderless')
 
 // Short labels are proposals for list display only; form labels remain unchanged.
 const shortLabels: Record<string, Record<string, string>> = {
@@ -42,7 +42,8 @@ const fields = computed(() =>
 </script>
 
 <template>
-  <FeedbackPostRow :post="post">
+  <FeedbackPostRow v-if="variant === 'tags-first'" :post="post" />
+  <FeedbackPostRow v-else :post="post">
     <template #summary>
       <SnippetPresentation v-if="!borderless" class="context-excerpt" :text="post.excerpt" />
       <div class="metadata-preview">
@@ -68,11 +69,7 @@ const fields = computed(() =>
             :classification="{ ...post.classification, details: {} }"
             compact
           />
-          <SnippetPresentation
-            class="context-excerpt"
-            :class="{ 'after-fields': variant === 'tags-first' }"
-            :text="post.excerpt"
-          />
+          <SnippetPresentation class="context-excerpt" :text="post.excerpt" />
         </template>
       </div>
     </template>
@@ -145,9 +142,6 @@ dd {
   margin: 0;
   color: var(--color-text-muted);
   font-size: 0.95rem;
-}
-.after-fields {
-  margin-top: var(--space-3);
 }
 .columns {
   display: grid;

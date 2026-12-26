@@ -20,19 +20,19 @@ The commands build a static catalog in ignored `storybook-static/`, check storie
 
 Storybook uses `@storybook/vue3-vite`. This is sufficient for ordinary Vue presentation components and keeps their environment independent of Nuxt. Import Vue functions and child components explicitly in storyable components instead of depending on Nuxt auto-imports. Components needing routing, session state, or API access should keep that integration in their page/container and pass display data and callbacks to the presentation component. If a future story truly needs the Nuxt runtime, add and verify the Nuxt-aware Storybook integration for that case.
 
-### List metadata design explorations
+### Feedback list metadata
 
-Storybook → **Feedback / PostRow / Metadata explorations** compares three proposed
-optional-field layouts: Labelled line, Field chips, and Detail columns. A fourth,
-Borderless field chips, keeps chip spacing and places fields above rounded tags,
-with the excerpt below both. Rounded tags first reverses those two metadata groups
-while keeping the excerpt last. Populated class/build and zone fields precede
-names; other fields retain package order. Each shows
-populated fields with explicit labels, including class and zone, and wraps long
-values. Narrow and Edge cases stories cover missing fields and longer lists; use
-the variant control and appearance toolbar to compare them. These are review-only
-prototypes using the real post row's summary slot; the application keeps
-its current compact rendering until a design is selected. Fixtures use illustrative
+Feedback rows show title, rounded topic/intent badges, labelled optional fields,
+then the excerpt, author/date and participation counts. Optional fields retain
+chip padding without visible borders. Populated Class/build and Zone fields come
+first; the remaining fields keep their game-package order. Long values wrap, and
+empty fields take no space. Full post details retain their longer field labels.
+
+Storybook → **Feedback / PostRow / Metadata explorations / Rounded tags first**
+uses the production row. Earlier Labelled line, Field chips, Detail columns and
+Borderless field chips stories remain comparison prototypes. Narrow and Edge
+cases stories include missing fields and longer lists; select `tags-first` in
+the variant control to check the adopted layout. Fixtures use illustrative
 excerpts and make no database requests.
 
 ## Ownership

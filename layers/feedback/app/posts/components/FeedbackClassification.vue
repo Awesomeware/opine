@@ -13,17 +13,25 @@ const primary = computed(() => getTopic(props.classification.topicId))
 const intent = computed(() =>
   feedbackIntents.find((intent) => intent.value === props.classification.intent),
 )
-const fields = computed(() =>
-  (primary.value?.fields ?? []).filter((field) =>
+const shortLabels: Record<string, Record<string, string>> = {
+  abilities: { names: 'Spells / abilities', classes: 'Class' },
+  items: { names: 'Items', classes: 'Class / build' },
+  encounters: { names: 'NPCs / encounters', zone: 'Zone' },
+}
+function fieldPriority(key: string) {
+  return key === 'classes' ? 0 : key === 'zone' ? 1 : 2
+}
+const fields = computed(() => {
+  const populated = (primary.value?.fields ?? []).filter((field) =>
     String(props.classification.details[field.key] ?? '').trim(),
-  ),
-)
-const subject = computed(() =>
-  fields.value
-    .filter((field) => field.kind === 'names')
-    .map((field) => display(props.classification.details[field.key]))
-    .join(' · '),
-)
+  )
+  return props.compact
+    ? populated.sort((a, b) => fieldPriority(a.key) - fieldPriority(b.key))
+    : populated
+})
+function fieldLabel(key: string, label: string) {
+  return props.compact ? (shortLabels[props.classification.topicId]?.[key] ?? label) : label
+}
 function display(value: string | string[] | undefined) {
   return Array.isArray(value) ? value.join(', ') : value
 }
@@ -34,15 +42,12 @@ function display(value: string | string[] | undefined) {
       <Badge v-if="primary" shape="pill" :icon="primary.icon">{{ primary.name }}</Badge>
       <Badge v-if="intent" shape="pill">{{ intent.label }}</Badge>
     </div>
-    <p v-if="compact && subject" class="subject">{{ subject }}</p>
-    <template v-if="!compact">
-      <dl v-if="fields.length">
-        <div v-for="field in fields" :key="field.key">
-          <dt>{{ field.label }}</dt>
-          <dd>{{ display(classification.details[field.key]) }}</dd>
-        </div>
-      </dl>
-    </template>
+    <dl v-if="fields.length" :class="{ compact }" aria-label="Feedback context">
+      <div v-for="field in fields" :key="field.key">
+        <dt>{{ fieldLabel(field.key, field.label) }}</dt>
+        <dd>{{ display(classification.details[field.key]) }}</dd>
+      </div>
+    </dl>
   </div>
 </template>
 <style scoped>
@@ -54,13 +59,7 @@ function display(value: string | string[] | undefined) {
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.subject {
-  margin: var(--space-2) 0;
-  color: var(--color-text-muted);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+
 dl {
   display: grid;
   gap: var(--space-3);
@@ -72,5 +71,25 @@ dd {
   margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+.compact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.compact > div {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  padding: var(--space-1) var(--space-2);
+}
+.compact dt {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-normal);
 }
 </style>

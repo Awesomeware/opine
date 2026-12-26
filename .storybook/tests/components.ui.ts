@@ -340,15 +340,15 @@ test('semantic theme colors retain readable text and distinguish controls and fo
   }
 })
 
-test('post rows place topic and intent after the excerpt', async ({ page }) => {
+test('post rows place topic and intent before the excerpt', async ({ page }) => {
   await page.goto(story('feedback-postrow--default'))
   const row = page.getByRole('article')
   const labels = row.locator('.classification .labels')
   await expect(labels).toContainText('General game feedback')
   await expect(labels).toContainText('Share an experience')
   await expect(labels.locator('[aria-hidden="true"]')).toHaveText('🎮')
-  await expect(row.locator('.row-excerpt + .classification')).toBeVisible()
-  await expect(row.locator('h2 + .row-excerpt')).toHaveText(
+  await expect(row.locator('h2 + .classification')).toBeVisible()
+  await expect(row.locator('.classification + .row-excerpt')).toHaveText(
     'Forty minutes organising a group, barely an hour left to play.',
   )
 })
