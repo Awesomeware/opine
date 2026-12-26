@@ -1,6 +1,6 @@
 # EQ: Legends field options
 
-The [EQL option catalog](../layers/feedback/shared/games/eqlegends-options.ts) supplies
+The [EQL option catalog](../layers/feedback/shared/games/eqlegends/options.ts) supplies
 16 classes and 105 zones to generic choice fields. Reviewed 26 December 2026.
 These are code-owned options, not a live lookup service or an exhaustive official
 manifest. New options are ordinary reviewed code changes. Class combinations allow

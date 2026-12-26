@@ -78,7 +78,7 @@ Requests are sequential, with a random 5–20-second delay between every request
 
 Authors receive fictional names consistent within one run. Output excludes source IDs, usernames, avatars, and source links. Discord mentions, links, known author names, and email addresses are redacted from text, but remaining prose may still identify people: manually review the export before sharing or using it as sample content.
 
-The export bundles the current topic, intent, and field catalog, including the [EQ: Legends topic definitions](../layers/feedback/shared/games/eqlegends.ts), and leaves `classification: null` for a later semantic classification pass in the coding conversation; the script makes no model or AI API calls. Follow [topics and intent](feedback.md#topics-and-intent): choose one primary topic and intent, extract only explicitly stated fields appropriate to that topic, keep name lists to five entries, and flag ambiguity for review rather than inventing values.
+The export bundles the current topic, intent, and field catalog, including the [EQ: Legends topic definitions](../layers/feedback/shared/games/eqlegends/index.ts), and leaves `classification: null` for a later semantic classification pass in the coding conversation; the script makes no model or AI API calls. Follow [topics and intent](feedback.md#topics-and-intent): choose one primary topic and intent, extract only explicitly stated fields appropriate to that topic, keep name lists to five entries, and flag ambiguity for review rather than inventing values.
 
 ## Seed the reviewed Discord sample locally
 

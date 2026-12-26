@@ -1,5 +1,5 @@
-import { eqlegendsClasses, eqlegendsZones } from './eqlegends-options.ts'
-import type { DetailField, GamePackage } from './types.ts'
+import { eqlegendsClasses, eqlegendsZones } from './options.ts'
+import type { DetailField, GamePackage } from '../types.ts'
 
 const text = (key: string, label: string): DetailField => ({
   key,

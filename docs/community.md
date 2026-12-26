@@ -83,11 +83,11 @@ package fails the build. There is no game picker or topic administration in the
 application UI. Community branding, rules and private contact URLs remain separate
 installation settings above.
 
-The browser-safe [`eqlegends` package](../layers/feedback/shared/games/eqlegends.ts)
+The browser-safe [`eqlegends` package](../layers/feedback/shared/games/eqlegends/index.ts)
 owns its topic names, stable slug IDs, groups, icons, descriptions, optional fields,
 privacy guidance, option catalogs and analytics sources. Each topic declares its fields directly;
 there is no template catalog, template selection or template version. Changes are
-reviewed code changes. A new game is a separate typed package registered in
+reviewed code changes. Each game keeps its definition and option data together under `shared/games/<game>/`, with an `index.ts` public entrypoint. A new game is a separate typed package registered in
 `layers/feedback/shared/games/index.ts`, not a parallel editable database catalog.
 
 The generic `choice` field declares `options: string[]`, `multiple: boolean`,

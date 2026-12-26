@@ -1,6 +1,6 @@
 import configuration from '../../../../config/game.json' with { type: 'json' }
 import { fields } from '../input.ts'
-import { eqlegends } from './eqlegends.ts'
+import { eqlegends } from './eqlegends/index.ts'
 import type { GamePackage } from './types.ts'
 
 const games: GamePackage[] = [eqlegends]

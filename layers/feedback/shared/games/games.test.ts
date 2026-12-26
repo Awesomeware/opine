@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { selectedGame, selectGame, validateGamePackage } from './index.ts'
-import { eqlegends } from './eqlegends.ts'
+import { eqlegends } from './eqlegends/index.ts'
 import { subjectGroups } from '../analytics/subject-config.ts'
 
 test('one installation selection supplies the complete game package', () => {
