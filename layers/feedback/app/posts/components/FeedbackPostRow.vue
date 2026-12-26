@@ -16,7 +16,9 @@ defineProps<{ post: FeedbackPostSummary }>()
         <slot name="title"><a :href="`/feedback/${post.publicId}`">{{ post.title }}</a></slot>
       </h2>
       <SnippetPresentation class="row-excerpt" :text="post.excerpt" />
-      <FeedbackClassification :classification="post.classification" compact />
+      <slot name="classification">
+        <FeedbackClassification :classification="post.classification" compact />
+      </slot>
       <p class="row-byline">
         <span>{{ post.author.name }}</span>
         <span aria-hidden="true">·</span>

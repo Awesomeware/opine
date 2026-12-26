@@ -20,6 +20,17 @@ The commands build a static catalog in ignored `storybook-static/`, check storie
 
 Storybook uses `@storybook/vue3-vite`. This is sufficient for ordinary Vue presentation components and keeps their environment independent of Nuxt. Import Vue functions and child components explicitly in storyable components instead of depending on Nuxt auto-imports. Components needing routing, session state, or API access should keep that integration in their page/container and pass display data and callbacks to the presentation component. If a future story truly needs the Nuxt runtime, add and verify the Nuxt-aware Storybook integration for that case.
 
+### List metadata design explorations
+
+Storybook → **Feedback / PostRow / Metadata explorations** compares three proposed
+optional-field layouts: Labelled line, Field chips, and Detail columns. Each shows
+populated fields with explicit labels, including class and zone, and wraps long
+values. Narrow and Edge cases stories cover missing fields and longer lists; use
+the variant control and appearance toolbar to compare them. These are review-only
+prototypes using the real post row's classification slot; the application keeps
+its current compact rendering until a design is selected. Fixtures use illustrative
+excerpts and make no database requests.
+
 ## Ownership
 
 ```text
