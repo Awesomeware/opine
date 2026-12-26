@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { after, afterEach, test } from 'node:test'
 import { eq } from 'drizzle-orm'
 import { account, session, user, userRole } from '../layers/auth/server/schema.ts'
-import { feedbackComment, feedbackPost } from '../layers/feedback/server/schema.ts'
+import {
+  feedbackComment,
+  feedbackOfficialResponse,
+  feedbackPost,
+} from '../layers/feedback/server/schema.ts'
 import { closeDatabase, getDatabase } from '../server/db/index.ts'
 import { resetDatabase } from '../server/db/maintenance.ts'
 import { parseFeedbackSeed, seedFeedback } from './seed-feedback.ts'
@@ -49,7 +53,12 @@ test('feedback seed is additive, retains full content and creates shared authors
     })
     .returning()
   const input = sample()
-  assert.deepEqual(await seedFeedback(input), { createdPosts: 2, existingPosts: 0 })
+  assert.deepEqual(await seedFeedback(input), {
+    createdPosts: 2,
+    existingPosts: 0,
+    createdResponses: 0,
+    lockedPosts: 0,
+  })
   assert.equal((await db.select().from(feedbackPost)).length, 3)
   assert.equal((await db.select().from(user)).length, 2)
   assert.deepEqual(
@@ -87,7 +96,12 @@ test('concurrent and repeated feedback seeds insert once and preserve local edit
     .set({ title: 'Locally edited title' })
     .where(eq(feedbackPost.id, parsed.id))
   await db.update(user).set({ name: 'Locally edited author' }).where(eq(user.id, parsed.authorId))
-  assert.deepEqual(await seedFeedback(input), { createdPosts: 0, existingPosts: 2 })
+  assert.deepEqual(await seedFeedback(input), {
+    createdPosts: 0,
+    existingPosts: 2,
+    createdResponses: 0,
+    lockedPosts: 0,
+  })
   assert.equal(
     (await db.select().from(feedbackPost).where(eq(feedbackPost.id, parsed.id)))[0]!.title,
     'Locally edited title',
@@ -121,4 +135,77 @@ test('a database insertion failure rolls back previously inserted posts and auth
   const users = await db.select().from(user)
   assert.equal(users.length, 1)
   assert.equal(users[0]!.id, 'existing-email-owner')
+})
+
+test('approved responses enrich existing sample posts once and retain later unlocks', async () => {
+  const db = getDatabase()
+  const input = sample()
+  input.posts = ['post-0004', 'post-0015', 'post-0018', 'post-0021', 'post-0025'].map((id) => ({
+    ...input.posts[0]!,
+    id,
+  }))
+  const posts = parseFeedbackSeed(input)
+  await db.insert(user).values({
+    id: posts[0]!.authorId,
+    name: 'Maple Fox',
+    email: 'maple@example.invalid',
+  })
+  for (const post of posts) {
+    await db.insert(feedbackPost).values({
+      id: post.id,
+      authorId: post.authorId,
+      title: post.title,
+      description: post.description,
+      classification: post.classification,
+      createdAt: post.createdAt,
+      updatedAt: post.createdAt,
+    })
+  }
+  const results = await Promise.all([
+    seedFeedback(input, 'https://example.test'),
+    seedFeedback(input, 'https://example.test'),
+  ])
+  assert.equal(
+    results.reduce((sum, result) => sum + result.createdResponses, 0),
+    4,
+  )
+  assert.equal(
+    results.reduce((sum, result) => sum + result.lockedPosts, 0),
+    2,
+  )
+  const responses = await db.select().from(feedbackOfficialResponse)
+  assert.equal(responses.length, 4)
+  const storedPosts = await db.select().from(feedbackPost)
+  assert.equal(storedPosts.filter((post) => post.lockedAt).length, 2)
+  const source = storedPosts.find((post) => post.id === posts[0]!.id)!
+  const duplicate = responses.find((response) => response.postId === posts[2]!.id)!
+  assert.ok(duplicate.body.endsWith(`https://example.test/feedback/${source.publicId}`))
+  assert.equal(
+    responses.find((response) => response.postId === posts[1]!.id)!.body,
+    'Thanks for the details; we’ll investigate. If you can reproduce it elsewhere, please add the zone and any error message.',
+  )
+  const [author] = await db.select().from(user).where(eq(user.id, duplicate.authorId))
+  assert.equal(author!.name, 'Community team (example)')
+  assert.deepEqual(await db.select().from(account), [])
+  assert.deepEqual(await db.select().from(userRole), [])
+  assert.deepEqual(await db.select().from(feedbackComment), [])
+  await db.update(feedbackPost).set({ lockedAt: null }).where(eq(feedbackPost.id, posts[2]!.id))
+  assert.deepEqual(await seedFeedback(input), {
+    createdPosts: 0,
+    existingPosts: 5,
+    createdResponses: 0,
+    lockedPosts: 0,
+  })
+  assert.deepEqual(await db.select().from(feedbackOfficialResponse), responses)
+  const [unlocked] = await db.select().from(feedbackPost).where(eq(feedbackPost.id, posts[2]!.id))
+  assert.equal(unlocked!.lockedAt, null)
+})
+
+test('a missing duplicate target rolls back the sample and its responses', async () => {
+  const input = sample()
+  input.posts = ['post-0015', 'post-0018'].map((id) => ({ ...input.posts[0]!, id }))
+  await assert.rejects(seedFeedback(input), /Missing related sample post/)
+  assert.deepEqual(await getDatabase().select().from(feedbackPost), [])
+  assert.deepEqual(await getDatabase().select().from(feedbackOfficialResponse), [])
+  assert.deepEqual(await getDatabase().select().from(user), [])
 })
