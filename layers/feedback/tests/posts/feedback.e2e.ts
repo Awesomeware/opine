@@ -458,3 +458,50 @@ test('feed uses a desktop sidebar and preserves filters through the mobile discl
   expect((await results.boundingBox())!.y).toBeGreaterThan((await filters.boundingBox())!.y)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(900)
 })
+
+test('feed heading and filters follow list scrolling across desktop and narrow layouts', async ({
+  page,
+}) => {
+  const member = await createMember()
+  try {
+    for (let index = 0; index < 25; index++) {
+      await createFeedbackPost({ authorId: member.user.id, title: `Sticky browsing ${index}` })
+    }
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 900, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport)
+      await page.goto('/feedback?q=Sticky%20browsing')
+      await expect(page.locator('article.post-row')).toHaveCount(20)
+      if (viewport.width < 650) await page.getByRole('button', { name: /^Filters/ }).click()
+      await page.evaluate(() => window.scrollTo(0, 1000))
+      const heading = page.getByRole('heading', { name: 'Community feedback', exact: true })
+      const panel = page.getByRole('complementary', { name: 'Feedback filters' })
+      await expect(heading).toBeInViewport()
+      await expect(page.getByLabel('Search feedback')).toBeInViewport()
+      const headingBox = await heading.boundingBox()
+      const panelBox = await panel.boundingBox()
+      expect(headingBox!.y).toBeGreaterThanOrEqual(0)
+      expect(headingBox!.y).toBeLessThan(30)
+      expect(panelBox!.y).toBeGreaterThan(headingBox!.y + headingBox!.height)
+      expect(panelBox!.y + panelBox!.height).toBeLessThanOrEqual(viewport.height)
+      const apply = page.getByRole('button', { name: 'Apply filters', exact: true })
+      await apply.focus()
+      await expect(apply).toBeInViewport()
+      await expect(apply).toBeFocused()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width)
+    }
+    await page.setViewportSize({ width: 1440, height: 500 })
+    const apply = page.getByRole('button', { name: 'Apply filters', exact: true })
+    await apply.focus()
+    await expect(apply).toBeInViewport()
+    await expect(
+      page.getByRole('heading', { name: 'Community feedback', exact: true }),
+    ).toBeInViewport()
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
+    await member.cleanup()
+  }
+})

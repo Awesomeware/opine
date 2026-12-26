@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Notice from '../../../../ui/app/components/Notice.vue'
-import { nextTick } from 'vue'
+import { nextTick, onMounted, onBeforeUnmount } from 'vue'
 import FeedbackDiscoveryFilters from '../../posts/components/FeedbackDiscoveryFilters.vue'
 import { filterValues } from '../../utils/filter-values'
 import FilterToolbar from '../../../../ui/app/components/FilterToolbar.vue'
@@ -11,6 +11,22 @@ import type { FeedbackPage, FeedbackPostSummary } from '../../../shared/posts/co
 useHead({ title: 'Community feedback · Opine' })
 
 const filtersExpanded = ref(false)
+const heading = ref<HTMLElement | null>(null)
+const filterPanel = ref<HTMLElement | null>(null)
+const headingHeight = ref(0)
+const filterHeight = ref(0)
+let layoutObserver: ResizeObserver | undefined
+
+onMounted(() => {
+  // Measure wrapped headings and expanded filters rather than assuming a fixed height.
+  layoutObserver = new ResizeObserver(() => {
+    headingHeight.value = heading.value?.getBoundingClientRect().height ?? 0
+    filterHeight.value = filterPanel.value?.getBoundingClientRect().height ?? 0
+  })
+  if (heading.value) layoutObserver.observe(heading.value)
+  if (filterPanel.value) layoutObserver.observe(filterPanel.value)
+})
+onBeforeUnmount(() => layoutObserver?.disconnect())
 const route = useRoute()
 const query = computed(() => ({
   q: typeof route.query.q === 'string' ? route.query.q : '',
@@ -118,15 +134,23 @@ async function loadMore() {
 </script>
 
 <template>
-  <main id="main-content" tabindex="-1" class="content-column">
-    <div class="page-heading">
+  <main
+    id="main-content"
+    tabindex="-1"
+    class="content-column"
+    :style="{
+      '--feed-heading-height': `${headingHeight}px`,
+      '--feed-filter-height': `${filterHeight}px`,
+    }"
+  >
+    <div ref="heading" class="page-heading">
       <div>
         <h1>Community feedback</h1>
       </div>
       <NuxtLink class="ui-button ui-button-primary" to="/feedback/new">Share feedback</NuxtLink>
     </div>
     <div class="feed-layout">
-      <aside class="feed-filters" aria-label="Feedback filters">
+      <aside ref="filterPanel" class="feed-filters" aria-label="Feedback filters">
         <Button
           class="filter-toggle"
           :aria-expanded="filtersExpanded"
@@ -199,7 +223,12 @@ async function loadMore() {
   padding-top: 34px;
 }
 .page-heading {
-  margin-bottom: 24px;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding-block: 12px;
+  background: var(--color-background);
+  margin-bottom: 12px;
   gap: 16px;
 }
 h1 {
@@ -207,8 +236,26 @@ h1 {
   font-size: clamp(1.7rem, 3vw, 2.15rem);
 }
 .feed-layout {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 28px;
+}
+.feed-filters {
+  position: sticky;
+  top: calc(var(--feed-heading-height) + 12px);
+  z-index: 2;
+  max-height: min(50dvh, calc(100dvh - var(--feed-heading-height) - 24px));
+  overflow-y: auto;
+  background: var(--color-background);
+  border-radius: var(--radius-panel);
+}
+.feed-results {
+  --feed-scroll-offset: calc(var(--feed-heading-height) + var(--feed-filter-height) + 32px);
+}
+.feedback-list > li,
+.feed-results :deep(a),
+.load-more {
+  scroll-margin-top: var(--feed-scroll-offset);
 }
 .feed-filters,
 .feed-results {
@@ -219,9 +266,16 @@ h1 {
 }
 @media (min-width: 1100px) {
   .feed-layout {
+    display: grid;
     grid-template-columns: 280px minmax(0, 1fr);
     gap: 36px;
     align-items: start;
+  }
+  .feed-filters {
+    max-height: calc(100dvh - var(--feed-heading-height) - 24px);
+  }
+  .feed-results {
+    --feed-scroll-offset: calc(var(--feed-heading-height) + 24px);
   }
 }
 @media (max-width: 650px) {

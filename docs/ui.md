@@ -20,6 +20,16 @@ The commands build a static catalog in ignored `storybook-static/`, check storie
 
 Storybook uses `@storybook/vue3-vite`. This is sufficient for ordinary Vue presentation components and keeps their environment independent of Nuxt. Import Vue functions and child components explicitly in storyable components instead of depending on Nuxt auto-imports. Components needing routing, session state, or API access should keep that integration in their page/container and pass display data and callbacks to the presentation component. If a future story truly needs the Nuxt runtime, add and verify the Nuxt-aware Storybook integration for that case.
 
+### Feedback list scrolling
+
+The public feed heading and search/filter panel stay visible while scrolling the
+list. The heading scrolls beneath the normal site navigation as it leaves view;
+the filter panel sticks below the measured heading height. On narrow screens the
+existing filter disclosure remains available, and expanded filters use at most
+half the viewport with internal scrolling. Short desktop viewports also scroll
+the panel internally so Apply filters stays reachable. Sticky surfaces have opaque
+backgrounds, and result scroll targets leave room for the visible controls.
+
 ### Feedback list metadata
 
 Feedback rows show title, rounded topic/intent badges, labelled optional fields,
