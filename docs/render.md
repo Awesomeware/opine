@@ -152,3 +152,29 @@ catalog endpoint returned 404. Review and analytics returned 401 anonymously and
 HTTPS checks passed for the homepage, health, readiness, rules, feedback and
 retired/private endpoint boundaries. Automatic deployment from `main` after CI
 remains enabled. This does not constitute a fresh Discord consent/browser check.
+
+### Reviewed feedback sample and list layout — 2026-12-26
+
+Revision `add6fa8` passed [CI run 51960658516](https://github.com/Awesomeware/opine/actions/runs/51960658516)
+and reached [Render deployment dep-dcnt2gnb9u1s73d695i0](https://dashboard.render.com/web/srv-dc0ulkvf3r2c73b0joi0/deploys/dep-dcnt2gnb9u1s73d695i0).
+There were no pending migrations against the previously live `92ab161`. Deployment
+was triggered manually after Verify passed: a separate
+[Dependabot run](https://github.com/Awesomeware/opine/actions/runs/51960669263)
+could not generate an esbuild security update and blocked automatic deployment.
+That unchanged dependency warning remains unresolved; automatic deployment after
+checks remains enabled.
+
+For the explicitly authorized feedback replacement, maintenance was enabled and
+public 503 responses and drained database work were verified. The user declined
+a backup; none was created or requested. A separately reviewed, disposable-database
+rehearsed transaction permanently deleted three old posts, one comment and three
+follows, then imported the corrected 23-post sample with 21 fictional authors.
+Existing accounts, roles, sessions, restrictions and event history were preserved.
+The local feedback seed command's production guard remains intact.
+
+Private HTTP verification matched all 23 full post bodies, titles, classifications,
+author names and original dates against the reviewed sample. Maintenance was then
+disabled and the same checks passed through public HTTPS. Health, readiness, rules
+and feedback returned 200; anonymous review and analytics requests returned 401.
+This verifies the deployed API and data, not a fresh Discord consent or authenticated
+browser journey.
