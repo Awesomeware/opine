@@ -192,3 +192,22 @@ confirmed the sticky heading and filters, separate stacked-results scrolling, an
 keyboard access to Load more feedback, with no browser runtime errors. CI verified
 the class/zone picker and Enter-to-select behavior; the production checks did not
 include a fresh authenticated posting or Discord consent journey.
+
+### Example official responses and locks — 2026-12-26
+
+Revision `c6bc64a` passed [CI run 51994736903](https://github.com/Awesomeware/opine/actions/runs/51994736903)
+and deployed automatically in [Render deployment dep-dco13gu1egvs73b1o0eg](https://dashboard.render.com/web/srv-dc0ulkvf3r2c73b0joi0/deploys/dep-dco13gu1egvs73b1o0eg).
+There were no pending migrations against the previously live `96692a2`.
+
+An explicitly authorized operator transaction, rehearsed with rollback first,
+added five fictional official responses as “Community team (example)” to existing
+sample posts 0001, 0015, 0018, 0021 and 0025. It locked 0003, 0005 and 0018; the
+duplicate 0018 is the only answered post that is locked. No posts were replaced,
+and no login credentials, roles or follower notifications were created. The local
+seed command's production guard remains intact.
+
+Public verification confirmed all 23 posts, five response indicators and three
+locks, including a response on the first tutorial post. Browser checks verified
+each response and lock state and followed the duplicate link to the production
+“On Zone Guide” post using its production public ID. Health, readiness and rules
+returned 200. This did not include a fresh Discord consent or authenticated write.
