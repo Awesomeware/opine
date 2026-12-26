@@ -74,6 +74,9 @@ test('thread collection pages active and archived threads, deduplicates and uses
       assert.equal(url.pathname, `/channels/${channel}/threads/search`)
       assert.equal(url.searchParams.get('sort_by'), 'creation_time')
       assert.equal(url.searchParams.get('sort_order'), 'asc')
+      assert.equal(url.searchParams.get('limit'), '25')
+      assert.equal(url.searchParams.get('min_id'), (BigInt(first.id) - 1n).toString())
+      assert.equal(url.searchParams.get('max_id'), after.id)
       return [url.searchParams.get('archived'), url.searchParams.get('offset')]
     }),
     [
@@ -107,6 +110,28 @@ test('thread collection stops malformed or non-progressing pagination', async ()
       /pagination made no progress|Unexpected thread listing|Unexpected forum thread/,
     )
   }
+})
+
+test('latest sampling merges newest active and archived threads without scanning older pages', async () => {
+  const active = [thread(start + 4), thread(start + 1)]
+  const archived = [thread(start + 3), thread(start + 2)]
+  let requests = 0
+  const result = await collectThreads(
+    async (path) => {
+      requests++
+      assert.ok(requests <= 2)
+      const query = new URL(path, 'https://discord.com').searchParams
+      assert.equal(query.get('sort_order'), 'desc')
+      assert.equal(query.get('offset'), '0')
+      assert.equal(query.get('limit'), '2')
+      return { threads: query.get('archived') === 'true' ? archived : active, has_more: true }
+    },
+    channel,
+    start,
+    end,
+    2,
+  )
+  assert.deepEqual(result, [active[0], archived[0]])
 })
 
 test('opening messages select only the exact starter, never an adjacent reply', async () => {
@@ -231,8 +256,10 @@ test('reader uses the user token verbatim and delays sequential requests from fi
 
 test('reader retries 429 after the longer server delay and caps persistent rate-limit retries', async () => {
   const delays: number[] = []
+  const attempts: number[] = []
   let requests = 0
   const read = createDiscordReader('synthetic-user-token', {
+    onRequest: (count) => attempts.push(count),
     fetch: async () =>
       ++requests === 1
         ? Response.json({ retry_after: 30 }, { status: 429, headers: { 'Retry-After': '45' } })
@@ -244,6 +271,7 @@ test('reader retries 429 after the longer server delay and caps persistent rate-
   })
   assert.deepEqual(await read('/limited'), { ok: true })
   assert.equal(requests, 2)
+  assert.deepEqual(attempts, [1, 2])
   assert.deepEqual(delays, [45_000])
   requests = 0
   delays.length = 0
@@ -408,6 +436,29 @@ test('forum export checkpoints incomplete progress and only collects available o
     [0, 0, 1, 1, 1],
   )
   assert.equal(paths.length, 5)
+})
+
+test('forum export reuses exact opening messages in listings without extra message requests', async () => {
+  const post = thread()
+  const result = await exportForum(
+    async (path) => {
+      if (path === `/channels/${channel}`) return { id: channel, type: 15 }
+      if (path.includes('/threads/search?')) {
+        return {
+          threads: path.includes('archived=false') ? [post] : [],
+          first_messages: [message(thread(start + 1), 'reply'), message(post)],
+          has_more: false,
+        }
+      }
+      assert.fail('cached opening messages must not trigger more Discord requests')
+    },
+    channel,
+    start,
+    end,
+    async () => {},
+  )
+  assert.equal(result.posts[0]!.description, 'Improve the map')
+  assert.equal(result.complete, true)
 })
 
 test('forum export leaves the last checkpoint incomplete when a later starter request fails', async () => {

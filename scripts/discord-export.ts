@@ -7,7 +7,12 @@ import { selectedGame } from '../layers/feedback/shared/games/index.ts'
 import { feedbackIntents } from '../layers/feedback/shared/posts/classification.ts'
 
 type DiscordAuthor = { id: string; username?: string; global_name?: string | null }
-export type ForumThread = { id: string; parent_id: string; name: string }
+export type ForumThread = {
+  id: string
+  parent_id: string
+  name: string
+  openingMessage?: OpeningMessage
+}
 export type OpeningMessage = {
   id: string
   content: string
@@ -49,6 +54,7 @@ export function createDiscordReader(
     fetch?: typeof globalThis.fetch
     pause?: (milliseconds: number) => Promise<unknown>
     random?: () => number
+    onRequest?: (count: number) => void
   } = {},
 ): Reader {
   const request = dependencies.fetch ?? globalThis.fetch
@@ -56,6 +62,7 @@ export function createDiscordReader(
   const random = dependencies.random ?? Math.random
   let started = false
   let cooldown = 0
+  let requestCount = 0
 
   return async (path) => {
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -63,6 +70,7 @@ export function createDiscordReader(
       started = true
       cooldown = 0
       let response: Response
+      dependencies.onRequest?.(++requestCount)
       try {
         response = await request(`https://discord.com/api/v10${path}`, {
           headers: { Authorization: token, 'User-Agent': 'OpineLocalSample/1.0' },
@@ -115,25 +123,39 @@ export function createDiscordReader(
   }
 }
 
-export async function collectThreads(read: Reader, channel: string, start: number, end: number) {
+export async function collectThreads(
+  read: Reader,
+  channel: string,
+  start: number,
+  end: number,
+  maxPosts?: number,
+) {
   const threads = new Map<string, ForumThread>()
   // Creation order avoids reply-driven page shifts. Archive/delete changes can still shift offsets.
   // See the pinned API and DiscordChatExporter references in docs/development.md.
   for (const archived of [false, true]) {
     let offset = 0
     const seenPages = new Set<string>()
+    const selected = new Set<string>()
     while (true) {
       const query = new URLSearchParams({
         sort_by: 'creation_time',
-        sort_order: 'asc',
+        sort_order: maxPosts ? 'desc' : 'asc',
         archived: String(archived),
         offset: String(offset),
+        limit: String(Math.min(25, maxPosts ?? 25)),
+        // Bound discovery too: exclude older history and posts arriving during this run.
+        // Subtract one so an exclusive min_id still includes the entire first millisecond.
+        max_id: ((BigInt(end) - 1420070400000n) << 22n).toString(),
       })
+      if (start > 1420070400000) {
+        query.set('min_id', (((BigInt(start) - 1420070400000n) << 22n) - 1n).toString())
+      }
       const page = record(await read(`/channels/${channel}/threads/search?${query}`))
       if (!Array.isArray(page.threads) || typeof page.has_more !== 'boolean') {
         throw new ExportError('Unexpected thread listing; export is incomplete.')
       }
-      const entries = page.threads.map((entry) => {
+      const entries = page.threads.map((entry): ForumThread => {
         const thread = record(entry)
         if (
           !snowflake(thread.id) ||
@@ -142,7 +164,14 @@ export async function collectThreads(read: Reader, channel: string, start: numbe
         ) {
           throw new ExportError('Unexpected forum thread; export is incomplete.')
         }
-        return { id: thread.id, parent_id: channel, name: thread.name }
+        const result: ForumThread = { id: thread.id, parent_id: channel, name: thread.name }
+        if (Array.isArray(page.first_messages)) {
+          const starter = page.first_messages
+            .map(record)
+            .find((message) => message.id === thread.id)
+          if (starter) result.openingMessage = parseOpeningMessage(starter)
+        }
+        return result
       })
       const signature = entries.map((thread) => thread.id).join(',')
       if (page.has_more && (!entries.length || seenPages.has(signature))) {
@@ -151,22 +180,31 @@ export async function collectThreads(read: Reader, channel: string, start: numbe
       seenPages.add(signature)
       for (const thread of entries) {
         const time = createdAt(thread.id)
-        if (time >= start && time < end) threads.set(thread.id, thread)
+        if (time >= start && time < end) {
+          threads.set(thread.id, thread)
+          selected.add(thread.id)
+        }
       }
-      if (!page.has_more) break
+      if (!page.has_more || (maxPosts && selected.size >= maxPosts)) break
       offset += entries.length
     }
   }
-  return [...threads.values()].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
+  const ordered = [...threads.values()].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
+  return maxPosts ? ordered.slice(-maxPosts).reverse() : ordered
 }
 
 export async function readOpeningMessage(read: Reader, thread: ForumThread) {
+  if (thread.openingMessage) return thread.openingMessage
   const result = await read(`/channels/${thread.id}/messages?around=${thread.id}&limit=1`)
   if (!Array.isArray(result))
     throw new ExportError('Unexpected message listing; export is incomplete.')
   const entry = result.map(record).find((message) => message.id === thread.id)
   // Around can return a reply when the starter was deleted. Never substitute it.
   if (!entry) return null
+  return parseOpeningMessage(entry)
+}
+
+function parseOpeningMessage(entry: Record<string, unknown>): OpeningMessage {
   const author = record(entry.author)
   if (
     !snowflake(author.id) ||
@@ -234,6 +272,7 @@ export function createExport(start: number, end: number) {
   return {
     formatVersion: 1,
     complete: false,
+    requestedLatestPosts: null as number | null,
     coverage:
       'Sample, not an atomic snapshot. Threads deleted or archived during pagination may be missed.',
     window: { from: new Date(start).toISOString(), until: new Date(end).toISOString() },
@@ -264,14 +303,16 @@ export async function exportForum(
   start: number,
   end: number,
   checkpoint: (data: ReturnType<typeof createExport>) => Promise<void>,
+  maxPosts?: number,
 ) {
   const data = createExport(start, end)
+  data.requestedLatestPosts = maxPosts ?? null
   const pseudonymize = createPseudonymizer()
   await checkpoint(data)
   const forum = record(await read(`/channels/${channel}`))
   if (forum.type !== 15 || forum.id !== channel)
     throw new ExportError('The selected channel is not a forum.')
-  const threads = await collectThreads(read, channel, start, end)
+  const threads = await collectThreads(read, channel, start, end, maxPosts)
   data.counts.selectedThreads = threads.length
   await checkpoint(data)
   for (const thread of threads) {
@@ -293,28 +334,36 @@ async function main() {
   const { values } = parseArgs({
     options: {
       forum: { type: 'string' },
-      days: { type: 'string', default: '30' },
+      days: { type: 'string' },
+      latest: { type: 'string' },
       output: { type: 'string', default: '.data/discord/feedback.json' },
       help: { type: 'boolean' },
     },
   })
   if (values.help) {
     console.log(
-      'node scripts/discord-export.ts --forum <forum-link-or-id> [--days 30] [--output .data/discord/feedback.json]\nSet DISCORDO_TOKEN or DISCORD_USER_TOKEN locally. See docs/development.md.',
+      'node scripts/discord-export.ts --forum <forum-link-or-id> [--days 30 | --latest 25] [--output .data/discord/feedback.json]\nSet DISCORDO_TOKEN or DISCORD_USER_TOKEN locally. See docs/development.md.',
     )
     return
   }
   const channel = forumId(values.forum ?? '')
-  const days = Number(values.days)
+  const days = Number(values.days ?? '30')
   if (!Number.isSafeInteger(days) || days < 1 || days > 365)
     throw new ExportError('Days must be an integer from 1 to 365.')
+  const latest = values.latest === undefined ? undefined : Number(values.latest)
+  if (latest !== undefined && (!Number.isSafeInteger(latest) || latest < 1 || latest > 1000)) {
+    throw new ExportError('Latest must be an integer from 1 to 1000.')
+  }
+  if (latest !== undefined && values.days !== undefined) {
+    throw new ExportError('Choose --latest or --days, not both.')
+  }
   const token = (process.env.DISCORDO_TOKEN || process.env.DISCORD_USER_TOKEN)?.trim()
   if (!token)
     throw new ExportError(
       'Set DISCORDO_TOKEN or DISCORD_USER_TOKEN locally; do not paste it into chat.',
     )
   const end = Date.now()
-  const start = end - days * 86_400_000
+  const start = latest ? 1420070400000 : end - days * 86_400_000
   const output = resolve(values.output)
   await mkdir(dirname(output), { recursive: true, mode: 0o700 })
   const reservation = await open(output, 'wx', 0o600)
@@ -336,7 +385,11 @@ async function main() {
   console.log(
     'Collecting forum opening posts with 5–20 second request delays. Ctrl+C leaves an incomplete checkpoint.',
   )
-  const data = await exportForum(createDiscordReader(token), channel, start, end, checkpoint)
+  const reader = createDiscordReader(token, {
+    onRequest: (count) =>
+      console.log(`${new Date().toISOString()} Discord request attempt ${count}`),
+  })
+  const data = await exportForum(reader, channel, start, end, checkpoint, latest)
   console.log(
     `Saved ${data.counts.exportedPosts} posts; ${data.counts.unavailableOpeningPosts} starters unavailable. Review text privacy before sharing.`,
   )

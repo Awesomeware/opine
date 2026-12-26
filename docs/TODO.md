@@ -5,8 +5,10 @@
 - [x] Implement and verify the standalone [forum OP exporter](development.md#export-discord-forum-opening-posts-locally):
       paced user-account requests, exact opening posts, pseudonymous JSON, and the current classification catalog.
       Offline tests, lint, formatting, types, production build and implementation review pass.
-- [ ] Collect the live sample after local credentials are supplied, then review privacy and classify
-      it semantically. Live API compatibility and seed import remain unverified and separate.
+- [x] Collect the user's reduced sample of the latest 25 opening posts, review privacy, and classify
+      titles and full opening text semantically. The successful 2026-12-26 collection used three
+      requests; all classifications validate, 20 contain optional details, and eight have review flags.
+      Local JSON and credentials remain gitignored. Database import is a separate task.
 
 ## Convenient moderation — ready for local review
 
