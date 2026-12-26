@@ -26,7 +26,8 @@ Storybook → **Feedback / PostRow / Metadata explorations** compares three prop
 optional-field layouts: Labelled line, Field chips, and Detail columns. A fourth,
 Borderless field chips, keeps chip spacing and places fields above rounded tags,
 with the excerpt below both. Rounded tags first reverses those two metadata groups
-while keeping the excerpt last. Each shows
+while keeping the excerpt last. Populated class/build and zone fields precede
+names; other fields retain package order. Each shows
 populated fields with explicit labels, including class and zone, and wraps long
 values. Narrow and Edge cases stories cover missing fields and longer lists; use
 the variant control and appearance toolbar to compare them. These are review-only

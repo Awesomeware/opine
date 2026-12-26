@@ -19,20 +19,25 @@ const shortLabels: Record<string, Record<string, string>> = {
   items: { names: 'Items', classes: 'Class / build' },
   encounters: { names: 'NPCs / encounters', zone: 'Zone' },
 }
+function fieldPriority(key: string) {
+  return key === 'classes' ? 0 : key === 'zone' ? 1 : 2
+}
 const fields = computed(() =>
-  (getTopic(props.post.classification.topicId)?.fields ?? []).flatMap((field) => {
-    const value = props.post.classification.details[field.key]
-    const text = Array.isArray(value) ? value.join(', ') : value
-    return text?.trim()
-      ? [
-          {
-            key: field.key,
-            label: shortLabels[props.post.classification.topicId]?.[field.key] ?? field.label,
-            text,
-          },
-        ]
-      : []
-  }),
+  (getTopic(props.post.classification.topicId)?.fields ?? [])
+    .flatMap((field) => {
+      const value = props.post.classification.details[field.key]
+      const text = Array.isArray(value) ? value.join(', ') : value
+      return text?.trim()
+        ? [
+            {
+              key: field.key,
+              label: shortLabels[props.post.classification.topicId]?.[field.key] ?? field.label,
+              text,
+            },
+          ]
+        : []
+    })
+    .sort((a, b) => fieldPriority(a.key) - fieldPriority(b.key)),
 )
 </script>
 
