@@ -47,3 +47,31 @@ Stopping an attached debugger disconnects it; it does not stop the run task. Sto
 - Startup failures are visible in the task terminal. `/api/ready` separates database connectivity failures from frontend issues; a fresh but unmigrated database can pass connectivity and still fail feature queries.
 
 Zed [tasks](https://zed.dev/docs/tasks) own the long-running dev process; [debug sessions](https://zed.dev/docs/debugger) attach separately. This keeps process startup, shutdown and debugger reconnection explicit without putting a perpetual dev server in a pre-debug build task.
+
+## Export Discord forum opening posts locally
+
+The local [export script](../scripts/discord-export.ts) collects forum opening posts for later review and classification. It runs with the repository's Node 26 version and no additional dependencies. This is a local export, not a database seed importer or an application feature. Discord does not support automated user accounts under its terms. User-account endpoint behavior follows this [pinned DiscordChatExporter reference](https://github.com/Tyrrrz/DiscordChatExporter/blob/249c59864b73d0b3b46ac664d33d68479a34bc3d/DiscordChatExporter.Core/Discord/DiscordClient.cs#L445-L505); creation-time sorting follows the [Discord API specification](https://github.com/discord/discord-api-spec/blob/860a27080be053cf05dc1a7f810eec5e0631ef43/specs/openapi.json#L41125-L41145). Live API compatibility has not been verified.
+
+Supply an existing user token through `DISCORDO_TOKEN` or `DISCORD_USER_TOKEN`; there is no token CLI argument or `.env` loading. This interactive Bash/Zsh example reads without echoing or placing the token in shell history and limits the exported variable to a subshell:
+
+```sh
+(
+  set +x
+  printf 'Discord token: '
+  IFS= read -rs DISCORD_USER_TOKEN
+  printf '\n'
+  export DISCORD_USER_TOKEN
+  node scripts/discord-export.ts \
+    --forum https://discord.com/channels/1435786469968183456/1483591812558880789 \
+    --days 30 \
+    --output .data/discord/feedback.json
+)
+```
+
+The optional `--days` and `--output` values shown above are the defaults. Keep exports under the gitignored `.data/` directory. The script creates a private file with mode `0600` and refuses to overwrite an existing destination. Checkpoints have `complete: false`; only a finished export has `complete: true`. There is no automatic resume: after an interrupted run, keep the checkpoint for inspection and choose a new output path to restart.
+
+The exporter fully paginates active and archived thread searches in ascending creation order, then selects threads created in the UTC interval `[run start − days, run start)`. Creation ordering avoids reply-driven page shifts, but concurrent deletions or archive changes can still affect offset pagination: this is a sample, not an atomic snapshot. Requests are sequential, with a random 5–20-second delay between every request, including pagination; HTTP 429 responses respect a longer server retry delay. Only the exact starter message is requested using its ID with `around` and `limit=1`. Replies are not saved and media is not downloaded. Missing opening posts are skipped and counted; empty opening-post text is flagged for review.
+
+Authors receive fictional names consistent within one run. Output excludes source IDs, usernames, avatars, and source links. Discord mentions, links, known author names, and email addresses are redacted from text, but remaining prose may still identify people: manually review the export before sharing or using it as sample content.
+
+The export bundles the current topic, intent, and field catalog, including the [EQ: Legends topic definitions](../layers/feedback/shared/games/eqlegends.ts), and leaves `classification: null` for a later semantic classification pass in the coding conversation; the script makes no model or AI API calls. Follow [topics and intent](feedback.md#topics-and-intent): choose one primary topic and intent, extract only explicitly stated fields appropriate to that topic, keep name lists to five entries, and flag ambiguity for review rather than inventing values.

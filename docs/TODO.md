@@ -1,5 +1,13 @@
 # Implementation checklist
 
+## Local Discord feedback sample
+
+- [x] Implement and verify the standalone [forum OP exporter](development.md#export-discord-forum-opening-posts-locally):
+      paced user-account requests, exact opening posts, pseudonymous JSON, and the current classification catalog.
+      Offline tests, lint, formatting, types, production build and implementation review pass.
+- [ ] Collect the live sample after local credentials are supplied, then review privacy and classify
+      it semantically. Live API compatibility and seed import remain unverified and separate.
+
 ## Convenient moderation — ready for local review
 
 - [x] Implement individual opinion/Discussion archival, timeouts, posting bans, private notes,
