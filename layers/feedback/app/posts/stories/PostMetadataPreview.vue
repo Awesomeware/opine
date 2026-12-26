@@ -8,8 +8,10 @@ import type { FeedbackPostSummary } from '../../../shared/posts/contracts'
 
 const props = defineProps<{
   post: FeedbackPostSummary
-  variant: 'inline' | 'chips' | 'columns' | 'borderless'
+  variant: 'inline' | 'chips' | 'columns' | 'borderless' | 'tags-first'
 }>()
+
+const borderless = computed(() => ['borderless', 'tags-first'].includes(props.variant))
 
 // Short labels are proposals for list display only; form labels remain unchanged.
 const shortLabels: Record<string, Record<string, string>> = {
@@ -37,11 +39,7 @@ const fields = computed(() =>
 <template>
   <FeedbackPostRow :post="post">
     <template #summary>
-      <SnippetPresentation
-        v-if="variant !== 'borderless'"
-        class="context-excerpt"
-        :text="post.excerpt"
-      />
+      <SnippetPresentation v-if="!borderless" class="context-excerpt" :text="post.excerpt" />
       <div class="metadata-preview">
         <FeedbackClassification
           v-if="variant !== 'borderless'"
@@ -51,7 +49,7 @@ const fields = computed(() =>
         <dl
           v-if="fields.length"
           class="details"
-          :class="[variant, { chips: variant === 'borderless' }]"
+          :class="[variant, { chips: borderless, borderless }]"
           aria-label="Feedback context"
         >
           <div v-for="field in fields" :key="field.key" class="context-field">
@@ -59,12 +57,17 @@ const fields = computed(() =>
             <dd>{{ field.text }}</dd>
           </div>
         </dl>
-        <template v-if="variant === 'borderless'">
+        <template v-if="borderless">
           <FeedbackClassification
+            v-if="variant === 'borderless'"
             :classification="{ ...post.classification, details: {} }"
             compact
           />
-          <SnippetPresentation class="context-excerpt" :text="post.excerpt" />
+          <SnippetPresentation
+            class="context-excerpt"
+            :class="{ 'after-fields': variant === 'tags-first' }"
+            :text="post.excerpt"
+          />
         </template>
       </div>
     </template>
@@ -137,6 +140,9 @@ dd {
   margin: 0;
   color: var(--color-text-muted);
   font-size: 0.95rem;
+}
+.after-fields {
+  margin-top: var(--space-3);
 }
 .columns {
   display: grid;

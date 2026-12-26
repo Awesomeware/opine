@@ -63,7 +63,10 @@ const meta = {
   component: PostMetadataPreview,
   args: { post: base, variant: 'inline' },
   argTypes: {
-    variant: { control: 'radio', options: ['inline', 'chips', 'columns', 'borderless'] },
+    variant: {
+      control: 'radio',
+      options: ['inline', 'chips', 'columns', 'borderless', 'tags-first'],
+    },
     post: { control: false },
   },
   parameters: { layout: 'padded' },
@@ -80,6 +83,7 @@ type Story = StoryObj<typeof meta>
 export const LabelledLine: Story = { args: { variant: 'inline' } }
 export const FieldChips: Story = { args: { variant: 'chips' } }
 export const BorderlessFieldChips: Story = { args: { variant: 'borderless' } }
+export const RoundedTagsFirst: Story = { args: { variant: 'tags-first' } }
 export const DetailColumns: Story = { args: { variant: 'columns' } }
 export const Narrow: Story = {
   decorators: [() => ({ template: '<div style="max-width: 340px"><story /></div>' })],
