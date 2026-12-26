@@ -33,7 +33,8 @@
     "storybook": "storybook dev -p 6006 --disable-telemetry",
     "storybook:build": "storybook build --disable-telemetry",
     "test:ui": "pnpm storybook:build && playwright test --config .storybook/playwright.config.ts",
-    "storybook:typecheck": "vue-tsc --noEmit -p .storybook/tsconfig.json"
+    "storybook:typecheck": "vue-tsc --noEmit -p .storybook/tsconfig.json",
+    "db:seed:feedback": "node scripts/seed-feedback.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.25",

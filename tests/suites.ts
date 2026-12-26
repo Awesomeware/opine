@@ -15,6 +15,7 @@ export const suites: Record<'integration' | 'e2e', TestSuite[]> = {
         'server/db/example-data.integration.ts',
         'server/db/backup.integration.ts',
         'scripts/local-demo.integration.ts',
+        'scripts/seed-feedback.integration.ts',
       ],
     },
     { name: 'authentication', files: ['layers/auth/server/auth.integration.ts'] },

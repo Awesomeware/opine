@@ -2,6 +2,7 @@
 
 ## Local Discord feedback sample
 
+- [x] Add an additive local [reviewed-sample seed command](development.md#seed-the-reviewed-discord-sample-locally), preserving full OP text and reviewed classifications.
 - [x] Implement and verify the standalone [forum OP exporter](development.md#export-discord-forum-opening-posts-locally):
       paced user-account requests, exact opening posts, pseudonymous JSON, and the current classification catalog.
       Offline tests, lint, formatting, types, production build and implementation review pass.

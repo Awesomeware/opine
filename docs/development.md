@@ -50,7 +50,7 @@ Zed [tasks](https://zed.dev/docs/tasks) own the long-running dev process; [debug
 
 ## Export Discord forum opening posts locally
 
-The local [export script](../scripts/discord-export.ts) collects forum opening posts for later review and classification. It runs with the repository's Node 26 version and no additional dependencies. This is a local export, not a database seed importer or an application feature. Discord does not support automated user accounts under its terms. User-account endpoint behavior follows this [pinned DiscordChatExporter reference](https://github.com/Tyrrrz/DiscordChatExporter/blob/249c59864b73d0b3b46ac664d33d68479a34bc3d/DiscordChatExporter.Core/Discord/DiscordClient.cs#L445-L505); creation-time sorting follows the [Discord API specification](https://github.com/discord/discord-api-spec/blob/860a27080be053cf05dc1a7f810eec5e0631ef43/specs/openapi.json#L41125-L41145). A live latest-25 export on 2026-12-26 returned all 25 opening posts in three requests, using cached listing messages. This verifies that run, not future API compatibility.
+The local [export script](../scripts/discord-export.ts) collects forum opening posts for later review and classification. It runs with the repository's Node 26 version and no additional dependencies. The exporter only writes local JSON; the reviewed sample can be seeded separately using the command below. Discord does not support automated user accounts under its terms. User-account endpoint behavior follows this [pinned DiscordChatExporter reference](https://github.com/Tyrrrz/DiscordChatExporter/blob/249c59864b73d0b3b46ac664d33d68479a34bc3d/DiscordChatExporter.Core/Discord/DiscordClient.cs#L445-L505); creation-time sorting follows the [Discord API specification](https://github.com/discord/discord-api-spec/blob/860a27080be053cf05dc1a7f810eec5e0631ef43/specs/openapi.json#L41125-L41145). A live latest-25 export on 2026-12-26 returned all 25 opening posts in three requests, using cached listing messages. This verifies that run, not future API compatibility.
 
 Supply an existing user token through `DISCORDO_TOKEN` or `DISCORD_USER_TOKEN`; there is no token CLI argument or `.env` loading. This interactive Bash/Zsh example reads without echoing or placing the token in shell history and limits the exported variable to a subshell:
 
@@ -79,3 +79,18 @@ Requests are sequential, with a random 5–20-second delay between every request
 Authors receive fictional names consistent within one run. Output excludes source IDs, usernames, avatars, and source links. Discord mentions, links, known author names, and email addresses are redacted from text, but remaining prose may still identify people: manually review the export before sharing or using it as sample content.
 
 The export bundles the current topic, intent, and field catalog, including the [EQ: Legends topic definitions](../layers/feedback/shared/games/eqlegends.ts), and leaves `classification: null` for a later semantic classification pass in the coding conversation; the script makes no model or AI API calls. Follow [topics and intent](feedback.md#topics-and-intent): choose one primary topic and intent, extract only explicitly stated fields appropriate to that topic, keep name lists to five entries, and flag ambiguity for review rather than inventing values.
+
+## Seed the reviewed Discord sample locally
+
+After starting PostgreSQL and applying migrations, run:
+
+```sh
+pnpm db:seed:feedback
+pnpm dev:local
+```
+
+The seed command reads `.data/discord/feedback-seed-23.json` by default, or accepts an explicit reviewed JSON path as its only argument. The private export is gitignored and must be available locally; it is not bundled with the application. This command imports the reviewed 2026-12-26 EQ: Legends sample, using reserved identifiers for that sample rather than acting as a general ongoing Discord synchronizer.
+
+It requires a loopback PostgreSQL URL without connection options and refuses production mode. It validates the complete input and resolved review flags before inserting anything. One transaction adds fictional author records and opening posts, preserving their full text, original dates and classifications. It creates no login credentials, roles, replies, reactions or business events. Stable sample identifiers make repeated or concurrent runs additive: existing posts and edits are preserved. Other local content is retained; no reset or automatic migration runs. The original 25-post exports remain unchanged.
+
+Open `http://localhost:3000/feedback` to browse the sample. This command does not contact Discord.
