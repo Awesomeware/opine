@@ -258,8 +258,7 @@ References: [Nuxt layers](https://nuxt.com/docs/4.x/getting-started/layers), [Vu
 options, single/multiple mode, a selection limit, a string-array model, label,
 disabled state and optional error. It contains no game data, network calls or
 feature dependencies. Suggestions filter case-insensitively; duplicate selections
-are prevented. Arrow keys move the active suggestion; Enter selects it or an exact
-match. Tab/blur commits only exact matches. Escape closes suggestions without
+are prevented. Arrow keys move the active suggestion; Enter selects the active suggestion, or the first match when none has been highlighted. With suggestions closed, Enter commits only an exact match. Tab/blur commits only exact matches. Escape closes suggestions without
 losing text; Backspace in an empty input removes the last chip. Single selections
 can be replaced. IME composition does not commit. Removal returns focus to the
 input. Unknown existing values remain visibly unavailable and removable.

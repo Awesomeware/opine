@@ -172,7 +172,7 @@ function keydown(event: KeyboardEvent) {
   }
   if (event.key === 'Enter') {
     event.preventDefault()
-    const option = expanded.value ? filtered.value[active.value] : undefined
+    const option = expanded.value ? filtered.value[Math.max(active.value, 0)] : undefined
     if (option) {
       select(option)
     } else {

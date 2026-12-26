@@ -175,3 +175,39 @@ test('removing a chip keeps exact pending text uncommitted', async ({ page }) =>
   await input.press('Enter')
   await expect(page.getByTestId('selection')).toHaveText('["Library"]')
 })
+
+test('Enter chooses the first visible match unless arrow navigation selects another', async ({
+  page,
+}) => {
+  for (const mode of ['single', 'multiple']) {
+    await page.goto(story(mode))
+    const input = page.getByRole('combobox')
+    await input.pressSequentially('li')
+    await expect(page.getByRole('option').first()).toHaveText('Library')
+    await input.press('Enter')
+    await expect(page.getByTestId('selection')).toHaveText('["Library"]')
+    await expect(input).toHaveValue('')
+    await expect(page.getByTestId('submits')).toHaveText('Submits: 0')
+    await input.fill('li')
+    await input.press('ArrowDown')
+    await input.press('ArrowDown')
+    await input.press('Enter')
+    await expect(page.getByTestId('selection')).toHaveText(
+      mode === 'single' ? '["Library Annex"]' : '["Library","Library Annex"]',
+    )
+    await input.fill('mu')
+    await input.press('Escape')
+    await input.press('Enter')
+    await expect(input).toHaveValue('mu')
+  }
+})
+
+test('class type-ahead selects Cleric with cl then Enter', async ({ page }) => {
+  await page.goto('/iframe.html?id=feedback-classificationform--populated&viewMode=story')
+  const input = page.getByRole('combobox', { name: 'Class or class combination (optional)' })
+  await input.pressSequentially('cl')
+  await expect(page.getByRole('option').first()).toHaveText('Cleric')
+  await input.press('Enter')
+  await expect(page.getByRole('button', { name: 'Remove Cleric', exact: true })).toBeVisible()
+  await expect(input).toHaveValue('')
+})
