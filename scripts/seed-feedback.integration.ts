@@ -53,7 +53,7 @@ test('feedback seed is additive, retains full content and creates shared authors
     })
     .returning()
   const input = sample()
-  assert.deepEqual(await seedFeedback(input), {
+  assert.deepEqual(await seedFeedback(input, 'https://example.test'), {
     createdPosts: 2,
     existingPosts: 0,
     createdResponses: 0,
@@ -83,7 +83,10 @@ test('feedback seed is additive, retains full content and creates shared authors
 test('concurrent and repeated feedback seeds insert once and preserve local edits', async () => {
   const db = getDatabase()
   const input = sample()
-  const results = await Promise.all([seedFeedback(input), seedFeedback(input)])
+  const results = await Promise.all([
+    seedFeedback(input, 'https://example.test'),
+    seedFeedback(input, 'https://example.test'),
+  ])
   assert.equal(
     results.reduce((total, result) => total + result.createdPosts, 0),
     2,
@@ -96,7 +99,7 @@ test('concurrent and repeated feedback seeds insert once and preserve local edit
     .set({ title: 'Locally edited title' })
     .where(eq(feedbackPost.id, parsed.id))
   await db.update(user).set({ name: 'Locally edited author' }).where(eq(user.id, parsed.authorId))
-  assert.deepEqual(await seedFeedback(input), {
+  assert.deepEqual(await seedFeedback(input, 'https://example.test'), {
     createdPosts: 0,
     existingPosts: 2,
     createdResponses: 0,
@@ -115,7 +118,7 @@ test('concurrent and repeated feedback seeds insert once and preserve local edit
 test('an invalid later feedback entry leaves the entire batch uninserted', async () => {
   const input = sample()
   input.posts[1]!.classificationReview.needsReview = true
-  await assert.rejects(seedFeedback(input))
+  await assert.rejects(seedFeedback(input, 'https://example.test'))
   assert.deepEqual(await getDatabase().select().from(feedbackPost), [])
   assert.deepEqual(await getDatabase().select().from(user), [])
 })
@@ -130,7 +133,7 @@ test('a database insertion failure rolls back previously inserted posts and auth
     name: 'Existing Member',
     email: `${second.authorId}@example.invalid`,
   })
-  await assert.rejects(seedFeedback(input))
+  await assert.rejects(seedFeedback(input, 'https://example.test'))
   assert.deepEqual(await db.select().from(feedbackPost), [])
   const users = await db.select().from(user)
   assert.equal(users.length, 1)
@@ -190,7 +193,7 @@ test('approved responses enrich existing sample posts once and retain later unlo
   assert.deepEqual(await db.select().from(userRole), [])
   assert.deepEqual(await db.select().from(feedbackComment), [])
   await db.update(feedbackPost).set({ lockedAt: null }).where(eq(feedbackPost.id, posts[2]!.id))
-  assert.deepEqual(await seedFeedback(input), {
+  assert.deepEqual(await seedFeedback(input, 'https://example.test'), {
     createdPosts: 0,
     existingPosts: 5,
     createdResponses: 0,
@@ -204,8 +207,20 @@ test('approved responses enrich existing sample posts once and retain later unlo
 test('a missing duplicate target rolls back the sample and its responses', async () => {
   const input = sample()
   input.posts = ['post-0015', 'post-0018'].map((id) => ({ ...input.posts[0]!, id }))
-  await assert.rejects(seedFeedback(input), /Missing related sample post/)
+  await assert.rejects(seedFeedback(input, 'https://example.test'), /Missing related sample post/)
   assert.deepEqual(await getDatabase().select().from(feedbackPost), [])
   assert.deepEqual(await getDatabase().select().from(feedbackOfficialResponse), [])
   assert.deepEqual(await getDatabase().select().from(user), [])
+})
+
+test('feedback seeding requires an explicit valid site origin', async () => {
+  for (const origin of [
+    '',
+    'not a URL',
+    'javascript:alert(1)',
+    'https://name:secret@example.test',
+  ]) {
+    await assert.rejects(seedFeedback(sample(), origin))
+  }
+  assert.deepEqual(await getDatabase().select().from(feedbackPost), [])
 })

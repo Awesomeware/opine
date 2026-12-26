@@ -94,7 +94,7 @@ export function parseFeedbackSeed(input: unknown) {
   })
 }
 
-export async function seedFeedback(input: unknown, origin = 'http://localhost:3000') {
+export async function seedFeedback(input: unknown, origin: string) {
   const posts = parseFeedbackSeed(input)
   const site = new URL(origin)
   if (!['http:', 'https:'].includes(site.protocol) || site.username || site.password) {
@@ -200,7 +200,7 @@ if (import.meta.main) {
     console.log(
       `Seeding local database ${JSON.stringify(target.pathname.slice(1))} at ${target.hostname}:${target.port || '5432'}`,
     )
-    const result = await seedFeedback(input, process.env.BETTER_AUTH_URL)
+    const result = await seedFeedback(input, process.env.BETTER_AUTH_URL ?? '')
     console.log(
       `Added ${result.createdPosts} feedback posts; preserved ${result.existingPosts} existing sample posts. Added ${result.createdResponses} example responses and locked ${result.lockedPosts} posts.`,
     )
