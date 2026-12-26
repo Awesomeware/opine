@@ -26,7 +26,10 @@ The public feed heading and search/filter panel stay visible while scrolling the
 list. The heading scrolls beneath the normal site navigation as it leaves view;
 the filter panel sticks below the measured heading height. On narrow screens the
 existing filter disclosure remains available, and expanded filters use at most
-half the viewport with internal scrolling. Short desktop viewports also scroll
+half the viewport with internal scrolling. When filters sit above the results,
+the results have their own keyboard-focusable scrolling region in the remaining
+viewport space, so posts stay below the controls rather than passing behind them.
+Short desktop viewports also scroll
 the panel internally so Apply filters stays reachable. Sticky surfaces have opaque
 backgrounds, and result scroll targets leave room for the visible controls.
 

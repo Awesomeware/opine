@@ -476,7 +476,25 @@ test('feed heading and filters follow list scrolling across desktop and narrow l
       await page.goto('/feedback?q=Sticky%20browsing')
       await expect(page.locator('article.post-row')).toHaveCount(20)
       if (viewport.width < 650) await page.getByRole('button', { name: /^Filters/ }).click()
-      await page.evaluate(() => window.scrollTo(0, 1000))
+      if (viewport.width >= 1100) {
+        await page.evaluate(() => window.scrollTo(0, 1000))
+      } else {
+        await page.locator('.page-heading').evaluate((element) => element.scrollIntoView())
+        const results = page.getByRole('region', { name: 'Feedback results' })
+        const before = await results.boundingBox()
+        await results.hover()
+        await page.mouse.wheel(0, 1000)
+        await expect.poll(() => results.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+        expect((await results.boundingBox())!.y).toBe(before!.y)
+        const panel = await page
+          .getByRole('complementary', { name: 'Feedback filters' })
+          .boundingBox()
+        expect(before!.y).toBeGreaterThan(panel!.y + panel!.height)
+        expect(before!.y + before!.height).toBeLessThanOrEqual(viewport.height)
+        await results.focus()
+        await page.keyboard.press('End')
+        await expect(page.getByRole('button', { name: 'Load more feedback' })).toBeInViewport()
+      }
       const heading = page.getByRole('heading', { name: 'Community feedback', exact: true })
       const panel = page.getByRole('complementary', { name: 'Feedback filters' })
       await expect(heading).toBeInViewport()

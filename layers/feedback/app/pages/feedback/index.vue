@@ -183,7 +183,7 @@ async function loadMore() {
           </FilterToolbar>
         </div>
       </aside>
-      <section class="feed-results" aria-label="Feedback results">
+      <section class="feed-results" aria-label="Feedback results" tabindex="0">
         <p class="list-caption">Newest feedback first</p>
         <p v-if="pending" role="status">Loading feedback…</p>
         <Notice v-else-if="error" as="div" role="alert">
@@ -250,7 +250,11 @@ h1 {
   border-radius: var(--radius-panel);
 }
 .feed-results {
-  --feed-scroll-offset: calc(var(--feed-heading-height) + var(--feed-filter-height) + 32px);
+  --feed-scroll-offset: 8px;
+
+  max-height: calc(100dvh - var(--feed-heading-height) - var(--feed-filter-height) - 52px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .feedback-list > li,
 .feed-results :deep(a),
@@ -276,6 +280,10 @@ h1 {
   }
   .feed-results {
     --feed-scroll-offset: calc(var(--feed-heading-height) + 24px);
+
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior-y: auto;
   }
 }
 @media (max-width: 650px) {
