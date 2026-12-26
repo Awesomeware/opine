@@ -178,3 +178,17 @@ disabled and the same checks passed through public HTTPS. Health, readiness, rul
 and feedback returned 200; anonymous review and analytics requests returned 401.
 This verifies the deployed API and data, not a fresh Discord consent or authenticated
 browser journey.
+
+### Game option inputs and scrolling controls — 2026-12-26
+
+Revision `96692a2` passed [CI run 51990728454](https://github.com/Awesomeware/opine/actions/runs/51990728454)
+and deployed automatically in [Render deployment dep-dco0k4nb9u1s73efq2n0](https://dashboard.render.com/web/srv-dc0ulkvf3r2c73b0joi0/deploys/dep-dco0k4nb9u1s73efq2n0).
+There were no pending migrations against the previously live `add6fa8`; the normal
+checks-pass pipeline completed without maintenance or an operator data change.
+
+Public HTTPS health, readiness, rules and feedback reads passed; anonymous review
+and analytics requests returned 401. Live browser checks at 1440, 1007 and 390 pixels
+confirmed the sticky heading and filters, separate stacked-results scrolling, and
+keyboard access to Load more feedback, with no browser runtime errors. CI verified
+the class/zone picker and Enter-to-select behavior; the production checks did not
+include a fresh authenticated posting or Discord consent journey.
