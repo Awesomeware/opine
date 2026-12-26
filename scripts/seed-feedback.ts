@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { eq, sql } from 'drizzle-orm'
 import { user } from '../layers/auth/server/schema.ts'
 import { feedbackOfficialResponse, feedbackPost } from '../layers/feedback/server/schema.ts'
-import { feedbackSeedResponses } from './feedback-seed-responses.ts'
+import { feedbackSeedLockedPosts, feedbackSeedResponses } from './feedback-seed-responses.ts'
 import { postLimits, validatePostInput } from '../layers/feedback/shared/posts/input.ts'
 import { closeDatabase, getDatabase } from '../server/db/index.ts'
 
@@ -102,7 +102,9 @@ export async function seedFeedback(input: unknown, origin: string) {
   }
   return getDatabase().transaction(async (transaction) => {
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${sampleNamespace}))`)
+    const createdPostIds = new Set<string>()
     let createdPosts = 0
+    let lockedPosts = 0
     for (const post of posts) {
       await transaction
         .insert(user)
@@ -126,14 +128,14 @@ export async function seedFeedback(input: unknown, origin: string) {
         .onConflictDoNothing({ target: feedbackPost.id })
         .returning({ id: feedbackPost.id })
       createdPosts += inserted.length
+      if (inserted.length) createdPostIds.add(post.id)
     }
     let createdResponses = 0
-    let lockedPosts = 0
     for (const post of posts) {
       const example = feedbackSeedResponses[post.seedId]
       if (!example) continue
       const responseId = sampleId(`response:${post.seedId}:1`)
-      // Re-running the sample must not re-lock posts a manager has since unlocked.
+      // Preserve existing responses, including ones a manager has archived.
       const [existing] = await transaction
         .select({ id: feedbackOfficialResponse.id })
         .from(feedbackOfficialResponse)
@@ -172,13 +174,16 @@ export async function seedFeedback(input: unknown, origin: string) {
         createdAt,
       })
       createdResponses++
-      if (example.locked) {
-        await transaction
-          .update(feedbackPost)
-          .set({ lockedAt: createdAt, updatedAt: createdAt })
-          .where(eq(feedbackPost.id, post.id))
-        lockedPosts++
-      }
+    }
+    // Add responses before locking fresh examples; never reapply later manager lock choices.
+    for (const post of posts) {
+      if (!createdPostIds.has(post.id) || !feedbackSeedLockedPosts.has(post.seedId)) continue
+      const lockedAt = new Date()
+      await transaction
+        .update(feedbackPost)
+        .set({ lockedAt, updatedAt: lockedAt })
+        .where(eq(feedbackPost.id, post.id))
+      lockedPosts++
     }
     return {
       createdPosts,
