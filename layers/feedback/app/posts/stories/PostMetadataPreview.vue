@@ -2,12 +2,13 @@
 import { computed } from 'vue'
 import FeedbackPostRow from '../components/FeedbackPostRow.vue'
 import FeedbackClassification from '../components/FeedbackClassification.vue'
+import SnippetPresentation from '../../../../ui/app/components/SnippetPresentation.vue'
 import { getTopic } from '../../../shared/games'
 import type { FeedbackPostSummary } from '../../../shared/posts/contracts'
 
 const props = defineProps<{
   post: FeedbackPostSummary
-  variant: 'inline' | 'chips' | 'columns'
+  variant: 'inline' | 'chips' | 'columns' | 'borderless'
 }>()
 
 // Short labels are proposals for list display only; form labels remain unchanged.
@@ -35,15 +36,36 @@ const fields = computed(() =>
 
 <template>
   <FeedbackPostRow :post="post">
-    <template #classification>
+    <template #summary>
+      <SnippetPresentation
+        v-if="variant !== 'borderless'"
+        class="context-excerpt"
+        :text="post.excerpt"
+      />
       <div class="metadata-preview">
-        <FeedbackClassification :classification="{ ...post.classification, details: {} }" compact />
-        <dl v-if="fields.length" class="details" :class="variant" aria-label="Feedback context">
+        <FeedbackClassification
+          v-if="variant !== 'borderless'"
+          :classification="{ ...post.classification, details: {} }"
+          compact
+        />
+        <dl
+          v-if="fields.length"
+          class="details"
+          :class="[variant, { chips: variant === 'borderless' }]"
+          aria-label="Feedback context"
+        >
           <div v-for="field in fields" :key="field.key" class="context-field">
             <dt>{{ variant === 'inline' ? `${field.label}:` : field.label }}</dt>
             <dd>{{ field.text }}</dd>
           </div>
         </dl>
+        <template v-if="variant === 'borderless'">
+          <FeedbackClassification
+            :classification="{ ...post.classification, details: {} }"
+            compact
+          />
+          <SnippetPresentation class="context-excerpt" :text="post.excerpt" />
+        </template>
       </div>
     </template>
   </FeedbackPostRow>
@@ -106,6 +128,15 @@ dd {
 }
 .chips dt {
   font-size: 0.75rem;
+}
+.borderless .context-field {
+  border-color: transparent;
+}
+.context-excerpt {
+  max-width: 85ch;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
 }
 .columns {
   display: grid;

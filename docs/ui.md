@@ -23,11 +23,13 @@ Storybook uses `@storybook/vue3-vite`. This is sufficient for ordinary Vue prese
 ### List metadata design explorations
 
 Storybook → **Feedback / PostRow / Metadata explorations** compares three proposed
-optional-field layouts: Labelled line, Field chips, and Detail columns. Each shows
+optional-field layouts: Labelled line, Field chips, and Detail columns. A fourth,
+Borderless field chips, keeps chip spacing and places fields above rounded tags,
+with the excerpt below both. Each shows
 populated fields with explicit labels, including class and zone, and wraps long
 values. Narrow and Edge cases stories cover missing fields and longer lists; use
 the variant control and appearance toolbar to compare them. These are review-only
-prototypes using the real post row's classification slot; the application keeps
+prototypes using the real post row's summary slot; the application keeps
 its current compact rendering until a design is selected. Fixtures use illustrative
 excerpts and make no database requests.
 
