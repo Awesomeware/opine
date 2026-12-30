@@ -164,7 +164,7 @@ test('public statistics drills into named subjects, broader search, periods and 
       page.getByRole('link', { name: 'Named class report 1', exact: true }),
     ).toBeVisible()
     const charts = page.getByRole('group', { name: 'Chart content', exact: true })
-    const feedback = charts.getByRole('button', { name: 'Feedback', exact: true })
+    const feedback = charts.getByRole('button', { name: 'All feedback', exact: true })
     await feedback.focus()
     await feedback.press('Enter')
     await expect(feedback).toHaveAttribute('aria-pressed', 'true')

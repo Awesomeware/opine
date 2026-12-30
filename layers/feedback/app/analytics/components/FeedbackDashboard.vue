@@ -177,7 +177,6 @@ function intentLabel(value: string) {
         <MetricSummary
           label="Bug reports"
           :value="data.totals.bugs"
-          note="Something seems broken"
           actionable
           data-analytics-focus="metric:bugs"
           @select="clear('broken')"
@@ -186,7 +185,7 @@ function intentLabel(value: string) {
           label="Posts with a named subject"
           :value="data.totals.named"
           :total="data.totals.posts"
-          note="From the configured topic detail fields"
+          note="Names provided in post details"
         />
       </div>
       <section class="trend panel" aria-labelledby="trend-heading">
@@ -209,7 +208,7 @@ function intentLabel(value: string) {
                 :aria-pressed="feedbackChart"
                 @click="change({ chart: 'feedback', bucket: undefined, intent: undefined })"
               >
-                Feedback
+                All feedback
               </Button>
             </div>
             <div class="toggle" role="group" aria-label="Chart period">

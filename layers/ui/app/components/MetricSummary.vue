@@ -4,7 +4,7 @@ withDefaults(
     label: string
     value: number
     total?: number
-    note: string
+    note?: string
     actionable?: boolean
   }>(),
   { actionable: false },
@@ -24,12 +24,14 @@ defineEmits<{ select: [] }>()
       {{ value.toLocaleString('en-US') }}
       <small v-if="total !== undefined">/ {{ total.toLocaleString('en-US') }}</small>
     </span>
-    <span class="note">{{ note }}</span>
+    <span v-if="note" class="note">{{ note }}</span>
   </component>
 </template>
 <style scoped>
 .metric {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   min-width: 0;
   color: var(--color-text);
   border: 0;

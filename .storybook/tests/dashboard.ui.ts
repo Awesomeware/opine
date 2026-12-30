@@ -90,7 +90,7 @@ test('feedback chart switches by keyboard and clears the previous bug drilldown'
     .first()
     .click()
   await expect(page.getByLabel('Feedback type')).toHaveValue('broken')
-  const feedback = page.getByRole('button', { name: 'Feedback', exact: true })
+  const feedback = page.getByRole('button', { name: 'All feedback', exact: true })
   await feedback.focus()
   await feedback.press('Enter')
   await expect(feedback).toHaveAttribute('aria-pressed', 'true')
