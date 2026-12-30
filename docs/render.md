@@ -211,3 +211,20 @@ locks, including a response on the first tutorial post. Browser checks verified
 each response and lock state and followed the duplicate link to the production
 “On Zone Guide” post using its production public ID. Health, readiness and rules
 returned 200. This did not include a fresh Discord consent or authenticated write.
+
+### Configurable public statistics — 2026-12-30
+
+Revision `af42844` passed [CI run 52754069138](https://github.com/Awesomeware/opine/actions/runs/52754069138)
+and reached [Render deployment dep-dcqfvvcs728c73a9t4h0](https://dashboard.render.com/web/srv-dc0ulkvf3r2c73b0joi0/deploys/dep-dcqfvvcs728c73a9t4h0).
+The previously live revision was `a38efa8`; no migrations or dependency changes
+were pending, so the existing CI-gated pipeline ran without maintenance.
+
+Production configuration reports `statisticsPublic: true`. Anonymous health,
+readiness, rules, Statistics and analytics reads returned 200. Weekly and monthly
+bucket sums matched 23 public feedback posts and six bug reports; result projections
+excluded private review fields. Invalid chart input returned 400, and anonymous
+review requests remained denied with 401. A signed-out browser verified Statistics
+navigation, Bug Reports / Feedback and Weekly / Monthly switching, reload persistence,
+and removal of the reporting-period selector. CM/admin-only configuration and
+revocation were covered by CI's isolated browser suite, not by changing production
+configuration. No data writes, seeding or fresh Discord sign-in were performed.
