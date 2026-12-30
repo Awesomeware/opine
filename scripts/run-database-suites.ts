@@ -117,6 +117,7 @@ async function runSuite(suite: TestSuite) {
           name: testCommunity.name,
           url: testCommunity.url,
           footerDisclaimer: testCommunity.footerDisclaimer,
+          ...(suite.name === 'local-demo' ? { statisticsPublic: false } : {}),
         }),
       )
       await writeFile(join(configDirectory, 'rules.md'), testCommunity.rules)

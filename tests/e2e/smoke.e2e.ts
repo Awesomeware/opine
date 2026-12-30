@@ -56,6 +56,7 @@ test('installation files configure the community and rules render Markdown safel
     'name',
     'reportUrl',
     'rulesHtml',
+    'statisticsPublic',
     'supportUrl',
     'url',
   ])

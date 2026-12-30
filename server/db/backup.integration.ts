@@ -148,6 +148,7 @@ test('operator backup restores configuration, all records and working identities
       selectedGame.id,
     )
     assert.deepEqual(readCommunity(join(restoredInstallation, 'config')), {
+      statisticsPublic: true,
       name: 'Restored community',
       footerDisclaimer: '',
       url: 'https://example.test/',

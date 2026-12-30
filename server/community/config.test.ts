@@ -34,6 +34,7 @@ test('installation files expose only public settings and render Markdown structu
     'name',
     'reportUrl',
     'rulesHtml',
+    'statisticsPublic',
     'supportUrl',
     'url',
   ])
@@ -103,5 +104,24 @@ test('optional private-channel destinations accept public web links only', async
       )
       assert.throws(() => readCommunity(directory), /community.json/)
     }
+  }
+})
+
+test('statistics visibility defaults to public and accepts only explicit booleans', async (t) => {
+  const directory = await configuration(t, { name: 'Community' })
+  assert.equal(readCommunity(directory).statisticsPublic, true)
+  for (const statisticsPublic of [true, false]) {
+    await writeFile(
+      join(directory, 'community.json'),
+      JSON.stringify({ name: 'Community', statisticsPublic }),
+    )
+    assert.equal(readCommunity(directory).statisticsPublic, statisticsPublic)
+  }
+  for (const statisticsPublic of ['false', 0, 1, null, {}, []]) {
+    await writeFile(
+      join(directory, 'community.json'),
+      JSON.stringify({ name: 'Community', statisticsPublic }),
+    )
+    assert.throws(() => readCommunity(directory), /statisticsPublic must be a boolean/)
   }
 })

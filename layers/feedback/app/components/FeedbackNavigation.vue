@@ -2,7 +2,8 @@
 import { useFeedbackNavigation } from '../composables/useFeedbackNavigation'
 
 const route = useRoute()
-const { owner, manager } = useFeedbackNavigation()
+const { data: community } = useCommunity()
+const { owner, manager, administrator } = useFeedbackNavigation()
 </script>
 <template>
   <nav aria-label="Main">
@@ -26,7 +27,12 @@ const { owner, manager } = useFeedbackNavigation()
     <NuxtLink v-if="owner" to="/feedback/notifications">Notifications</NuxtLink>
     <NuxtLink v-if="manager" to="/feedback/review">Review queue</NuxtLink>
     <NuxtLink v-if="manager" to="/feedback/moderation">Moderation</NuxtLink>
-    <NuxtLink to="/feedback/dashboard">Statistics</NuxtLink>
+    <NuxtLink
+      v-if="community?.statisticsPublic || manager || administrator"
+      to="/feedback/dashboard"
+    >
+      Statistics
+    </NuxtLink>
   </nav>
 </template>
 <style scoped>

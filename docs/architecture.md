@@ -117,7 +117,7 @@ The combined discussion feed keeps its bounded merge and snapshot transaction, u
 
 ## Installation configuration
 
-Community identity and rules are application-shell concerns, kept at the root rather than in a new feature layer. The server loads `config/community.json` and `config/rules.md` once at startup, validates their settings and renders Markdown with markdown-it's raw HTML support disabled. `GET /api/community` exposes only the public name, optional URL, footer disclaimer and rendered rules HTML. The root shell and public `/rules` page consume this contract; feedback contribution forms link to that page. Rendering stays on the server, and only the rendered rules use HTML insertion in Vue. Feedback content remains plain text. This requires no database table or administration editor. [Community configuration](community.md) owns file validation and deployment semantics.
+Community identity and rules are application-shell concerns, kept at the root rather than in a new feature layer. The server loads `config/community.json` and `config/rules.md` once at startup, validates their settings and renders Markdown with markdown-it's raw HTML support disabled. `GET /api/community` exposes the public community settings, including `statisticsPublic`, and rendered rules HTML. The root shell and public `/rules` page consume this contract; feedback contribution forms link to that page. Rendering stays on the server, and only the rendered rules use HTML insertion in Vue. Feedback content remains plain text. This requires no database table or administration editor. [Community configuration](community.md) owns file validation and deployment semantics.
 
 ## A complete request: submit a comment
 
@@ -225,7 +225,7 @@ Keep architecture and module boundaries here. Feature READMEs list ownership and
 
 ### Dashboard analytics read boundary
 
-Feedback analytics lives in the feedback layer’s `shared/analytics`, `server/analytics` and `app/analytics` capability folders. One request validates filters, authorizes a community manager or administrator, then returns overview, subject ranking, period buckets and public result pagination from a repeatable-read, read-only snapshot. It uses no private review joins and changes no schema or events. The app container owns route filters and request lifetime; presentation and generic metric/chart components are also used in Storybook. See [dashboard domain rules](feedback.md#feedback-dashboard).
+Feedback analytics lives in the feedback layer’s `shared/analytics`, `server/analytics` and `app/analytics` capability folders. One request validates filters, requires a community-manager or administrator session only when `statisticsPublic` is false, then returns overview, subject ranking, period buckets and public result pagination from a repeatable-read, read-only snapshot. It uses no private review joins and changes no schema or events. The app container owns route filters and request lifetime; presentation and generic metric/chart components are also used in Storybook. See [dashboard domain rules](feedback.md#feedback-dashboard).
 
 Dashboard subject metadata is public build-time JSON, validated in feedback’s `shared/analytics/subject-config.ts` and reused by the API, presentation and Storybook. Both query aggregation and drilldowns derive source mappings from this configuration. `subject-names.ts` supplies shared literal delimiter and whitespace alphabets; configuration contains no executable expressions. See [configuration lifecycle](community.md#dashboard-subject-groups).
 

@@ -55,9 +55,15 @@ export function readCommunity(directory: string): CommunitySettings {
   if (typeof footerDisclaimer !== 'string')
     throw new Error('config/community.json footerDisclaimer must be a string.')
 
+  const statisticsPublic = 'statisticsPublic' in settings ? settings.statisticsPublic : true
+  if (typeof statisticsPublic !== 'boolean') {
+    throw new Error('config/community.json statisticsPublic must be a boolean.')
+  }
+
   if (!rules.trim()) throw new Error('config/rules.md must contain community rules.')
 
   return {
+    statisticsPublic,
     name: settings.name.trim(),
     url: publicUrl('url'),
     supportUrl: publicUrl('supportUrl'),

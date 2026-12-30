@@ -5,6 +5,9 @@ import { eq } from 'drizzle-orm'
 import { feedbackPost } from '../../layers/feedback/server/schema.ts'
 import { closeDatabase, getDatabase } from '../../server/db/index.ts'
 import { resetDatabase } from '../../server/db/maintenance.ts'
+import { createMember } from '../../layers/auth/tests/fixtures.ts'
+import { userRole } from '../../layers/auth/server/schema.ts'
+import { createFeedbackPost } from '../../layers/feedback/tests/fixtures.ts'
 
 const databaseUrl = process.env.OPINE_TEST_DATABASE_URL
 if (!databaseUrl || process.env.DATABASE_URL !== databaseUrl) {
@@ -14,6 +17,72 @@ const databaseName = decodeURIComponent(new URL(databaseUrl).pathname.slice(1))
 
 test.afterAll(closeDatabase)
 test.afterEach(() => resetDatabase(databaseName))
+
+test('restricted statistics validates queries before denying anonymous and member access', async ({
+  page,
+  request,
+}) => {
+  const endpoint = '/api/feedback/analytics'
+  expect((await request.get(`${endpoint}?days=3`)).status()).toBe(400)
+  expect((await request.get(endpoint)).status()).toBe(401)
+  await page.goto('/feedback')
+  await expect(page.getByRole('link', { name: 'Statistics', exact: true })).toHaveCount(0)
+  await page.goto('/feedback/dashboard')
+  await expect(page.getByText(/community-manager.*administrator/i)).toBeVisible()
+  await expect(page.getByRole('searchbox', { name: 'Search feedback', exact: true })).toHaveCount(0)
+
+  const member = await createMember()
+  try {
+    const headers = { cookie: member.cookieHeader }
+    expect((await request.get(`${endpoint}?days=3`, { headers })).status()).toBe(400)
+    expect((await request.get(endpoint, { headers })).status()).toBe(403)
+    await page.context().addCookies([member.cookie])
+    await page.goto('/feedback')
+    await expect(page.getByRole('link', { name: 'Statistics', exact: true })).toHaveCount(0)
+    await page.goto('/feedback/dashboard')
+    await expect(page.getByText(/community-manager.*administrator/i)).toBeVisible()
+    await expect(page.getByRole('searchbox', { name: 'Search feedback', exact: true })).toHaveCount(
+      0,
+    )
+  } finally {
+    await member.cleanup()
+  }
+})
+
+for (const role of ['community-manager', 'administrator'] as const) {
+  test(`restricted statistics permits an independent ${role} role`, async ({ page, request }) => {
+    const member = await createMember({ roles: [role] })
+    const post = await createFeedbackPost({
+      authorId: member.user.id,
+      title: 'Restricted statistics access marker',
+    })
+    try {
+      const headers = { cookie: member.cookieHeader }
+      expect((await request.get('/api/feedback/analytics', { headers })).status()).toBe(200)
+      await page.context().addCookies([member.cookie])
+      await page.goto('/feedback')
+      await page.getByRole('link', { name: 'Statistics', exact: true }).click()
+      await expect(page).toHaveURL('/feedback/dashboard')
+      await expect(page.getByRole('heading', { name: 'Statistics', exact: true })).toBeVisible()
+      await expect(page.getByRole('link', { name: post.title, exact: true })).toBeVisible()
+
+      if (role === 'community-manager') {
+        await getDatabase().delete(userRole).where(eq(userRole.userId, member.user.id))
+        expect((await request.get('/api/feedback/analytics', { headers })).status()).toBe(403)
+        await page.reload()
+        await expect(page.getByText(/community-manager.*administrator/i)).toBeVisible()
+        await expect(page.getByRole('link', { name: 'Statistics', exact: true })).toHaveCount(0)
+        await expect(page.getByRole('link', { name: post.title, exact: true })).toHaveCount(0)
+        await expect(
+          page.getByRole('searchbox', { name: 'Search feedback', exact: true }),
+        ).toHaveCount(0)
+      }
+    } finally {
+      await getDatabase().delete(feedbackPost).where(eq(feedbackPost.id, post.id))
+      await member.cleanup()
+    }
+  })
+}
 
 test('local demo login opens populated manager queues and allows moderation', async ({
   page,

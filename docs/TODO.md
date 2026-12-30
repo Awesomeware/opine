@@ -61,7 +61,7 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 
 - [x] Define dashboard subject groups in the [selected game package](community.md#dashboard-subject-groups), with shared delimiter parsing for counts and exploration.
 
-- [x] Implement the approved [dashboard target](design/README.md#feedback-dashboard-target): public Statistics, exact named-subject counts, switchable UTC bug/feedback trends, URL-backed exploration and shared Storybook components. Domain behavior is documented in [feedback](feedback.md#feedback-dashboard).
+- [x] Implement the approved [dashboard target](design/README.md#feedback-dashboard-target): Statistics with configurable public or CM/admin-only access, exact named-subject counts, switchable UTC bug/feedback trends, URL-backed exploration and shared Storybook components. Domain behavior is documented in [feedback](feedback.md#feedback-dashboard).
 
 ## Game packages — deployed
 
