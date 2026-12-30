@@ -228,3 +228,17 @@ navigation, Bug Reports / Feedback and Weekly / Monthly switching, reload persis
 and removal of the reporting-period selector. CM/admin-only configuration and
 revocation were covered by CI's isolated browser suite, not by changing production
 configuration. No data writes, seeding or fresh Discord sign-in were performed.
+
+### Statistics presentation cleanup — 2026-12-30
+
+Revision `7b7e7ea` passed [CI run 52767324906](https://github.com/Awesomeware/opine/actions/runs/52767324906)
+and reached [Render deployment dep-dcqh4kuc6qcc73fho6pg](https://dashboard.render.com/web/srv-dc0ulkvf3r2c73b0joi0/deploys/dep-dcqh4kuc6qcc73fho6pg).
+The previously live revision was `af42844`; no migrations or dependency changes
+were pending, so the normal CI-gated deployment ran without maintenance.
+
+Production health, readiness and anonymous analytics returned 200, with
+`statisticsPublic: true`; anonymous review remained denied with 401. A signed-out
+browser verified the two-metric Feedback posts / Bug reports overview, removal of
+the bug tagline, the All feedback chart button, and Subject / Posts-only ranking.
+Chart switching and subject drilldown worked across intents; the 320px layout had
+no horizontal page overflow. No production data was changed.
