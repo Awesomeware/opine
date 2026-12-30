@@ -70,7 +70,7 @@ Use deterministic stories for visual states and representative long content. Ver
 
 ## Feedback dashboard target
 
-The approved [interactive dashboard](dashboard-mockup.html) and [desktop preview](dashboard-mockup.png) are the canonical visual and interaction target for `/feedback/dashboard`. Keep its compact three-metric overview, full-width switchable bug/feedback trend, and two-column named-subject ranking / feedback explorer. Preserve the layout, readable separators and stacked narrow arrangement; apply the current copper/aquamarine palette instead of the artifact’s older charcoal/gold colors. The artifact uses illustrative data; the application uses actual stored posts.
+The approved [interactive dashboard](dashboard-mockup.html) and [desktop preview](dashboard-mockup.png) are the canonical visual and interaction target for `/feedback/dashboard`. Keep its compact two-column overview of Feedback posts and Bug reports, full-width switchable bug/feedback trend, and two-column named-subject ranking / feedback explorer. Preserve the layout, readable separators and stacked narrow arrangement; apply the current copper/aquamarine palette instead of the artifact’s older charcoal/gold colors. The artifact uses illustrative data; the application uses actual stored posts.
 
 Subject rows and chart bars filter the explorer; overview counts remain scoped only by the global date range. Search and exact named-subject matching are distinct. Production result titles link to existing feedback pages instead of the artifact’s preview dialog. Loading, error and empty states follow [dashboard domain rules](../feedback.md#feedback-dashboard). Reusable components must be the same components demonstrated in Storybook.
 

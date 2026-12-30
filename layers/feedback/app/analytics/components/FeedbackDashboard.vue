@@ -161,7 +161,6 @@ function intentLabel(value: string) {
     <div v-if="!data && loading" class="skeleton" aria-hidden="true">
       <div />
       <div />
-      <div />
     </div>
     <div v-if="!data && loading" class="trend-skeleton panel" aria-hidden="true" />
     <template v-if="data">
@@ -180,12 +179,6 @@ function intentLabel(value: string) {
           actionable
           data-analytics-focus="metric:bugs"
           @select="clear('broken')"
-        />
-        <MetricSummary
-          label="Posts with a named subject"
-          :value="data.totals.named"
-          :total="data.totals.posts"
-          note="Names provided in post details"
         />
       </div>
       <section class="trend panel" aria-labelledby="trend-heading">
@@ -302,10 +295,9 @@ function intentLabel(value: string) {
             are ignored. Each post counts once per subject; aliases are not merged. A post may name
             several subjects, so these rows do not add up to the total.
           </p>
-          <p v-if="data">
-            {{ data.totals.posts - data.totals.named }} posts have no named subject. Search feedback
-            to also find mentions in titles, feedback and other details. Search matches and
-            named-subject counts are different measures.
+          <p>
+            Search feedback to also find mentions in titles, feedback and other details. Search
+            matches and named-subject counts are different measures.
           </p>
         </details>
       </section>
@@ -464,7 +456,7 @@ h2 {
 }
 .metrics {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   margin: 20px 0 26px;
   border-block: 1px solid var(--color-border);
   padding: 18px 0;
@@ -700,7 +692,7 @@ h2 {
 }
 .skeleton {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 24px;
   margin: 24px 0;
 }
@@ -719,7 +711,8 @@ h2 {
   }
 }
 @media (max-width: 540px) {
-  .metrics {
+  .metrics,
+  .skeleton {
     grid-template-columns: 1fr;
     gap: 16px;
   }
