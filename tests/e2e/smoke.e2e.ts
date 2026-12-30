@@ -4,12 +4,55 @@ import { testCommunity } from '../helpers/community.ts'
 
 test('renders the application with a ready database', async ({ page, request }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Community feedback', exact: true })).toBeVisible()
-  await expect(page).toHaveTitle('Community feedback · Opine')
+  await expect(page.getByRole('heading', { name: 'About Opine', exact: true })).toBeVisible()
+  await expect(page).toHaveTitle('About Opine')
 
   const response = await request.get('/api/ready')
   expect(response.status()).toBe(200)
   expect(await response.json()).toEqual({ status: 'ok' })
+})
+
+test('home introduces new visitors once and puts About first in navigation', async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  await page.goto('/')
+  await expect(page).toHaveURL('/about')
+  const links = page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link')
+  await expect(links.nth(0)).toHaveText('About')
+  await expect(links.nth(1)).toHaveText('Community feedback')
+  await page.getByRole('link', { name: 'Explore community feedback' }).click()
+  await expect(page).toHaveURL('/feedback')
+  await page.goto('/')
+  await expect(page).toHaveURL('/feedback')
+  await page.reload()
+  await expect(page).toHaveURL('/feedback')
+
+  const returning = await browser.newContext({
+    baseURL,
+    storageState: await context.storageState(),
+  })
+  try {
+    const nextVisit = await returning.newPage()
+    await nextVisit.goto('/')
+    await expect(nextVisit).toHaveURL('/feedback')
+  } finally {
+    await returning.close()
+  }
+})
+
+test('first visits through direct links preserve their path, filters and anchor', async ({
+  page,
+}) => {
+  await page.goto('/feedback?q=first-visit#main-content')
+  await expect(page).toHaveURL('/feedback?q=first-visit#main-content')
+  await expect(page.getByRole('heading', { name: 'Community feedback', exact: true })).toBeVisible()
+  await page.goto('/')
+  await expect(page).toHaveURL('/feedback')
+  await page.goto('/about')
+  await expect(page.getByRole('heading', { name: 'About Opine', exact: true })).toBeVisible()
 })
 
 test('unknown API routes return JSON 404 instead of the SPA document', async ({ request }) => {

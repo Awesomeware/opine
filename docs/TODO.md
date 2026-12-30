@@ -32,6 +32,7 @@
 - [ ] Verify and authorize a deployment separately; old application versions cannot enforce the
       new restrictions or hide archived contributions.
 
+- [x] Open About on a browser’s first home visit, preserve direct links, and place About first in navigation.
 - [x] Add a public About page in the main navigation explaining the feedback, opinion,
       Discussion and official-response model.
 

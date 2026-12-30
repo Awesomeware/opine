@@ -6,6 +6,8 @@ These describe release acceptance, not a claim that every journey is already imp
 
 ## Discover feedback
 
+- In a new browser, open `/` and arrive at About. Verify About comes first in the main navigation, then follow Explore community feedback. Reopening `/` in the same browser leads to Community feedback. Opening a direct post or filtered feedback link in a new browser preserves its destination.
+
 - V1-J01: As a visitor, I can browse recent feedback and read posts, comments, and official responses without signing in.
 - V1-J02: As a visitor, I can search feedback and filter it by topics and intent before deciding whether to post.
 - V1-J03: As a visitor, I can open a shared link to a post, comment, or official response and understand its context.

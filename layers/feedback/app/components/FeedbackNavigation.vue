@@ -7,6 +7,7 @@ const { owner, manager, administrator } = useFeedbackNavigation()
 </script>
 <template>
   <nav aria-label="Main">
+    <NuxtLink to="/about">About</NuxtLink>
     <NuxtLink
       to="/feedback"
       :class="{
@@ -23,7 +24,6 @@ const { owner, manager, administrator } = useFeedbackNavigation()
     >
       Community feedback
     </NuxtLink>
-    <NuxtLink to="/about">About</NuxtLink>
     <NuxtLink v-if="owner" to="/feedback/notifications">Notifications</NuxtLink>
     <NuxtLink v-if="manager" to="/feedback/review">Review queue</NuxtLink>
     <NuxtLink v-if="manager" to="/feedback/moderation">Moderation</NuxtLink>

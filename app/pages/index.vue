@@ -1,5 +1,7 @@
 <script setup lang="ts">
-await navigateTo('/feedback', { replace: true })
+import { hasVisited } from '../utils/visit'
+
+await navigateTo(import.meta.client && hasVisited() ? '/feedback' : '/about', { replace: true })
 </script>
 
 <template>

@@ -30,6 +30,11 @@ must maintain readable text, controls and status indicators.
 
 The public About page is linked from the main navigation and explains Opine's purpose,
 the opinion and Discussion model, and how official responses support feedback review.
+About appears before Community feedback in the main navigation. Opening the home URL
+in a new browser leads to About once; subsequent visits lead to Community feedback.
+Direct links keep their destination and count as a visit. A browser-local visit cookie
+lasts one year and is refreshed on visits; clearing it makes the next home visit new again.
+If cookies are unavailable, browsing still works and home opens About.
 
 - V1-F01: Visitors shall be able to browse, search, and read public feedback, comments, and official responses without signing in.
 - V1-F02: Members shall sign in before posting, commenting, reacting to feedback, or following feedback. Discord shall be the only enabled sign-in method in v1. Public contributions shall identify members by a display name.

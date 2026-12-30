@@ -30,7 +30,7 @@ test('public navigation exposes landmarks and moves keyboard focus into the dest
   page,
 }) => {
   await page.goto('/')
-  await expect(page).toHaveURL('/feedback')
+  await expect(page).toHaveURL('/about')
   await expect(page.getByRole('main')).toBeFocused()
   await expect(page.getByRole('main')).toHaveCSS('outline-style', 'none')
 
