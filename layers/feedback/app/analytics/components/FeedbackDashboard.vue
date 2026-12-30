@@ -267,7 +267,6 @@ function intentLabel(value: string) {
         <div class="subject-head" aria-hidden="true">
           <span>Subject</span>
           <span>Posts</span>
-          <span>Bugs</span>
         </div>
         <button
           v-for="subject in subjects"
@@ -275,7 +274,7 @@ function intentLabel(value: string) {
           type="button"
           class="subject-row"
           :data-analytics-focus="`subject:${subject.type}:${subject.key}`"
-          :aria-label="`${subject.name}, ${subjectLabel(subject.type)}, ${subject.posts} posts, ${subject.bugs} bugs`"
+          :aria-label="`${subject.name}, ${subjectLabel(subject.type)}, ${subject.posts} posts`"
           :aria-pressed="filters.subjectType === subject.type && filters.subject === subject.key"
           @click="selectSubject(subject.type, subject.key)"
         >
@@ -284,7 +283,6 @@ function intentLabel(value: string) {
             <span class="subject-type">{{ subjectLabel(subject.type) }}</span>
           </span>
           <span class="num">{{ subject.posts }}</span>
-          <span class="num">{{ subject.bugs }}</span>
         </button>
         <p v-if="data && !subjects.length" class="empty">No named subjects in this period.</p>
         <details class="subject-help">
@@ -533,7 +531,7 @@ h2 {
 .subject-head,
 .subject-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px 44px;
+  grid-template-columns: minmax(0, 1fr) 44px;
   gap: 12px;
   align-items: center;
 }

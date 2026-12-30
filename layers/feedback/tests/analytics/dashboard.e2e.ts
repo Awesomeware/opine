@@ -111,7 +111,7 @@ test('public statistics drills into named subjects, broader search, periods and 
     await page.getByRole('link', { name: 'Statistics', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Statistics', exact: true })).toBeVisible()
     const subject = page.getByRole('button', {
-      name: 'Journey Druid, class, 11 posts, 1 bugs',
+      name: 'Journey Druid, class, 11 posts',
       exact: true,
     })
     await subject.focus()
