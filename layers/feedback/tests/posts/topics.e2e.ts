@@ -44,7 +44,7 @@ test('administrators have no topic management navigation or catalog API', async 
   try {
     await page.context().addCookies([admin.cookie])
     await page.goto('/feedback')
-    await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Statistics', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Manage topics', exact: true })).toHaveCount(0)
     for (const [method, endpoint] of [
       ['GET', '/api/feedback/tags'],

@@ -135,7 +135,7 @@ function fixture(filters: AnalyticsFilters): FeedbackAnalytics {
       (record) =>
         record.post.createdAt >= bucket.start &&
         record.post.createdAt < bucket.end &&
-        record.post.classification.intent === 'broken',
+        (filters.chart === 'feedback' || record.post.classification.intent === 'broken'),
     ).length
   }
   const selected = buckets.find((bucket) => bucket.start === filters.bucket)

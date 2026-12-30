@@ -72,9 +72,9 @@ The walkthrough requires no curator, summary, duplicate merge, or Discord bot in
 
 ## Explore feedback trends
 
-As a community manager or administrator, open **Dashboard**. Choose Last 7 days or Last month (30 days) and verify the rolling UTC date range ending now, total feedback, author-declared bug reports and named-subject coverage. Switch between weekly and monthly trends, then activate a bar to list the corresponding bug reports. Choose a zone, item, class or ability to list distinct matching posts across intents. Search a name such as Druid to find public prose and contextual mentions beyond explicitly named class fields. Follow a result to its feedback page and use Back to restore the applied filters.
+As an anonymous visitor or signed-in member, open **Statistics**. Verify the default rolling 30-day window, total feedback, author-declared bug reports and named-subject coverage, with no reporting-period selector. Switch between **Bug Reports | Feedback** and weekly/monthly trends, then activate a bar to list the corresponding posts. Feedback includes all intents, including bugs. Choose a zone, item, class or ability to list distinct matching posts across intents. Search a name such as Druid to find public prose and contextual mentions beyond explicitly named class fields. Follow a result to its feedback page and use Back to restore the applied filters.
 
-Try a narrow viewport, keyboard selections, pagination, an empty search and a failed request followed by Retry. Anonymous/member accounts cannot read analytics; administrator-only accounts can read the dashboard but still cannot read private review data or use manager actions. The [approved dashboard target](docs/design/README.md#feedback-dashboard-target) and [domain rules](docs/feedback.md#feedback-dashboard) define counting and filter behavior.
+Try a narrow viewport, keyboard selections, pagination, an empty search and a failed request followed by Retry. Anonymous and member accounts can read statistics; private review data and manager actions remain restricted. Reload and Back restore the chart selection. The [approved dashboard target](docs/design/README.md#feedback-dashboard-target) and [domain rules](docs/feedback.md#feedback-dashboard) define counting and filter behavior.
 
 ## Moderate individual contributions
 

@@ -6,6 +6,7 @@ export type SubjectType = string
 export type AnalyticsFilters = {
   days: 7 | 30
   period: 'week' | 'month'
+  chart?: 'bugs' | 'feedback'
   subjectType?: SubjectType
   subject?: string
   q?: string

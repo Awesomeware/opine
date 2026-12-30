@@ -15,6 +15,7 @@ export function validateAnalyticsInput(
   const value = fields(query, [
     'days',
     'period',
+    'chart',
     'subjectType',
     'subject',
     'q',
@@ -26,9 +27,9 @@ export function validateAnalyticsInput(
     success: false,
     fieldErrors: { filters: message },
   })
-  if (!value) return invalid('Invalid dashboard filters.')
+  if (!value) return invalid('Invalid statistics filters.')
   if (Object.values(value).some((entry) => typeof entry !== 'string')) {
-    return invalid('Dashboard filters must each have a single value.')
+    return invalid('Statistics filters must each have a single value.')
   }
   const days = value.days ?? '30'
   const period = value.period ?? 'week'
@@ -40,6 +41,12 @@ export function validateAnalyticsInput(
     return invalid('Invalid results page.')
   }
   const data: AnalyticsFilters = { days: days === '7' ? 7 : 30, period, page: Number(page) }
+  if (value.chart !== undefined) {
+    if (value.chart !== 'bugs' && value.chart !== 'feedback') {
+      return invalid('Choose bug reports or feedback.')
+    }
+    data.chart = value.chart
+  }
   for (const key of ['q', 'subject'] as const) {
     const entry = value[key]
     if (typeof entry === 'string') {

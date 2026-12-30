@@ -116,7 +116,9 @@ export async function getFeedbackAnalytics(
         date_trunc(${filters.period}, created_at at time zone 'UTC'),
         ${range.start}::timestamp
       ), 'YYYY-MM-DD') as start, count(*)::int as count
-      from scoped where classification->>'intent' = 'broken' group by 1`)
+      from scoped
+      ${filters.chart === 'feedback' ? sql`` : sql`where classification->>'intent' = 'broken'`}
+      group by 1`)
       const [matching] = await db
         .select({ count: sql<number>`count(*)::int` })
         .from(feedbackPost)

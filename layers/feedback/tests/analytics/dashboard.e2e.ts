@@ -16,14 +16,21 @@ function previousWeek() {
   return monday
 }
 
-test('analytics validates before authorization and admits either privileged role without exposing review state', async ({
+test('public analytics validates queries and excludes review state for every caller', async ({
   request,
 }) => {
   const endpoint = '/api/feedback/analytics'
-  for (const query of ['days=3', 'days=7&days=30', 'weeks=8', 'unexpected=true', 'page=0']) {
+  for (const query of [
+    'days=3',
+    'days=7&days=30',
+    'weeks=8',
+    'unexpected=true',
+    'page=0',
+    'chart=unknown',
+  ]) {
     expect((await request.get(`${endpoint}?${query}`)).status(), query).toBe(400)
   }
-  expect((await request.get(endpoint)).status()).toBe(401)
+  expect((await request.get(endpoint)).status()).toBe(200)
   const member = await createMember()
   const manager = await createMember({ roles: ['community-manager'] })
   const administrator = await createMember({ roles: ['administrator'] })
@@ -34,18 +41,16 @@ test('analytics validates before authorization and admits either privileged role
   })
   const headers = (cookie: string) => ({ cookie, origin: process.env.BETTER_AUTH_URL! })
   try {
-    expect((await request.get(endpoint, { headers: headers(member.cookieHeader) })).status()).toBe(
-      403,
-    )
     const reviewed = await request.put(`/api/feedback/posts/${post.publicId}/review`, {
       headers: headers(manager.cookieHeader),
       data: { label: 'needs_action' },
     })
     expect(reviewed.status()).toBe(200)
-    for (const actor of [manager, administrator]) {
-      const response = await request.get(`${endpoint}?q=Analytics%20privacy%20fixture`, {
-        headers: headers(actor.cookieHeader),
-      })
+    for (const actor of [undefined, member, manager, administrator]) {
+      const response = await request.get(
+        `${endpoint}?q=Analytics%20privacy%20fixture`,
+        actor ? { headers: headers(actor.cookieHeader) } : {},
+      )
       expect(response.status()).toBe(200)
       const analytics: FeedbackAnalytics = await response.json()
       expect(analytics.results.total).toBe(1)
@@ -68,7 +73,7 @@ test('analytics validates before authorization and admits either privileged role
     ).toBe(403)
     await getDatabase().delete(userRole).where(eq(userRole.userId, manager.user.id))
     expect((await request.get(endpoint, { headers: headers(manager.cookieHeader) })).status()).toBe(
-      403,
+      200,
     )
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.id, post.id))
@@ -76,7 +81,7 @@ test('analytics validates before authorization and admits either privileged role
   }
 })
 
-test('dashboard drills into named subjects, broader search, periods and pages with restorable URLs', async ({
+test('public statistics drills into named subjects, broader search, periods and pages with restorable URLs', async ({
   page,
 }) => {
   const manager = await createMember({ roles: ['community-manager'] })
@@ -102,11 +107,9 @@ test('dashboard drills into named subjects, broader search, periods and pages wi
       createdAt: new Date(monday.getTime() + 12 * 60_000),
       classification: classification({ intent: 'suggest' }),
     })
-    await page.context().addCookies([manager.cookie])
-    await page.goto('/feedback/dashboard')
-    await expect(
-      page.getByRole('heading', { name: 'Feedback dashboard', exact: true }),
-    ).toBeVisible()
+    await page.goto('/feedback')
+    await page.getByRole('link', { name: 'Statistics', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Statistics', exact: true })).toBeVisible()
     const subject = page.getByRole('button', {
       name: 'Journey Druid, class, 11 posts, 1 bugs',
       exact: true,
@@ -152,12 +155,51 @@ test('dashboard drills into named subjects, broader search, periods and pages wi
     await bugBucket.press('Enter')
     await expect(page.getByText('1 matching posts', { exact: true })).toBeVisible()
     await expect(bugBucket).toBeFocused()
-    expect(new URL(page.url()).searchParams.get('bucket')).toBe(monday.toISOString().slice(0, 10))
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('bucket'))
+      .toBe(monday.toISOString().slice(0, 10))
     expect(new URL(page.url()).searchParams.get('intent')).toBe('broken')
     expect(new URL(page.url()).searchParams.has('q')).toBe(false)
     await expect(
       page.getByRole('link', { name: 'Named class report 1', exact: true }),
     ).toBeVisible()
+    const charts = page.getByRole('group', { name: 'Chart content', exact: true })
+    const feedback = charts.getByRole('button', { name: 'Feedback', exact: true })
+    await feedback.focus()
+    await feedback.press('Enter')
+    await expect(feedback).toHaveAttribute('aria-pressed', 'true')
+    await expect(feedback).toBeFocused()
+    await expect(
+      page.getByRole('heading', { name: 'Feedback posts over time', exact: true }),
+    ).toBeVisible()
+    await expect(page.getByText('12 matching posts', { exact: true })).toBeVisible()
+    expect(new URL(page.url()).searchParams.get('chart')).toBe('feedback')
+    await expect.poll(() => new URL(page.url()).searchParams.has('bucket')).toBe(false)
+    expect(new URL(page.url()).searchParams.has('intent')).toBe(false)
+    const feedbackBucket = page.getByRole('button', { name: /: 12 feedback posts,/ })
+    await feedbackBucket.focus()
+    await feedbackBucket.press('Enter')
+    await expect(feedbackBucket).toBeFocused()
+    await expect(page.getByText('12 matching posts', { exact: true })).toBeVisible()
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('bucket'))
+      .toBe(monday.toISOString().slice(0, 10))
+    expect(new URL(page.url()).searchParams.has('intent')).toBe(false)
+    await page.reload()
+    await expect(feedback).toHaveAttribute('aria-pressed', 'true')
+    await expect(feedbackBucket).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('12 matching posts', { exact: true })).toBeVisible()
+    const bugs = charts.getByRole('button', { name: 'Bug Reports', exact: true })
+    await bugs.focus()
+    await bugs.press('Space')
+    await expect(bugs).toHaveAttribute('aria-pressed', 'true')
+    await expect(bugs).toBeFocused()
+    await expect.poll(() => new URL(page.url()).searchParams.has('bucket')).toBe(false)
+    await page.goBack()
+    await expect(feedback).toHaveAttribute('aria-pressed', 'true')
+    await expect(feedbackBucket).toHaveAttribute('aria-pressed', 'true')
+    await page.goForward()
+    await expect(bugs).toHaveAttribute('aria-pressed', 'true')
     const monthly = page.getByRole('button', { name: 'Monthly', exact: true })
     await monthly.focus()
     await monthly.press('Enter')
@@ -169,47 +211,46 @@ test('dashboard drills into named subjects, broader search, periods and pages wi
   }
 })
 
-test('dashboard offers rolling seven-day and thirty-day ranges including recent posts', async ({
+test('member statistics defaults to thirty days and preserves legacy seven-day links without a selector', async ({
   page,
 }) => {
-  const administrator = await createMember({ roles: ['administrator'] })
+  const member = await createMember()
   const now = Date.now()
   try {
     const recent = await createFeedbackPost({
-      authorId: administrator.user.id,
+      authorId: member.user.id,
       title: 'Rolling range current report',
       createdAt: new Date(now - 60_000),
     })
     const older = await createFeedbackPost({
-      authorId: administrator.user.id,
+      authorId: member.user.id,
       title: 'Rolling range ten-day report',
       createdAt: new Date(now - 10 * 86_400_000),
     })
-    await page.context().addCookies([administrator.cookie])
+    await page.context().addCookies([member.cookie])
     await page.goto('/feedback/dashboard?q=Rolling%20range')
-    const period = page.getByLabel('Reporting period', { exact: true })
-    await expect(period).toHaveValue('30')
-    await expect(period.locator('option')).toHaveText(['Last 7 days', 'Last month'])
+    await expect(page.getByLabel('Reporting period', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Statistics', exact: true })).toBeVisible()
     await expect(page.getByText('2 matching posts', { exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: recent.title, exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: older.title, exact: true })).toBeVisible()
-    await period.selectOption('7')
+    await page.goto('/feedback/dashboard?q=Rolling%20range&days=7')
     await expect.poll(() => new URL(page.url()).searchParams.get('days')).toBe('7')
     await expect(page.getByText('1 matching posts', { exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: recent.title, exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: older.title, exact: true })).toHaveCount(0)
     await page.reload()
-    await expect(period).toHaveValue('7')
+    await expect(page.getByLabel('Reporting period', { exact: true })).toHaveCount(0)
     await expect(page.getByText('1 matching posts', { exact: true })).toBeVisible()
-    await period.selectOption('30')
+    await page.goto('/feedback/dashboard?q=Rolling%20range')
     await expect(page.getByText('2 matching posts', { exact: true })).toBeVisible()
   } finally {
-    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, administrator.user.id))
-    await administrator.cleanup()
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
+    await member.cleanup()
   }
 })
 
-test('dashboard preserves filters through failure and ignores a late superseded response', async ({
+test('public statistics preserves filters through failure and ignores a late superseded response', async ({
   page,
 }) => {
   const administrator = await createMember({ roles: ['administrator'] })
@@ -227,7 +268,6 @@ test('dashboard preserves filters through failure and ignores a late superseded 
       title: 'Dashboard recovery marker',
       createdAt: previousWeek(),
     })
-    await page.context().addCookies([administrator.cookie])
     await page.route('**/api/feedback/analytics?**', (route) =>
       route.fulfill({ status: 503, json: {} }),
     )

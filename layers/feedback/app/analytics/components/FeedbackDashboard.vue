@@ -44,13 +44,15 @@ const selectedSubject = computed(() =>
 const selectedBucket = computed(() =>
   props.data?.buckets.find((bucket) => bucket.start === props.filters.bucket),
 )
+const feedbackChart = computed(() => props.filters.chart === 'feedback')
+const chartLabel = computed(() => (feedbackChart.value ? 'Feedback posts' : 'Bug reports'))
 const bars = computed(
   () =>
     props.data?.buckets.map((bucket) => ({
       key: bucket.start,
       label: `${bucket.label}${bucket.partial ? ' (partial)' : ''}`,
       value: bucket.count,
-      description: `${bucket.label}: ${bucket.count} bug reports, ${range(bucket.start, bucket.end)} UTC`,
+      description: `${bucket.label}: ${bucket.count} ${chartLabel.value.toLowerCase()}, ${range(bucket.start, bucket.end)} UTC`,
     })) ?? [],
 )
 const pages = computed(() =>
@@ -102,16 +104,6 @@ function date(value: string) {
     timeZone: 'UTC',
   })
 }
-function timestamp(value: string) {
-  return new Date(value).toLocaleString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'UTC',
-  })
-}
 function range(start: string, end: string) {
   return `${date(start)} – ${date(new Date(new Date(end).getTime() - 86400000).toISOString())}`
 }
@@ -124,6 +116,7 @@ function clear(intent?: AnalyticsFilters['intent']) {
   emit('change', {
     days: props.filters.days,
     period: props.filters.period,
+    chart: props.filters.chart,
     page: 1,
     ...(intent ? { intent } : {}),
   })
@@ -133,9 +126,6 @@ function selectSubject(type: SubjectType, key: string) {
 }
 function search() {
   change({ q: query.value.trim() || undefined, subject: undefined, subjectType: undefined })
-}
-function days(event: Event) {
-  change({ days: Number((event.target as HTMLSelectElement).value) as 7 | 30, bucket: undefined })
 }
 function intent(event: Event) {
   change({
@@ -156,20 +146,9 @@ function intentLabel(value: string) {
     <div class="heading">
       <div>
         <div class="eyebrow">Community insights</div>
-        <h1>Feedback dashboard</h1>
+        <h1>Statistics</h1>
         <p>
           Understand what players are talking about, and follow the feedback behind the numbers.
-        </p>
-      </div>
-      <div class="date-control">
-        <label for="dashboard-range">Reporting period</label>
-        <select id="dashboard-range" :value="filters.days" @change="days">
-          <option :value="7">Last 7 days</option>
-          <option :value="30">Last month</option>
-        </select>
-        <p class="range-help">Rolling {{ filters.days }} days, ending now.</p>
-        <p v-if="data" class="range-summary">
-          {{ timestamp(data.range.start) }} – {{ timestamp(data.range.end) }} UTC
         </p>
       </div>
     </div>
@@ -178,7 +157,7 @@ function intentLabel(value: string) {
       <span v-if="data">Showing previously loaded figures; they may be out of date.</span>
       <Button @click="emit('retry')">Retry</Button>
     </Notice>
-    <p v-if="loading" role="status">{{ data ? 'Updating dashboard…' : 'Loading dashboard…' }}</p>
+    <p v-if="loading" role="status">{{ data ? 'Updating statistics…' : 'Loading statistics…' }}</p>
     <div v-if="!data && loading" class="skeleton" aria-hidden="true">
       <div />
       <div />
@@ -213,34 +192,52 @@ function intentLabel(value: string) {
       <section class="trend panel" aria-labelledby="trend-heading">
         <div class="section-top">
           <div>
-            <h2 id="trend-heading">Bug reports over time</h2>
-            <p>By submission date. Select a bar to explore those reports.</p>
+            <h2 id="trend-heading">{{ chartLabel }} over time</h2>
+            <p>By submission date. Select a bar to explore those posts.</p>
           </div>
-          <div class="toggle" role="group" aria-label="Chart period">
-            <Button
-              data-analytics-focus="period:week"
-              :aria-pressed="filters.period === 'week'"
-              @click="change({ period: 'week', bucket: undefined })"
-            >
-              Weekly
-            </Button>
-            <Button
-              data-analytics-focus="period:month"
-              :aria-pressed="filters.period === 'month'"
-              @click="change({ period: 'month', bucket: undefined })"
-            >
-              Monthly
-            </Button>
+          <div class="chart-controls">
+            <div class="toggle chart-content" role="group" aria-label="Chart content">
+              <Button
+                data-analytics-focus="chart:bugs"
+                :aria-pressed="!feedbackChart"
+                @click="change({ chart: 'bugs', bucket: undefined, intent: undefined })"
+              >
+                Bug Reports
+              </Button>
+              <Button
+                data-analytics-focus="chart:feedback"
+                :aria-pressed="feedbackChart"
+                @click="change({ chart: 'feedback', bucket: undefined, intent: undefined })"
+              >
+                Feedback
+              </Button>
+            </div>
+            <div class="toggle" role="group" aria-label="Chart period">
+              <Button
+                data-analytics-focus="period:week"
+                :aria-pressed="filters.period === 'week'"
+                @click="change({ period: 'week', bucket: undefined })"
+              >
+                Weekly
+              </Button>
+              <Button
+                data-analytics-focus="period:month"
+                :aria-pressed="filters.period === 'month'"
+                @click="change({ period: 'month', bucket: undefined })"
+              >
+                Monthly
+              </Button>
+            </div>
           </div>
         </div>
         <PeriodBarChart
-          label="Bug reports by period"
+          :label="`${chartLabel} by period`"
           :bars="bars"
           :selected="filters.bucket"
           @select="
             change({
               bucket: $event,
-              intent: 'broken',
+              intent: feedbackChart ? undefined : 'broken',
               q: undefined,
               subject: undefined,
               subjectType: undefined,
@@ -248,6 +245,8 @@ function intentLabel(value: string) {
           "
         />
         <p class="chart-note">
+          Last {{ filters.days }} days, ending now. Feedback includes all post types, including bug
+          reports.
           {{
             filters.period === 'month'
               ? 'Months cover only the dates within the selected range; edge months may be partial.'
@@ -387,8 +386,7 @@ function intentLabel(value: string) {
         </div>
         <div v-if="data" class="results">
           <p v-if="!data.results.posts.length" class="empty">
-            No feedback matches these filters. Try another subject, a broader search or a longer
-            period.
+            No feedback matches these filters. Try another subject or a broader search.
           </p>
           <article v-for="post in data.results.posts" :key="post.id" class="post-row">
             <slot name="post-link" :post="post">
@@ -465,20 +463,6 @@ h2 {
   letter-spacing: 1.6px;
   margin-bottom: 7px;
 }
-.date-control {
-  flex-shrink: 0;
-}
-.date-control label {
-  display: block;
-  font-size: 13px;
-  color: var(--color-text-muted);
-  margin-bottom: 4px;
-}
-.range-help,
-.range-summary {
-  font-size: 13px;
-  text-align: right;
-}
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -515,11 +499,20 @@ h2 {
   color: var(--color-text-muted);
   margin-top: 3px;
 }
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
 .toggle {
   display: flex;
 }
 .toggle button[aria-pressed='true'] {
   background: var(--color-accent);
+  color: var(--color-on-action);
+}
+.chart-content button[aria-pressed='true'] {
+  background: var(--color-action-start);
   color: var(--color-on-action);
 }
 .chart-note,
@@ -721,10 +714,6 @@ h2 {
   .heading {
     align-items: start;
     flex-direction: column;
-  }
-  .range-help,
-  .range-summary {
-    text-align: left;
   }
   .workspace {
     grid-template-columns: 1fr;

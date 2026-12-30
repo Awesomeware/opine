@@ -288,7 +288,7 @@ than during typing, so one option's name can be a prefix of another's.
 
 ## Analytics presentation
 
-The feedback dashboard separates its Nuxt route/session/request container from its storyable presentation. Generic metric summaries and accessible period bar charts belong to `layers/ui/` and use the same components in production and Storybook. Chart bars expose period labels and counts as native buttons; color and height alone never convey the data. Selected states, keyboard focus, zero values and narrow layouts remain readable. The [approved dashboard target](design/README.md#feedback-dashboard-target) defines layout; [domain rules](feedback.md#feedback-dashboard) define filters and counting.
+The feedback dashboard separates its Nuxt route/request container from its storyable presentation. Generic metric summaries and accessible period bar charts belong to `layers/ui/` and use the same components in production and Storybook. Chart bars expose period labels and counts as native buttons; color and height alone never convey the data. Selected states, keyboard focus, zero values and narrow layouts remain readable. The [approved dashboard target](design/README.md#feedback-dashboard-target) defines layout; [domain rules](feedback.md#feedback-dashboard) define filters and counting.
 
 ### Participation spaces
 

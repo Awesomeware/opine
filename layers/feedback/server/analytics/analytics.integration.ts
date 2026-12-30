@@ -281,6 +281,68 @@ test('last seven days uses exact instants and includes current-week reports', as
   assert.equal((await getFeedbackAnalytics({ ...filters, days: 30 }, now)).totals.posts, 3)
 })
 
+test('feedback and bug charts match their drilldowns and exclude nonpublic or out-of-range posts', async () => {
+  const make = await fixtures()
+  const bug = await make({ intent: 'broken' })
+  const suggestion = await make(
+    { intent: 'suggest' },
+    { createdAt: new Date('2026-11-28T13:00:00Z') },
+  )
+  const question = await make(
+    { intent: 'question' },
+    { createdAt: new Date('2026-12-01T12:00:00Z') },
+  )
+  await getDatabase()
+    .insert(feedbackReview)
+    .values({ postId: suggestion.id, label: 'needs_action' })
+  const excluded = await Promise.all([
+    make({ intent: 'broken' }, { archivedAt: now }),
+    make({ intent: 'suggest' }, { archivedAt: now }),
+    make({ gameId: 'another-game', intent: 'broken' }),
+    make({ intent: 'suggest' }, { createdAt: new Date('2026-11-05T11:59:59.999Z') }),
+    make({ intent: 'broken' }, { createdAt: now }),
+  ])
+
+  for (const days of [7, 30] as const) {
+    for (const period of ['week', 'month'] as const) {
+      const legacy = await getFeedbackAnalytics({ ...filters, days, period }, now)
+      for (const chart of ['bugs', 'feedback'] as const) {
+        const summary = await getFeedbackAnalytics({ ...filters, days, period, chart }, now)
+        const expected = chart === 'bugs' ? (days === 30 ? [bug] : []) : [suggestion, question]
+        if (chart === 'feedback' && days === 30) expected.push(bug)
+        assert.deepEqual(summary.totals, legacy.totals)
+        assert.deepEqual(summary.subjects, legacy.subjects)
+        if (chart === 'bugs') assert.deepEqual(summary.buckets, legacy.buckets)
+        assert.equal(
+          summary.buckets.reduce((sum, bucket) => sum + bucket.count, 0),
+          expected.length,
+        )
+        const actualIds: string[] = []
+        for (const bucket of summary.buckets) {
+          const matching = await getFeedbackAnalytics(
+            {
+              ...filters,
+              days,
+              period,
+              chart,
+              bucket: bucket.start,
+              ...(chart === 'bugs' ? { intent: 'broken' as const } : {}),
+            },
+            now,
+          )
+          assert.equal(matching.results.total, bucket.count)
+          actualIds.push(...matching.results.posts.map((post) => post.id))
+        }
+        assert.deepEqual(actualIds.sort(), expected.map((post) => post.id).sort())
+        assert.ok(excluded.every((post) => !JSON.stringify(summary).includes(post.id)))
+        for (const privateKey of ['needs_action', 'commentsSinceResponse', 'email', 'authorId']) {
+          assert.ok(!JSON.stringify(summary).includes(privateKey), privateKey)
+        }
+      }
+    }
+  }
+})
+
 test('edits update historical membership; literal search includes visible non-subject context without guessing subjects', async () => {
   const make = await fixtures()
   const post = await make({

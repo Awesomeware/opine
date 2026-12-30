@@ -53,7 +53,7 @@ test('chart buckets select bugs and monthly periods, with zero and error states'
 test('dashboard reflows at narrow widths', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 })
   await page.goto('/iframe.html?id=feedback-dashboard--default&viewMode=story')
-  await expect(page.getByRole('heading', { name: 'Feedback dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Statistics' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   )
@@ -78,4 +78,31 @@ test('dashboard restores focus after asynchronous filter replacement', async ({ 
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByText('Page 2 of 2')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Explore feedback' })).toBeFocused()
+})
+
+test('feedback chart switches by keyboard and clears the previous bug drilldown', async ({
+  page,
+}) => {
+  await page.goto('/iframe.html?id=feedback-dashboard--loading-interaction&viewMode=story')
+  await page
+    .getByRole('group', { name: 'Bug reports by period' })
+    .getByRole('button')
+    .first()
+    .click()
+  await expect(page.getByLabel('Feedback type')).toHaveValue('broken')
+  const feedback = page.getByRole('button', { name: 'Feedback', exact: true })
+  await feedback.focus()
+  await feedback.press('Enter')
+  await expect(feedback).toHaveAttribute('aria-pressed', 'true')
+  await expect(feedback).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Feedback posts over time' })).toBeVisible()
+  await expect(page.getByLabel('Feedback type')).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Remove selected period' })).toHaveCount(0)
+  await page
+    .getByRole('group', { name: 'Feedback posts by period' })
+    .getByRole('button')
+    .first()
+    .click()
+  await expect(page.getByLabel('Feedback type')).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Remove selected period' })).toBeVisible()
 })

@@ -48,6 +48,10 @@ test('dashboard input rejects ambiguous, repeated, malformed and obsolete filter
     { private: 'true' },
     { days: '8' },
     { period: 'year' },
+    { chart: 'all' },
+    { chart: '' },
+    { chart: ['bugs', 'feedback'] },
+    { chart: true },
     { page: '0' },
     { page: '1.5' },
     { page: '-1' },
@@ -70,6 +74,19 @@ test('dashboard input rejects ambiguous, repeated, malformed and obsolete filter
     { period: 'month', bucket: '2026-10-01' },
   ])
     assert.equal(validateAnalyticsInput(query, now).success, false, JSON.stringify(query))
+})
+
+test('statistics accepts explicit chart choices while preserving legacy filter defaults', () => {
+  for (const chart of ['bugs', 'feedback'] as const) {
+    assert.deepEqual(validateAnalyticsInput({ chart, period: 'month' }, now), {
+      success: true,
+      data: { days: 30, period: 'month', page: 1, chart },
+    })
+  }
+  assert.deepEqual(validateAnalyticsInput({ days: '7' }, now), {
+    success: true,
+    data: { days: 7, period: 'week', page: 1 },
+  })
 })
 
 test('rolling ranges cover exactly 7 or 30 days ending now and clip UTC calendar buckets', () => {

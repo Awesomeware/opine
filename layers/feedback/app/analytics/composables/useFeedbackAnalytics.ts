@@ -27,7 +27,7 @@ export function useFeedbackAnalytics() {
       data.value = null
       loading.value = false
       error.value =
-        'These dashboard filters are invalid or the selected period has expired. Clear filters to continue.'
+        'These statistics filters are invalid or the selected period has expired. Clear filters to continue.'
       return
     }
     loading.value = true
@@ -37,13 +37,10 @@ export function useFeedbackAnalytics() {
     } catch (failure) {
       if (!isCurrent()) return
       const { status } = feedbackFailure(failure)
-      if (status === 401 || status === 403) data.value = null
       error.value =
-        status === 401 || status === 403
-          ? 'Dashboard access requires a current community-manager or administrator session.'
-          : status === 400
-            ? 'These dashboard filters are invalid or the selected period has expired. Clear filters to continue.'
-            : 'Unable to load the dashboard. Please retry.'
+        status === 400
+          ? 'These statistics filters are invalid or the selected period has expired. Clear filters to continue.'
+          : 'Unable to load statistics. Please retry.'
     } finally {
       if (isCurrent()) loading.value = false
     }
