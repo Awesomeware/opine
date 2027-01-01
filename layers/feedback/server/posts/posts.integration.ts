@@ -329,11 +329,16 @@ test('search combines literal text and any selected game topics with stable pagi
   const defaults = {
     authorId: member.user.id,
     classification: classification({ topicId: 'abilities' }),
+    description: 'I cannot tell when a hit connects.',
   }
   const match = await createFeedbackPost({ ...defaults, title: '100%_clear' })
   const wildcard = await createFeedbackPost({ ...defaults, title: '100XXclear' })
   const newPost = await createFeedbackPost({ ...defaults, title: 'Different text' })
-  await createFeedbackPost({ authorId: member.user.id, title: '100%_clear in another topic' })
+  await createFeedbackPost({
+    authorId: member.user.id,
+    title: '100%_clear in another topic',
+    classification: classification({ topicId: 'general' }),
+  })
   const result = await listPosts({ q: '100%_clear', topics: ['abilities', 'items'] })
   assert.deepEqual(
     result.posts.map((post) => post.id),

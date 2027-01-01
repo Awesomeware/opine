@@ -1,9 +1,12 @@
+import { storyUrl } from '../test-input'
 import { expect, test } from '@playwright/test'
 
 test('snippets preserve separate lines without blank gaps and stop after three lines', async ({
   page,
 }) => {
-  await page.goto('/iframe.html?id=ui-snippetpresentation--multiline&viewMode=story')
+  const text =
+    'Original post: https://example.com/feedback\r\n\r\n \t\r\nCopied with attribution.\n\nThe feedback starts here.\nMore detail is available in the full post.'
+  await page.goto(storyUrl('ui-snippetpresentation--multiline', { text }))
   const snippet = page.locator('.snippet-presentation')
   await expect(snippet).toBeVisible()
   expect(await snippet.textContent()).toBe(

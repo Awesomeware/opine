@@ -1,3 +1,4 @@
+import { storyInput } from '../../../../../.storybook/test-input'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { computed, ref } from 'vue'
 import type {
@@ -100,7 +101,9 @@ export const Users: Story = {
             : sort.value === 'timeouts'
               ? 'timeoutCount'
               : 'banCount'
-        return [...users].sort((a, b) => b[field] - a[field] || a.userId.localeCompare(b.userId))
+        return [...storyInput({ users }).users].sort(
+          (a, b) => b[field] - a[field] || a.userId.localeCompare(b.userId),
+        )
       })
       return { sort, selected, rows }
     },
@@ -117,7 +120,7 @@ export const Feedback: Story = {
     components: { FeedbackModerationFeedbackTable },
     setup() {
       const selected = ref('')
-      return { feedback, selected }
+      return { feedback: storyInput({ feedback }).feedback, selected }
     },
     template: `<div style="padding: 1rem; max-width: 80rem; margin: auto">
       <FeedbackModerationFeedbackTable :feedback="feedback" :show-deleted="true" @drilldown="selected = 'History ' + $event.postId" @inspect="selected = 'Inspect ' + $event" />
@@ -128,7 +131,7 @@ export const Feedback: Story = {
 export const Events: Story = {
   render: () => ({
     components: { FeedbackModerationEventTable },
-    setup: () => ({ events }),
+    setup: () => storyInput({ events }),
     template: `<div style="padding: 1rem; max-width: 80rem; margin: auto"><FeedbackModerationEventTable :events="events" /></div>`,
   }),
 }

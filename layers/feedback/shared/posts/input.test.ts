@@ -9,14 +9,15 @@ const input = {
     intent: 'experience',
     details: {},
   },
-  title: ' A better map ',
-  description: ' I get lost. ',
+  title: 'Title',
+  description: 'Feedback',
 }
 
 test('feedback input normalizes required content and rejects malformed or forged fields', () => {
-  assert.deepEqual(validatePostInput(input), {
+  const content = { ...input, title: ' A better map ', description: ' I get lost. ' }
+  assert.deepEqual(validatePostInput(content), {
     success: true,
-    data: { ...input, title: 'A better map', description: 'I get lost.' },
+    data: { ...content, title: 'A better map', description: 'I get lost.' },
   })
   for (const value of [
     null,

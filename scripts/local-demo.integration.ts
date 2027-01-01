@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm'
 import { createAuth } from '../layers/auth/server/auth.ts'
 import { getAccess } from '../layers/auth/server/access.ts'
 import { setUserRole } from '../layers/auth/server/roles.ts'
-import { session } from '../layers/auth/server/schema.ts'
+import { session, user, userRole } from '../layers/auth/server/schema.ts'
 import { feedbackPost } from '../layers/feedback/server/schema.ts'
 import { seedExampleData } from '../layers/feedback/server/example-data.ts'
 import { closeDatabase, getDatabase } from '../server/db/index.ts'
@@ -21,7 +21,11 @@ after(closeDatabase)
 afterEach(() => resetDatabase(databaseName))
 
 test('demo confirmation creates genuine scoped sessions, rejects cross-origin POSTs and consumes links', async (t) => {
-  await seedExampleData()
+  const manager = { id: 'opine-example-morgan', name: 'Manager', email: 'manager@example.test' }
+  const member = { id: 'opine-example-alex', name: 'Member', email: 'member@example.test' }
+  const database = getDatabase()
+  await database.insert(user).values([manager, member])
+  await database.insert(userRole).values({ userId: manager.id, role: 'community-manager' })
   const login = await startLocalDemoLogin()
   t.after(() => new Promise<void>((resolve) => login.server.close(() => resolve())))
   assert.ok(login.managerUrl)
@@ -40,8 +44,8 @@ test('demo confirmation creates genuine scoped sessions, rejects cross-origin PO
   assert.equal((await getDatabase().select().from(session)).length, 0)
 
   for (const [url, id, roles, path] of [
-    [login.managerUrl, 'opine-example-morgan', ['member', 'community-manager'], '/feedback/review'],
-    [login.memberUrl, 'opine-example-alex', ['member'], '/feedback'],
+    [login.managerUrl, manager.id, ['member', 'community-manager'], '/feedback/review'],
+    [login.memberUrl, member.id, ['member'], '/feedback'],
   ] as const) {
     const response = await fetch(url, {
       method: 'POST',
@@ -59,7 +63,7 @@ test('demo confirmation creates genuine scoped sessions, rejects cross-origin PO
     assert.deepEqual(access?.roles, roles)
     const [stored] = await getDatabase().select().from(session).where(eq(session.userId, id))
     assert.ok(stored!.expiresAt.getTime() <= Date.now() + 2 * 60 * 60 * 1000)
-    if (id === 'opine-example-morgan') {
+    if (id === manager.id) {
       await getDatabase()
         .update(session)
         .set({ expiresAt: new Date(Date.now() - 1000) })
@@ -100,11 +104,15 @@ test('demo confirmation creates genuine scoped sessions, rejects cross-origin PO
 })
 
 test('demo login preserves revoked roles and expires unused links', async (t) => {
-  await seedExampleData()
+  const manager = { id: 'opine-example-morgan', name: 'Manager', email: 'manager@example.test' }
+  const member = { id: 'opine-example-alex', name: 'Member', email: 'member@example.test' }
+  const database = getDatabase()
+  await database.insert(user).values([manager, member])
+  await database.insert(userRole).values({ userId: manager.id, role: 'community-manager' })
   const login = await startLocalDemoLogin()
   t.after(() => new Promise<void>((resolve) => login.server.close(() => resolve())))
   assert.ok(login.managerUrl)
-  await setUserRole('opine-example-morgan', 'community-manager', false, null)
+  await setUserRole(manager.id, 'community-manager', false, null)
   const revoked = await fetch(login.managerUrl, {
     method: 'POST',
     headers: { origin: new URL(login.managerUrl).origin },
@@ -165,7 +173,8 @@ test('local seed CLI adds scenarios, issues a working login and shuts down clean
       .getSetCookie()
       .map((value) => value.split(';')[0])
       .join('; ')
-    assert.equal((await getAccess(new Headers({ cookie })))?.user.id, 'opine-example-morgan')
+    const access = await getAccess(new Headers({ cookie }))
+    assert.ok(access?.roles.includes('community-manager'))
   } finally {
     child.kill('SIGINT')
     const [code] = await closed

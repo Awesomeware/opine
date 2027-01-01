@@ -5,16 +5,31 @@ import { classification } from './fixtures.ts'
 import { feedbackPost } from '../server/schema.ts'
 import { closeDatabase, getDatabase } from '../../../server/db/index.ts'
 import { createMember } from '../../auth/tests/fixtures.ts'
-import { persistenceContent as content, savePersistenceFixture } from './persistence-fixture.ts'
+import { savePersistenceFixture, type PersistenceFixture } from './persistence-fixture.ts'
 
 test.afterAll(closeDatabase)
 
 test('prepare explicit persistence state before database and application restart', async ({
   request,
 }) => {
+  const content: PersistenceFixture['content'] = {
+    title: 'Persistent feedback proposal',
+    description: 'Keep combat indicators visible.',
+    comment: 'A concrete example of the problem.',
+    editedComment: 'A clearer example of the problem.',
+    firstResponse: 'We acknowledge the issue.',
+    latestResponse: 'We are collecting examples.',
+    topicName: 'Classes, builds, spells and abilities',
+    authorName: 'Persistence author',
+    classification: classification({
+      topicId: 'abilities',
+      intent: 'broken',
+      details: { names: ['Persistent unknown spell'], classes: 'Druid' },
+    }),
+  }
   const author = await createMember({
     seed: `${test.info().title}:author`,
-    name: 'Persistence author',
+    name: content.authorName,
   })
   const follower = await createMember({
     seed: `${test.info().title}:follower`,
@@ -43,14 +58,7 @@ test('prepare explicit persistence state before database and application restart
       data: {
         title: 'Initial proposal',
         description: content.description,
-        classification: classification({
-          topicId: 'abilities',
-          intent: 'broken',
-          details: {
-            names: ['Persistent unknown spell'],
-            classes: 'Druid',
-          },
-        }),
+        classification: content.classification,
       },
     }),
     201,
@@ -63,14 +71,7 @@ test('prepare explicit persistence state before database and application restart
       data: {
         title: content.title,
         description: content.description,
-        classification: classification({
-          topicId: 'abilities',
-          intent: 'broken',
-          details: {
-            names: ['Persistent unknown spell'],
-            classes: 'Druid',
-          },
-        }),
+        classification: content.classification,
       },
     }),
   )
@@ -187,7 +188,19 @@ test('prepare explicit persistence state before database and application restart
   )
   expect(savedEvents).toHaveLength(2)
 
+  // Expected state follows the operations above: one edited Discussion comment,
+  // one agreement, two responses for the author, and one read notification for
+  // the follower who unfollowed before the second response. Carry this through
+  // restart rather than reconstructing expectations from post-restart reads.
   await savePersistenceFixture({
+    content,
+    expected: {
+      agreeCount: 1,
+      comments: [{ body: content.editedComment, type: 'discussion' }],
+      review: { label: 'resolved', commentsSinceResponse: 0 },
+      authorUnreadCount: 2,
+      followerInbox: { unreadCount: 0, notificationCount: 1 },
+    },
     postPublicId: post.publicId,
     lockedPostPublicId: lockedPost.publicId,
     archivedPostPublicId: archivedPost.publicId,

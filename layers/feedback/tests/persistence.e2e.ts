@@ -5,11 +5,7 @@ import { closeDatabase, getDatabase } from '../../../server/db/index.ts'
 import { eventLog } from '../../../server/events/schema.ts'
 import { rateLimit } from '../../auth/server/schema.ts'
 import { feedbackComment, feedbackPost } from '../server/schema.ts'
-import {
-  persistenceContent as content,
-  readPersistenceFixture,
-  cleanPersistenceFixture,
-} from './persistence-fixture.ts'
+import { readPersistenceFixture, cleanPersistenceFixture } from './persistence-fixture.ts'
 
 test.afterAll(closeDatabase)
 
@@ -18,6 +14,7 @@ test('content, sessions, cooldown, outcomes, topics, inbox, and moderation survi
   request,
 }) => {
   const saved = await readPersistenceFixture()
+  const { content, expected } = saved
   // Earlier browser tests share this loopback address and can exhaust its auth
   // request budget. Isolate that incidental traffic while retaining the saved
   // sessions, content and row-based feedback creation cooldown across restart.
@@ -36,7 +33,9 @@ test('content, sessions, cooldown, outcomes, topics, inbox, and moderation survi
     )
     await expect(page.locator(`#comment-${saved.commentPublicId}`)).toContainText('Edited')
     await expect(page.locator('.classification').getByText(content.topicName)).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Agree 1$/ })).toBeDisabled()
+    await expect(
+      page.getByRole('button', { name: `Agree ${expected.agreeCount}`, exact: true }),
+    ).toBeDisabled()
     await expect(
       page.getByRole('button', { name: 'Sign in with Discord', exact: true }),
     ).toBeVisible()
@@ -46,16 +45,7 @@ test('content, sessions, cooldown, outcomes, topics, inbox, and moderation survi
     const post = (await postResponse.json()).post
     expect(post).not.toHaveProperty('version')
     expect(post.editedAt).toBeTruthy()
-    expect(post.classification).toEqual(
-      classification({
-        topicId: 'abilities',
-        intent: 'broken',
-        details: {
-          names: ['Persistent unknown spell'],
-          classes: 'Druid',
-        },
-      }),
-    )
+    expect(post.classification).toEqual(content.classification)
 
     const limited = await request.post('/api/feedback/posts', {
       headers: { ...headers(saved.authorCookie), origin: process.env.BETTER_AUTH_URL! },
@@ -72,16 +62,14 @@ test('content, sessions, cooldown, outcomes, topics, inbox, and moderation survi
       .select()
       .from(feedbackComment)
       .where(eq(feedbackComment.postId, saved.postId))
-    expect(comments).toHaveLength(1)
-    expect(comments[0]).toMatchObject({ body: content.editedComment, type: 'discussion' })
+    expect(comments.map(({ body, type }) => ({ body, type }))).toEqual(expected.comments)
 
     await page.context().addCookies([saved.authorCookie])
     await page.reload()
-    await expect(page.getByText('Signed in as Persistence author')).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Agree 1$/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    await expect(page.getByText(`Signed in as ${content.authorName}`)).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: `Agree ${expected.agreeCount}`, exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
 
     const outcome = await (
@@ -94,7 +82,7 @@ test('content, sessions, cooldown, outcomes, topics, inbox, and moderation survi
     const review = await (
       await request.get(`${base}/review`, { headers: headers(saved.managerCookie) })
     ).json()
-    expect(review).toEqual({ label: 'resolved', commentsSinceResponse: 0 })
+    expect(review).toEqual(expected.review)
     expect(outcome).not.toHaveProperty('version')
     await page.goto(
       `/feedback/${saved.postPublicId}?contribution=context&response=${saved.firstResponsePublicId}`,
@@ -108,7 +96,7 @@ test('content, sessions, cooldown, outcomes, topics, inbox, and moderation survi
     const authorInbox = await (
       await request.get('/api/feedback/notifications', { headers: headers(saved.authorCookie) })
     ).json()
-    expect(authorInbox.unreadCount).toBe(2)
+    expect(authorInbox.unreadCount).toBe(expected.authorUnreadCount)
 
     await page.context().addCookies([saved.followerCookie])
     await page.reload()
@@ -117,8 +105,8 @@ test('content, sessions, cooldown, outcomes, topics, inbox, and moderation survi
     const followerInbox = await (
       await request.get('/api/feedback/notifications', { headers: headers(saved.followerCookie) })
     ).json()
-    expect(followerInbox.unreadCount).toBe(0)
-    expect(followerInbox.notifications).toHaveLength(1)
+    expect(followerInbox.unreadCount).toBe(expected.followerInbox.unreadCount)
+    expect(followerInbox.notifications).toHaveLength(expected.followerInbox.notificationCount)
     expect(followerInbox.notifications[0].id).toBe(saved.notificationId)
     expect(followerInbox.notifications[0].readAt).toBeTruthy()
 
@@ -158,7 +146,7 @@ test('content, sessions, cooldown, outcomes, topics, inbox, and moderation survi
           saved.moderationEvents.map((event) => event.id),
         ),
       )
-    expect(events).toHaveLength(2)
+    expect(events).toHaveLength(saved.moderationEvents.length)
     expect(events).toEqual(expect.arrayContaining(saved.moderationEvents))
   } finally {
     await cleanPersistenceFixture(saved)

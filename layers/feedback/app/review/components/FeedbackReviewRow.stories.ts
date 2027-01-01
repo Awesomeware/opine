@@ -1,3 +1,4 @@
+import { storyInput } from '../../../../../.storybook/test-input'
 import { ref } from 'vue'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import type { ReviewLabel } from '../../../shared/review/private-contracts'
@@ -7,6 +8,11 @@ import FeedbackReviewRow from './FeedbackReviewRow.vue'
 const meta = {
   title: 'Feedback/ReviewRow',
   component: FeedbackReviewRow,
+  render: (args) => ({
+    components: { FeedbackReviewRow },
+    setup: () => ({ args: { ...args, post: { ...args.post, ...storyInput({ post: {} }).post } } }),
+    template: '<FeedbackReviewRow v-bind="args" />',
+  }),
   args: {
     selected: false,
     disabled: false,

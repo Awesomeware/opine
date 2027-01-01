@@ -20,10 +20,9 @@ afterEach(async () => {
   await getDatabase().delete(user)
 })
 
-const now = new Date('2026-12-05T12:00:00Z')
 const filters = defaultAnalyticsFilters
 
-async function fixtures() {
+async function fixtures(createdAt: Date) {
   const member = await createMember({ seed: 'analytics:fixture:member' })
   return async (
     selected: Partial<FeedbackClassification>,
@@ -34,13 +33,14 @@ async function fixtures() {
       title: 'Feedback about the game',
       description: 'Public feedback details.',
       classification: classification(selected),
-      createdAt: new Date('2026-11-15T12:00:00Z'),
+      createdAt,
       ...options,
     })
 }
 
 test('named subjects use explicit fields, normalized distinct posts and the same drilldown predicate', async () => {
-  const make = await fixtures()
+  const now = new Date('2026-12-05T12:00:00Z')
+  const make = await fixtures(new Date('2026-11-15T12:00:00Z'))
   const ability = await make(
     {
       topicId: 'abilities',
@@ -137,7 +137,8 @@ test('named subjects use explicit fields, normalized distinct posts and the same
 })
 
 test('all configured groups split punctuation without splitting whitespace or counting duplicate names twice', async () => {
-  const make = await fixtures()
+  const now = new Date('2026-12-05T12:00:00Z')
+  const make = await fixtures(new Date('2026-11-15T12:00:00Z'))
   const post = await make({
     topicId: 'abilities',
     intent: 'broken',
@@ -182,7 +183,8 @@ test('all configured groups split punctuation without splitting whitespace or co
 })
 
 test('UTC range boundaries, monthly clipping, zero buckets and pagination stay count-consistent', async () => {
-  const make = await fixtures()
+  const now = new Date('2026-12-05T12:00:00Z')
+  const make = await fixtures(new Date('2026-11-15T12:00:00Z'))
   for (const date of [
     '2026-11-05T11:59:59.999Z',
     '2026-12-05T12:00:00Z',
@@ -248,7 +250,8 @@ test('UTC range boundaries, monthly clipping, zero buckets and pagination stay c
 })
 
 test('last seven days uses exact instants and includes current-week reports', async () => {
-  const make = await fixtures()
+  const now = new Date('2026-12-05T12:00:00Z')
+  const make = await fixtures(new Date('2026-11-15T12:00:00Z'))
   for (const date of [
     '2026-11-28T11:59:59.999Z',
     '2026-11-28T12:00:00Z',
@@ -282,8 +285,9 @@ test('last seven days uses exact instants and includes current-week reports', as
 })
 
 test('feedback and bug charts match their drilldowns and exclude nonpublic or out-of-range posts', async () => {
-  const make = await fixtures()
-  const bug = await make({ intent: 'broken' })
+  const now = new Date('2026-12-05T12:00:00Z')
+  const make = await fixtures(new Date('2026-11-15T12:00:00Z'))
+  const bug = await make({ intent: 'broken' }, { createdAt: new Date('2026-11-15T12:00:00Z') })
   const suggestion = await make(
     { intent: 'suggest' },
     { createdAt: new Date('2026-11-28T13:00:00Z') },
@@ -344,7 +348,8 @@ test('feedback and bug charts match their drilldowns and exclude nonpublic or ou
 })
 
 test('edits update historical membership; literal search includes visible non-subject context without guessing subjects', async () => {
-  const make = await fixtures()
+  const now = new Date('2026-12-05T12:00:00Z')
+  const make = await fixtures(new Date('2026-11-15T12:00:00Z'))
   const post = await make({
     topicId: 'communication',
     intent: 'broken',

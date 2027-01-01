@@ -65,7 +65,7 @@ test('comment ownership keeps contributions when an account is deleted and proje
   const output = await getComment(post.id, comment.id, commenter.user.id)
   assert.ok(output)
   assert.equal(output.canEdit, true)
-  assert.deepEqual(output.author, { name: 'Comment author' })
+  assert.deepEqual(output.author, { name: commenter.user.name })
   const serialized = JSON.stringify(output)
   for (const privateValue of [commenter.user.email, commenter.user.id, commenter.session.token])
     assert.ok(!serialized.includes(privateValue))

@@ -1,3 +1,4 @@
+import { storyInput } from '../../../../../.storybook/test-input'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import PostMetadataPreview from './PostMetadataPreview.vue'
 import type { FeedbackPostSummary } from '../../../shared/posts/contracts'
@@ -72,7 +73,10 @@ const meta = {
   parameters: { layout: 'padded' },
   render: (args) => ({
     components: { PostMetadataPreview },
-    setup: () => ({ args, posts }),
+    setup: () => ({
+      args,
+      posts: storyInput({ posts }).posts.map((post) => ({ ...base, ...post })),
+    }),
     template:
       '<div style="max-width: 1060px"><PostMetadataPreview v-for="post in posts" :key="post.id" :post="post" :variant="args.variant" /></div>',
   }),

@@ -1,3 +1,4 @@
+import { storyInput } from '../../../../.storybook/test-input'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 import OptionInput from './OptionInput.vue'
@@ -22,6 +23,7 @@ const meta = {
   render: (args) => ({
     components: { OptionInput },
     setup() {
+      args = storyInput(args)
       const entries = ref([...args.modelValue])
       const pending = ref(false)
       const invalid = ref(false)

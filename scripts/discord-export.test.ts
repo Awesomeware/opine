@@ -397,6 +397,7 @@ test('reader stops on denied access and malformed JSON without revealing respons
 })
 
 test('forum export checkpoints incomplete progress and only collects available opening posts', async () => {
+  const openingText = 'Improve the map'
   const posts = [thread(start), thread(start + 1)]
   const checkpoints: Awaited<ReturnType<typeof exportForum>>[] = []
   const result = await exportForum(
@@ -405,7 +406,7 @@ test('forum export checkpoints incomplete progress and only collects available o
       if (path.includes('/threads/search?'))
         return { threads: path.includes('archived=false') ? posts : [], has_more: false }
       if (path === `/channels/${posts[0]!.id}/messages?around=${posts[0]!.id}&limit=1`)
-        return [message(posts[0]!)]
+        return [message(posts[0]!, openingText)]
       if (path === `/channels/${posts[1]!.id}/messages?around=${posts[1]!.id}&limit=1`)
         return [message(thread(start + 2), 'reply must not export')]
       assert.fail(`Unexpected request: ${path}`)
@@ -424,13 +425,14 @@ test('forum export checkpoints incomplete progress and only collects available o
     unavailableOpeningPosts: 1,
   })
   assert.equal(result.posts.length, 1)
-  assert.equal(result.posts[0]!.description, 'Improve the map')
+  assert.equal(result.posts[0]!.description, openingText)
   assert.ok(checkpoints.slice(0, -1).some((data) => data.posts.length > 0))
   assert.ok(checkpoints.slice(0, -1).every((data) => !data.complete))
   assert.deepEqual(checkpoints.at(-1), result)
 })
 
 test('forum export reuses exact opening messages in listings without extra message requests', async () => {
+  const openingText = 'Improve the map'
   const post = thread()
   const result = await exportForum(
     async (path) => {
@@ -438,7 +440,7 @@ test('forum export reuses exact opening messages in listings without extra messa
       if (path.includes('/threads/search?')) {
         return {
           threads: path.includes('archived=false') ? [post] : [],
-          first_messages: [message(thread(start + 1), 'reply'), message(post)],
+          first_messages: [message(thread(start + 1), 'reply'), message(post, openingText)],
           has_more: false,
         }
       }
@@ -449,7 +451,7 @@ test('forum export reuses exact opening messages in listings without extra messa
     end,
     async () => {},
   )
-  assert.equal(result.posts[0]!.description, 'Improve the map')
+  assert.equal(result.posts[0]!.description, openingText)
   assert.equal(result.complete, true)
 })
 

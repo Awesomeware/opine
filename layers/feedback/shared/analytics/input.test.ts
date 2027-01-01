@@ -4,9 +4,8 @@ import { validateAnalyticsInput, normalizeSubject } from './input.ts'
 import { analyticsPeriods } from './periods.ts'
 import { selectedGame, getTopic } from '../games/index.ts'
 
-const now = new Date('2026-12-05T23:59:59Z')
-
 test('dashboard input defaults and exact subjects are normalized without interpreting text search', () => {
+  const now = new Date('2026-12-05T23:59:59Z')
   assert.deepEqual(validateAnalyticsInput({}, now), {
     success: true,
     data: { days: 30, period: 'week', page: 1 },
@@ -43,6 +42,7 @@ test('dashboard input defaults and exact subjects are normalized without interpr
 })
 
 test('dashboard input rejects ambiguous, repeated, malformed and obsolete filters', () => {
+  const now = new Date('2026-12-05T23:59:59Z')
   for (const query of [
     null,
     [],
@@ -79,6 +79,7 @@ test('dashboard input rejects ambiguous, repeated, malformed and obsolete filter
 })
 
 test('statistics accepts explicit chart choices while preserving legacy filter defaults', () => {
+  const now = new Date('2026-12-05T23:59:59Z')
   for (const chart of ['bugs', 'feedback'] as const) {
     assert.deepEqual(validateAnalyticsInput({ chart, period: 'month' }, now), {
       success: true,
@@ -141,6 +142,7 @@ test('UTC calendar boundaries remain whole across year and leap-day transitions'
 })
 
 test('dashboard subjects accept choices from their configured subject group', () => {
+  const now = new Date('2026-12-05T23:59:59Z')
   for (const group of selectedGame.subjectGroups) {
     for (const source of group.sources) {
       const field = getTopic(source.topicId)!.fields.find((field) => field.key === source.field)!

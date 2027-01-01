@@ -14,10 +14,11 @@ const field: ChoiceField = {
 }
 
 test('choice parsing is generic and preserves unknown legacy values for explicit correction', () => {
-  assert.deepEqual(choiceValues(' red; BLUE / red - retired ', field), ['Red', 'Blue', 'retired'])
-  assert.deepEqual(choiceValues(undefined, field), [])
-  assert.deepEqual(choiceValues(['RED', 'retired'], field), ['Red', 'retired'])
-  assert.equal(serializeChoices(['Red', 'Blue'], field), 'Red / Blue')
+  const colors = { ...field, options: ['Red', 'Blue', 'Green'] }
+  assert.deepEqual(choiceValues(' red; BLUE / red - retired ', colors), ['Red', 'Blue', 'retired'])
+  assert.deepEqual(choiceValues(undefined, colors), [])
+  assert.deepEqual(choiceValues(['RED', 'retired'], colors), ['Red', 'retired'])
+  assert.equal(serializeChoices(['Red', 'Blue'], colors), 'Red / Blue')
 })
 
 test('single choices retain their value without splitting delimiters', () => {

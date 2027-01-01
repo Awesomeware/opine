@@ -2,9 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runSuites } from './run-suites.ts'
 
-const suites = ['first', 'second', 'third'].map((name) => ({ name, files: [`${name}.ts`] }))
-
 test('runs suites in parallel up to the limit, exactly once each', async () => {
+  const suites = ['first', 'second', 'third'].map((name) => ({ name, files: [`${name}.ts`] }))
   const release = Promise.withResolvers<void>()
   const thirdStarted = Promise.withResolvers<void>()
   const started: string[] = []
@@ -30,6 +29,7 @@ test('runs suites in parallel up to the limit, exactly once each', async () => {
 })
 
 test('collects failures while finishing remaining suites and waiting for active cleanup', async () => {
+  const suites = ['first', 'second', 'third'].map((name) => ({ name, files: [`${name}.ts`] }))
   const cleanup = Promise.withResolvers<void>()
   const thirdStarted = Promise.withResolvers<void>()
   const started: string[] = []
@@ -69,7 +69,7 @@ test('rejects invalid concurrency before starting any suite', async () => {
   let calls = 0
   for (const concurrency of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
     await assert.rejects(
-      runSuites(suites, concurrency, async () => {
+      runSuites([{ name: 'unused', files: [] }], concurrency, async () => {
         calls++
       }),
       /positive integer/,

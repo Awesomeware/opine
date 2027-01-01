@@ -1,11 +1,14 @@
+import { storyUrl } from '../test-input'
 import { expect, test } from '@playwright/test'
 
-const story = (name: string) => `/iframe.html?id=ui-optioninput--${name}&viewMode=story`
+const story = (name: string, input: object) => storyUrl(`ui-optioninput--${name}`, input)
 
 test('single choice commits canonical exact text, replaces and removes with focus', async ({
   page,
 }) => {
-  await page.goto(story('single'))
+  await page.goto(
+    story('single', { options: ['Library', 'Library Annex', 'Museum'], modelValue: [] }),
+  )
   const input = page.getByRole('combobox', { name: 'Destination', exact: true })
   await input.fill(' library ')
   await expect(page.getByTestId('pending')).toHaveText('Pending: true')
@@ -24,7 +27,14 @@ test('single choice commits canonical exact text, replaces and removes with focu
 })
 
 test('multiple choice navigates, prevents duplicates and enforces the limit', async ({ page }) => {
-  await page.goto(story('multiple'))
+  await page.goto(
+    story('multiple', {
+      options: ['Library', 'Library Annex', 'Park', 'Zoo', 'library'],
+      modelValue: [],
+      multiple: true,
+      limit: 2,
+    }),
+  )
   const input = page.getByRole('combobox')
   await input.focus()
   await expect(page.getByRole('option', { name: 'Library', exact: true })).toHaveCount(1)
@@ -57,7 +67,9 @@ test('multiple choice navigates, prevents duplicates and enforces the limit', as
 test('unknown and partial text stay pending, escape dismisses, blur commits exact only', async ({
   page,
 }) => {
-  await page.goto(story('single'))
+  await page.goto(
+    story('single', { options: ['Library', 'Library Annex', 'Museum'], modelValue: [] }),
+  )
   const input = page.getByRole('combobox')
   await input.fill('Unknown destination')
   await input.press('Enter')
@@ -84,7 +96,14 @@ test('unknown and partial text stay pending, escape dismisses, blur commits exac
 })
 
 test('IME composition does not commit or remove selections', async ({ page }) => {
-  await page.goto(story('multiple'))
+  await page.goto(
+    story('multiple', {
+      options: ['Library', 'Library Annex', 'Park', 'Zoo', 'library'],
+      modelValue: [],
+      multiple: true,
+      limit: 2,
+    }),
+  )
   const input = page.getByRole('combobox')
   await input.fill('Library')
   await input.dispatchEvent('compositionstart')
@@ -102,38 +121,63 @@ test('IME composition does not commit or remove selections', async ({ page }) =>
 test('legacy and over-limit values remain visible and invalid until corrected', async ({
   page,
 }) => {
-  await page.goto(story('legacy'))
+  await page.goto(
+    story('legacy', {
+      options: ['Museum'],
+      modelValue: ['Old destination', 'Museum'],
+      multiple: true,
+    }),
+  )
   await expect(page.getByText('Old destination (unavailable)', { exact: true })).toBeVisible()
   await expect(page.getByTestId('invalid')).toHaveText('Invalid: true')
   await expect(page.getByTestId('pending')).toHaveText('Pending: false')
   await page.getByRole('button', { name: 'Remove Old destination' }).click()
   await expect(page.getByTestId('invalid')).toHaveText('Invalid: false')
   await expect(page.getByRole('combobox')).toBeFocused()
-  await page.goto(story('over-limit'))
+  await page.goto(
+    story('over-limit', {
+      options: ['Library', 'Museum'],
+      modelValue: ['Library', 'Museum'],
+      multiple: true,
+      limit: 1,
+    }),
+  )
   await expect(page.getByTestId('invalid')).toHaveText('Invalid: true')
   await page.getByRole('button', { name: 'Remove Museum' }).click()
   await expect(page.getByTestId('invalid')).toHaveText('Invalid: false')
 })
 
 test('disabled, empty and narrow controls remain usable without overflow', async ({ page }) => {
-  await page.goto(story('disabled'))
+  await page.goto(
+    story('disabled', { options: ['Museum'], modelValue: ['Museum'], disabled: true }),
+  )
   await expect(page.getByRole('combobox')).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Remove Museum' })).toBeDisabled()
   await page.getByRole('combobox').dispatchEvent('keydown', { key: 'Backspace' })
   await expect(page.getByTestId('selection')).toHaveText('["Museum"]')
-  await page.goto(story('empty'))
+  await page.goto(story('empty', { options: [], modelValue: [] }))
   await page.getByRole('combobox').fill('Nothing')
   await expect(page.getByText('No matching options.')).toBeVisible()
   await page.getByRole('combobox').press('Enter')
   await expect(page.getByTestId('selection')).toHaveText('[]')
   await page.setViewportSize({ width: 320, height: 800 })
-  await page.goto(story('narrow'))
+  await page.goto(
+    story('narrow', {
+      options: ['The long riverside walking route and nature reserve'],
+      modelValue: ['The long riverside walking route and nature reserve'],
+    }),
+  )
   await expect(page.getByRole('button', { name: /Remove The long/ })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
 test('arrow navigation scrolls the active option into view', async ({ page }) => {
-  await page.goto(story('scrollable'))
+  await page.goto(
+    story('scrollable', {
+      options: Array.from({ length: 30 }, (_, index) => `Destination ${index + 1}`),
+      modelValue: [],
+    }),
+  )
   const input = page.getByRole('combobox')
   await input.focus()
   await input.press('ArrowUp')
@@ -149,7 +193,9 @@ test('arrow navigation scrolls the active option into view', async ({ page }) =>
 test('suggestions do not move surrounding controls or swallow an outside click', async ({
   page,
 }) => {
-  await page.goto(story('single'))
+  await page.goto(
+    story('single', { options: ['Library', 'Library Annex', 'Museum'], modelValue: [] }),
+  )
   const input = page.getByRole('combobox')
   const previous = page.getByRole('checkbox', { name: 'Previous control' })
   const next = page.getByRole('button', { name: 'Next control' })
@@ -168,7 +214,9 @@ test('suggestions do not move surrounding controls or swallow an outside click',
 })
 
 test('removing a chip keeps exact pending text uncommitted', async ({ page }) => {
-  await page.goto(story('single'))
+  await page.goto(
+    story('single', { options: ['Library', 'Library Annex', 'Museum'], modelValue: [] }),
+  )
   const input = page.getByRole('combobox')
   await input.fill('Museum')
   await input.press('Enter')
@@ -186,7 +234,14 @@ test('Enter chooses the first visible match unless arrow navigation selects anot
   page,
 }) => {
   for (const mode of ['single', 'multiple']) {
-    await page.goto(story(mode))
+    await page.goto(
+      story(mode, {
+        options: ['Library', 'Library Annex', 'Museum'],
+        modelValue: [],
+        multiple: mode === 'multiple',
+        limit: 2,
+      }),
+    )
     const input = page.getByRole('combobox')
     await input.pressSequentially('li')
     await expect(page.getByRole('option').first()).toHaveText('Library')

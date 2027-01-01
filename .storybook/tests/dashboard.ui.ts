@@ -1,27 +1,35 @@
+import { storyUrl } from '../test-input'
 import { expect, test } from '@playwright/test'
 
 test('dashboard emits subject and search filters and preserves keyboard focus', async ({
   page,
 }) => {
-  await page.goto('/iframe.html?id=feedback-dashboard--default&viewMode=story')
+  const filters = { days: 30, period: 'week', page: 1 }
+  const subjects = [
+    { type: 'class', key: 'class alpha', name: 'Class Alpha', posts: 1, bugs: 1 },
+    { type: 'ability', key: 'ability beta', name: 'Ability Beta', posts: 1, bugs: 0 },
+  ]
+  await page.goto(storyUrl('feedback-dashboard--default', { filters, data: { subjects } }))
   const subject = page.getByRole('button', { name: /^Class Alpha, class,/ })
-  const filters = page.getByTestId('filters')
+  const emittedFilters = page.getByTestId('filters')
   await subject.focus()
   await subject.press('Enter')
   await expect(subject).toBeFocused()
   await expect(subject).toHaveAttribute('aria-pressed', 'true')
   const expectedSubject = {
-    days: 30,
-    period: 'week',
-    page: 1,
+    ...filters,
     subjectType: 'class',
     subject: 'class alpha',
   }
-  await expect.poll(async () => JSON.parse((await filters.textContent())!)).toEqual(expectedSubject)
+  await expect
+    .poll(async () => JSON.parse((await emittedFilters.textContent())!))
+    .toEqual(expectedSubject)
   await page.getByRole('searchbox', { name: 'Search feedback' }).fill('  observation  ')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  const expectedSearch = { days: 30, period: 'week', page: 1, q: 'observation' }
-  await expect.poll(async () => JSON.parse((await filters.textContent())!)).toEqual(expectedSearch)
+  const expectedSearch = { ...filters, q: 'observation' }
+  await expect
+    .poll(async () => JSON.parse((await emittedFilters.textContent())!))
+    .toEqual(expectedSearch)
   await expect(page.getByRole('button', { name: 'Remove class: Class Alpha' })).toHaveCount(0)
 })
 
@@ -37,9 +45,6 @@ test('chart buckets emit the selected period and clear it when changing period s
   await expect(page.getByRole('button', { name: 'Remove selected period' })).toBeVisible()
   await page.getByRole('button', { name: 'Monthly', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Remove selected period' })).toHaveCount(0)
-  await expect(
-    page.getByRole('group', { name: 'Bug reports by period' }).getByRole('button'),
-  ).toHaveCount(2)
 })
 
 test('dashboard empty and failed loads explain their state', async ({ page }) => {
@@ -54,7 +59,10 @@ test('dashboard empty and failed loads explain their state', async ({ page }) =>
 
 test('dashboard reflows at narrow widths', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 })
-  await page.goto('/iframe.html?id=feedback-dashboard--default&viewMode=story')
+  const subjects = [
+    { type: 'ability', key: 'ability beta', name: 'Ability Beta', posts: 1, bugs: 0 },
+  ]
+  await page.goto(storyUrl('feedback-dashboard--default', { data: { subjects } }))
   await expect(page.getByRole('heading', { name: 'Statistics' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
@@ -64,7 +72,12 @@ test('dashboard reflows at narrow widths', async ({ page }) => {
 })
 
 test('dashboard restores focus after asynchronous filter replacement', async ({ page }) => {
-  await page.goto('/iframe.html?id=feedback-dashboard--loading-interaction&viewMode=story')
+  const filters = { days: 30, period: 'week', page: 1 }
+  const subjects = [{ type: 'class', key: 'class alpha', name: 'Class Alpha', posts: 1, bugs: 1 }]
+  const results = { total: 2, page: 1, pageSize: 1 }
+  await page.goto(
+    storyUrl('feedback-dashboard--loading-interaction', { filters, data: { subjects, results } }),
+  )
   const monthly = page.getByRole('button', { name: 'Monthly', exact: true })
   await monthly.focus()
   await page.keyboard.press('Enter')

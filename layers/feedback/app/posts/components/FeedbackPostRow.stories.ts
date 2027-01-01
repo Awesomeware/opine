@@ -1,3 +1,4 @@
+import { storyInput } from '../../../../../.storybook/test-input'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import FeedbackPostRow from './FeedbackPostRow.vue'
 import FeedbackReviewLabel from '../../review/components/FeedbackReviewLabel.vue'
@@ -5,6 +6,11 @@ import FeedbackReviewLabel from '../../review/components/FeedbackReviewLabel.vue
 const meta = {
   title: 'Feedback/PostRow',
   component: FeedbackPostRow,
+  render: (args) => ({
+    components: { FeedbackPostRow },
+    setup: () => ({ args: { ...args, post: { ...args.post, ...storyInput({ post: {} }).post } } }),
+    template: '<FeedbackPostRow v-bind="args" />',
+  }),
   args: {
     post: {
       opinionCount: 12,

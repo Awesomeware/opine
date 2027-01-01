@@ -1,3 +1,5 @@
+import type { FeedbackClassification } from '../shared/posts/classification.ts'
+import type { ReviewLabel } from '../shared/review/private-contracts.ts'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { eq, inArray } from 'drizzle-orm'
@@ -6,17 +8,25 @@ import { eventLog } from '../../../server/events/schema.ts'
 import { user } from '../../auth/server/schema.ts'
 import { feedbackComment, feedbackOfficialResponse, feedbackPost } from '../server/schema.ts'
 
-export const persistenceContent = {
-  title: 'Persistent feedback proposal',
-  description: 'Keep combat indicators visible.',
-  comment: 'A concrete example of the problem.',
-  editedComment: 'A clearer example of the problem.',
-  firstResponse: 'We acknowledge the issue.',
-  latestResponse: 'We are collecting examples.',
-  topicName: 'Classes, builds, spells and abilities',
-}
-
 export interface PersistenceFixture {
+  content: {
+    title: string
+    description: string
+    comment: string
+    editedComment: string
+    firstResponse: string
+    latestResponse: string
+    topicName: string
+    authorName: string
+    classification: FeedbackClassification
+  }
+  expected: {
+    agreeCount: number
+    comments: { body: string; type: string }[]
+    review: { label: ReviewLabel; commentsSinceResponse: number }
+    authorUnreadCount: number
+    followerInbox: { unreadCount: number; notificationCount: number }
+  }
   postPublicId: string
   lockedPostPublicId: string
   archivedPostPublicId: string

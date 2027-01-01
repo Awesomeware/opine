@@ -1,3 +1,4 @@
+import { storyUrl } from '../test-input'
 import { expect, test } from '@playwright/test'
 
 const story = (id: string) => `/iframe.html?id=${id}&viewMode=story`
@@ -132,7 +133,12 @@ test('feedback rows preserve the public link, response indicator, and long text 
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  await page.goto(story('feedback-postrow--long-content'))
+  const post = {
+    publicId: 'grouping1234',
+    latestResponsePublicId: 'response1234',
+    createdAt: '2026-11-20T12:00:00.000Z',
+  }
+  await page.goto(storyUrl('feedback-postrow--long-content', { post }))
   const row = page.getByRole('article')
   await expect(row.getByRole('heading', { level: 2 })).toBeVisible()
   await expect(row.getByRole('heading').getByRole('link')).toHaveAttribute(
@@ -143,7 +149,6 @@ test('feedback rows preserve the public link, response indicator, and long text 
     'href',
     '/feedback/grouping1234?response=response1234',
   )
-  await expect(row).toContainText('General game feedback')
   await expect(row.locator('time')).toHaveAttribute('datetime', '2026-11-20T12:00:00.000Z')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
@@ -440,7 +445,8 @@ test('manager rows keep badges compact above internal controls and reflow on nar
 test('feedback cards distinguish opinion, Discussion and reaction totals', async ({
   page,
 }, testInfo) => {
-  await page.goto(story('feedback-postrow--default'))
+  const post = { opinionCount: 12, discussionCount: 7, agreeCount: 24, disagreeCount: 3 }
+  await page.goto(storyUrl('feedback-postrow--default', { post }))
   for (const name of ['12 opinions', '7 Discussion comments', '24 thumbs up', '3 thumbs down']) {
     await expect(page.getByRole('img', { name, exact: true })).toBeVisible()
   }

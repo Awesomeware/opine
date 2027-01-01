@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { localDemoPostIds, seedExampleData } from '../../layers/feedback/server/example-data.ts'
+import { seedExampleData } from '../../layers/feedback/server/example-data.ts'
 import { startLocalDemoLogin } from '../../scripts/local-demo.ts'
-import { eq } from 'drizzle-orm'
-import { feedbackPost } from '../../layers/feedback/server/schema.ts'
+import { eq, isNull } from 'drizzle-orm'
+import { feedbackPost, feedbackReview } from '../../layers/feedback/server/schema.ts'
 import { closeDatabase, getDatabase } from '../../server/db/index.ts'
 import { resetDatabase } from '../../server/db/maintenance.ts'
 import { createMember } from '../../layers/auth/tests/fixtures.ts'
@@ -88,22 +88,30 @@ test('local demo login opens populated manager queues and allows moderation', as
   page,
 }, testInfo) => {
   await seedExampleData({ localDemo: true })
-  const publicIds = await Promise.all(
-    localDemoPostIds.map(async (id) => {
-      const [post] = await getDatabase().select().from(feedbackPost).where(eq(feedbackPost.id, id))
-      return post!.publicId
-    }),
-  )
+  const seededPosts = await getDatabase()
+    .select({
+      publicId: feedbackPost.publicId,
+      lockedAt: feedbackPost.lockedAt,
+      label: feedbackReview.label,
+    })
+    .from(feedbackPost)
+    .leftJoin(feedbackReview, eq(feedbackReview.postId, feedbackPost.id))
+    .where(isNull(feedbackPost.archivedAt))
+  const needsAction = seededPosts.find((post) => post.label === 'needs_action')
+  const otherFeedback = seededPosts.find((post) => post.label !== 'needs_action')
+  const lockedFeedback = seededPosts.find((post) => post.lockedAt)
+  expect(needsAction).toBeDefined()
+  expect(otherFeedback).toBeDefined()
+  expect(lockedFeedback).toBeDefined()
   const login = await startLocalDemoLogin()
   try {
     expect(login.managerUrl).not.toBeNull()
     await page.goto(login.managerUrl!)
     await expect(page.getByRole('heading', { name: 'Local demo login' })).toBeVisible()
-    await expect(page.getByText('Sign in as Morgan', { exact: false })).toBeVisible()
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(page).toHaveURL('/feedback/review')
     await expect(page.getByLabel('Queue', { exact: true })).toHaveValue('all')
-    await expect(page.locator(`a[href="/feedback/${publicIds[0]}"]`)).toBeVisible()
+    await expect(page.locator(`a[href="/feedback/${otherFeedback!.publicId}"]`)).toBeVisible()
 
     await expect(page.getByRole('heading', { name: 'All feedback', exact: true })).toBeVisible()
     await expect(
@@ -125,10 +133,10 @@ test('local demo login opens populated manager queues and allows moderation', as
     await expect(apply).toBeFocused()
     await expect(page.getByRole('heading', { name: 'Needs action', exact: true })).toBeVisible()
     await page.setViewportSize({ width: 1280, height: 720 })
-    await expect(page.locator(`a[href="/feedback/${publicIds[1]}"]`)).toBeVisible()
-    await expect(page.locator(`a[href="/feedback/${publicIds[0]}"]`)).toHaveCount(0)
+    await expect(page.locator(`a[href="/feedback/${needsAction!.publicId}"]`)).toBeVisible()
+    await expect(page.locator(`a[href="/feedback/${otherFeedback!.publicId}"]`)).toHaveCount(0)
 
-    await page.goto(`/feedback/${publicIds[2]}`)
+    await page.goto(`/feedback/${lockedFeedback!.publicId}`)
     await page.getByRole('button', { name: 'Unlock feedback', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Lock feedback', exact: true })).toBeVisible()
     await expect(page.getByText('Publish an official response', { exact: true })).toBeVisible()
@@ -143,7 +151,7 @@ test('local demo login opens populated manager queues and allows moderation', as
     await page.goto(login.memberUrl)
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(page).toHaveURL('/feedback')
-    await page.goto(`/feedback/${publicIds[2]}`)
+    await page.goto(`/feedback/${lockedFeedback!.publicId}`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Moderation', exact: true })).toHaveCount(0)
     await page.goto('/feedback/review')

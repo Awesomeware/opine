@@ -106,7 +106,7 @@ test('concurrent official publications append independently and each notifies fo
   await setUserRole(manager.user.id, 'community-manager', false, null)
   assert.equal((await getOutcome(post.id, manager.user.id))?.canRespond, false)
   const publicResponse = await getOfficialResponse(post.id, results[0]!.id)
-  assert.deepEqual(publicResponse?.author, { name: 'Community manager' })
+  assert.deepEqual(publicResponse?.author, { name: manager.user.name })
   for (const privateValue of [manager.user.email, manager.user.id, manager.session.token])
     assert.ok(!JSON.stringify(publicResponse).includes(privateValue))
   assert.equal(await getOfficialResponse(testId('missing-resource'), results[0]!.id), undefined)

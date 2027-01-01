@@ -1,3 +1,4 @@
+import { storyInput } from '../../../../../.storybook/test-input'
 import { selectedGame, topics } from '../../../shared/games'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { computed, ref } from 'vue'
@@ -73,7 +74,13 @@ export const Default: StoryObj<typeof meta> = {
   render: (args) => ({
     components: { FeedbackDashboard },
     setup() {
-      const filters = ref({ ...defaults })
+      const input = storyInput(args)
+      const data = {
+        ...args.data!,
+        ...input.data,
+        results: { ...args.data!.results, ...input.data?.results },
+      }
+      const filters = ref({ ...input.filters })
       const response = computed(() => ({
         ...data,
         results: { ...data.results, page: filters.value.page },
@@ -106,7 +113,13 @@ export const LoadingInteraction: StoryObj<typeof meta> = {
   render: (args) => ({
     components: { FeedbackDashboard },
     setup() {
-      const filters = ref({ ...defaults })
+      const input = storyInput(args)
+      const data = {
+        ...args.data!,
+        ...input.data,
+        results: { ...args.data!.results, ...input.data?.results },
+      }
+      const filters = ref({ ...input.filters })
       const loading = ref(false)
       const response = computed(() =>
         loading.value ? null : { ...data, results: { ...data.results, page: filters.value.page } },

@@ -18,12 +18,12 @@ const databaseName = decodeURIComponent(new URL(process.env.DATABASE_URL!).pathn
 after(closeDatabase)
 afterEach(() => resetDatabase(databaseName))
 
-function sample() {
+function sample(posts: { id: string; authorName: string }[]) {
   return {
     complete: true,
-    posts: ['post-0030', 'post-0031'].map((id) => ({
+    posts: posts.map(({ id, authorName }) => ({
       id,
-      authorName: 'Maple Fox',
+      authorName,
       createdAt: '2026-12-25T10:20:30.123Z',
       title: '  Better maps  ',
       description: '  Please improve maps.\n\nKeep this paragraph.  ',
@@ -53,7 +53,10 @@ test('feedback seed is additive, retains full content and creates shared authors
       classification: { gameId: 'eqlegends', topicId: 'general', intent: 'question', details: {} },
     })
     .returning()
-  const input = sample()
+  const input = sample([
+    { id: 'post-0030', authorName: 'Maple Fox' },
+    { id: 'post-0031', authorName: 'Maple Fox' },
+  ])
   assert.deepEqual(await seedFeedback(input, 'https://example.test'), {
     createdPosts: 2,
     existingPosts: 0,
@@ -83,7 +86,10 @@ test('feedback seed is additive, retains full content and creates shared authors
 
 test('concurrent and repeated feedback seeds insert once and preserve local edits', async () => {
   const db = getDatabase()
-  const input = sample()
+  const input = sample([
+    { id: 'post-0030', authorName: 'Maple Fox' },
+    { id: 'post-0031', authorName: 'Maple Fox' },
+  ])
   const results = await Promise.all([
     seedFeedback(input, 'https://example.test'),
     seedFeedback(input, 'https://example.test'),
@@ -117,7 +123,10 @@ test('concurrent and repeated feedback seeds insert once and preserve local edit
 })
 
 test('an invalid later feedback entry leaves the entire batch uninserted', async () => {
-  const input = sample()
+  const input = sample([
+    { id: 'post-0030', authorName: 'Maple Fox' },
+    { id: 'post-0031', authorName: 'Maple Fox' },
+  ])
   input.posts[1]!.classificationReview.needsReview = true
   await assert.rejects(seedFeedback(input, 'https://example.test'))
   assert.deepEqual(await getDatabase().select().from(feedbackPost), [])
@@ -126,8 +135,10 @@ test('an invalid later feedback entry leaves the entire batch uninserted', async
 
 test('a database insertion failure rolls back previously inserted posts and authors', async () => {
   const db = getDatabase()
-  const input = sample()
-  input.posts[1]!.authorName = 'Cedar Owl'
+  const input = sample([
+    { id: 'post-0030', authorName: 'Maple Fox' },
+    { id: 'post-0031', authorName: 'Cedar Owl' },
+  ])
   const second = parseFeedbackSeed(input)[1]!
   await db.insert(user).values({
     id: 'existing-email-owner',
@@ -142,7 +153,10 @@ test('a database insertion failure rolls back previously inserted posts and auth
 })
 
 function responseSample() {
-  const input = sample()
+  const input = sample([
+    { id: 'post-0030', authorName: 'Maple Fox' },
+    { id: 'post-0031', authorName: 'Maple Fox' },
+  ])
   const ids = new Set([
     ...input.posts.map((post) => post.id),
     ...Object.keys(feedbackSeedResponses),
@@ -207,8 +221,7 @@ test('response seeding enriches existing posts once and preserves their lock sta
 test('a missing duplicate target rolls back the sample and its responses', async () => {
   const related = Object.entries(feedbackSeedResponses).find(([, response]) => response.relatedPost)
   assert.ok(related, 'The seed configuration includes a related-post response')
-  const input = sample()
-  input.posts = [{ ...input.posts[0]!, id: related[0] }]
+  const input = sample([{ id: related[0], authorName: 'Maple Fox' }])
 
   await assert.rejects(seedFeedback(input, 'https://example.test'), /Missing related sample post/)
 
@@ -224,7 +237,9 @@ test('feedback seeding requires an explicit valid site origin', async () => {
     'javascript:alert(1)',
     'https://name:secret@example.test',
   ]) {
-    await assert.rejects(seedFeedback(sample(), origin))
+    await assert.rejects(
+      seedFeedback(sample([{ id: 'post-0030', authorName: 'Maple Fox' }]), origin),
+    )
   }
   assert.deepEqual(await getDatabase().select().from(feedbackPost), [])
 })

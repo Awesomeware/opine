@@ -104,12 +104,13 @@ test('game definitions reject ambiguous topics, missing controls and invalid ana
 })
 
 test('choice field definitions enforce unique bounded options and single/multiple limits', () => {
+  const maxLength = 20
   for (const override of [
     { options: [] },
     { options: ['Red', 'red'] },
     { options: [' Red'] },
     { options: [''] },
-    { options: ['x'.repeat(21)] },
+    { options: ['x'.repeat(maxLength + 1)] },
     { options: ['Red / Blue'] },
     { options: ['Red\0'] },
     { limit: 0 },
@@ -117,12 +118,13 @@ test('choice field definitions enforce unique bounded options and single/multipl
     { multiple: false, limit: 2 },
   ]) {
     const game = structuredClone(fixture)
-    Object.assign(game.topics[0]!.fields[1]!, override)
+    Object.assign(game.topics[0]!.fields[1]!, { maxLength }, override)
     assert.throws(() => validateGamePackage(game), /invalid choices/)
   }
 })
 
 test('valid synthetic game definitions preserve punctuation in choice options', () => {
   const game = structuredClone(fixture)
+  Object.assign(game.topics[0]!.fields[1]!, { options: ['Red-Blue', 'Green, Gold'] })
   assert.equal(validateGamePackage(game), game)
 })

@@ -41,7 +41,7 @@ afterEach(async () => {
 })
 const status = (code: number) => (error: unknown) =>
   error instanceof FeedbackWriteError && error.statusCode === code
-async function context() {
+async function context(body = 'A discussion comment') {
   const moderator = await createMember({
     seed: 'moderation:fixture:moderator',
     roles: ['community-manager'],
@@ -50,14 +50,15 @@ async function context() {
   const owner = await createMember({ seed: 'moderation:fixture:owner' })
   const post = await createFeedbackPost({ authorId: owner.user.id })
   const comment = await createComment(target.user.id, post.id, {
-    body: 'Retain the original words.',
+    body,
     type: 'discussion',
   })
   return { moderator: moderator.user.id, target: target.user.id, post, comment }
 }
 
 test('delete and timeout commit together, retain content, block edits and reactions, and reverse without restoring', async () => {
-  const { moderator, target, post, comment } = await context()
+  const originalBody = 'Retain the original words.'
+  const { moderator, target, post, comment } = await context(originalBody)
   const result = await moderateAccount(moderator, {
     targetUserId: target,
     expectedVersion: 0,
@@ -74,7 +75,7 @@ test('delete and timeout commit together, retain content, block edits and reacti
     .from(feedbackComment)
     .where(eq(feedbackComment.id, comment.id))
   assert.ok(stored?.archivedAt)
-  assert.equal(stored.body, 'Retain the original words.')
+  assert.equal(stored.body, originalBody)
   await assert.rejects(
     createComment(target, post.id, { body: 'Another', type: 'discussion' }),
     status(403),

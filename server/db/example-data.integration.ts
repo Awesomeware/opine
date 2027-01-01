@@ -70,6 +70,8 @@ test('concurrent example seeding is additive and preserves local edits without a
   })
   const post = await createFeedbackPost({ authorId: member.user.id })
   const existing = await contents()
+  const existingAccounts = await database.select().from(schema.account)
+  const existingSessions = await database.select().from(schema.session)
   const results = await Promise.all(Array.from({ length: 3 }, () => seedExampleData()))
   const inserted = results.reduce((total, result) => total + result.createdPosts, 0)
   const posts = await database.select().from(schema.feedbackPost)
@@ -81,11 +83,8 @@ test('concurrent example seeding is additive and preserves local edits without a
   )
   assert.ok(sampleUsers.length > 0)
   assert.ok(sampleUsers.every((row) => row.email.endsWith('.invalid')))
-  for (const table of [schema.account, schema.session]) {
-    const credentials = await database.select().from(table)
-    assert.equal(credentials.length, 1)
-    assert.equal(credentials[0]!.userId, member.user.id)
-  }
+  assert.deepEqual(await database.select().from(schema.account), existingAccounts)
+  assert.deepEqual(await database.select().from(schema.session), existingSessions)
   const afterSeed = await contents()
   for (const original of existing) {
     const current = afterSeed.find((entry) => entry.table === original.table)!
