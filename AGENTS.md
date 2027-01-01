@@ -63,6 +63,20 @@ Use the [verification workflow](.agents/skills/opine-verify/SKILL.md) when valid
 - Keep write use cases linear, with an explicit transaction callback and ordinary operations in execution order. Avoid wrappers with separate authorization/mutation callbacks or empty hooks. In server code, prefer direct named operations over injected behavior; callbacks such as transactions, event handlers, and collection operations remain appropriate.
 - Follow the architecture and UI guides for file placement, API contracts, composable lifetimes, confirmed mutation results, and independent read/write/refresh errors. Keep related code together; extract only for concrete reuse or clarity.
 
+### Test behavior, not catalog contents
+
+Tests should protect functional contracts, not freeze configurable or domain-specific data. Do not hard-code particular options, labels, counts, or ordering unless those values define required behavior. Changing valid catalog contents should not require test changes. Test shared mechanisms with small synthetic fixtures.
+
+**BAD tests:**
+
+- Assert that a game's progression catalog contains exactly 13 options in a particular order.
+- Assert that `"Arte unlocks"` is rejected merely because it is absent from today's catalog.
+- Assert that the specific option `"Item, Spell, Discipline upgrades"` survives parsing.
+
+**GOOD test:**
+
+- Configure a generic multi-select with synthetic options `"Alpha, Beta"` and `"Gamma"`. Verify that selecting, serializing, and parsing both preserves two distinct selections, including the comma inside the first option.
+
 ## Deployment
 
 Before a database wipe, reset, or other destructive operation, always ask whether the user wants a backup and wait for their answer. Create or request a backup only after an explicit yes for that operation; authorization to perform the destructive operation does not authorize a backup. If the user declines, proceed with the otherwise-authorized operation without creating a backup. This consent rule takes precedence over backup steps in referenced procedures.
