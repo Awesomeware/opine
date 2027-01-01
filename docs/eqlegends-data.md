@@ -1,10 +1,12 @@
 # EQ: Legends field options
 
 The [EQL option catalog](../layers/feedback/shared/games/eqlegends/options.ts) supplies
-16 classes and 105 zones to generic choice fields. Reviewed 26 December 2026.
+16 classes, 105 zones and 13 progression systems to generic choice fields. Classes
+and zones reviewed 26 December 2026; progression systems agreed 1 January 2027.
 These are code-owned options, not a live lookup service or an exhaustive official
 manifest. New options are ordinary reviewed code changes. Class combinations allow
-up to five selections; Zone allows one. Other entity names remain free text.
+up to five selections; Zone allows one. Progression system is optional and allows
+up to five selections. Other entity names remain free text.
 
 ## Sources and scope
 
@@ -33,6 +35,19 @@ The [September 1 notes](https://www.everquestlegends.com/patch-notes/eql-update-
 mark Freeport Sewers, Jaggedpine Forest, Caverns of Exile and Nedaria's Landing
 inaccessible; they are excluded. Velious and its Growth/Mischief planes are outside
 the requested scope.
+
+## Progression systems
+
+The progression catalog describes feedback subjects rather than an exhaustive list
+of game mechanics. It covers experience and levelling, AA, class/race/deity unlocks,
+reincarnation, combined item/spell/discipline upgrades, motes and fragments,
+exaltations, achievements, collections, loot and reward distribution, and faction
+progression. Arte unlocks and an Other option are intentionally omitted.
+
+The combined **Item, Spell, Discipline upgrades** option is one value, including
+its commas. Multiple selections use the same slash-separated storage as classes.
+Existing posts may leave the field empty; adding the optional field requires no
+database migration or automatic reclassification.
 
 ## Saved data and maintenance
 

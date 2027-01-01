@@ -505,3 +505,44 @@ test('public and manager lists combine literal contextual search, topic OR and i
     await manager.cleanup()
   }
 })
+
+test('progression systems selected by keyboard persist as distinct choices including commas', async ({
+  page,
+  request,
+}) => {
+  const author = await createMember()
+  const selected = ['Item, Spell, Discipline upgrades', 'Motes and fragments']
+  try {
+    await page.context().addCookies([author.cookie])
+    await page.goto('/feedback/new')
+    await page.getByLabel('Title', { exact: true }).fill('Upgrade rewards need clearer pacing')
+    await page.getByLabel('Feedback', { exact: true }).fill('Mote rewards vary across upgrades.')
+    const topics = page.getByRole('group', { name: 'What is this about?', exact: true })
+    await topics.getByLabel('Search choices', { exact: true }).fill('Progression')
+    await topics.getByRole('radio', { name: 'Progression and rewards', exact: true }).press('Space')
+    await page.getByRole('radio', { name: 'Adjust something', exact: true }).check()
+    const systems = page.getByRole('combobox', {
+      name: 'Progression system (optional)',
+      exact: true,
+    })
+    for (const value of selected) {
+      await systems.fill(value)
+      await systems.press('Enter')
+      await expect(page.getByRole('button', { name: `Remove ${value}`, exact: true })).toBeVisible()
+    }
+    await page.getByRole('button', { name: 'Submit feedback', exact: true }).click()
+    await page.waitForURL(/\/feedback\/[A-Za-z0-9_-]{12}$/)
+    const postId = new URL(page.url()).pathname.split('/').at(-1)!
+    const saved = (await (await request.get(`/api/feedback/posts/${postId}`)).json()).post
+    expect(saved.classification.details).toEqual({ systems: selected.join(' / ') })
+    await page.reload()
+    await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
+    for (const value of selected) {
+      await expect(page.getByRole('button', { name: `Remove ${value}`, exact: true })).toBeVisible()
+    }
+    await expect(systems).toHaveValue('')
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, author.user.id))
+    await author.cleanup()
+  }
+})

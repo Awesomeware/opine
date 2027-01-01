@@ -1,4 +1,20 @@
 // Curated EQL data; sources and scope: docs/eqlegends-data.md.
+export const eqlegendsProgressionSystems: string[] = [
+  'Experience and levelling',
+  'Alternate advancement (AA)',
+  'Class unlocks',
+  'Race unlocks',
+  'Deity unlocks',
+  'Reincarnation',
+  'Item, Spell, Discipline upgrades',
+  'Motes and fragments',
+  'Exaltations',
+  'Achievements',
+  'Collections',
+  'Loot and reward distribution',
+  'Faction progression',
+]
+
 export const eqlegendsClasses: string[] = [
   'Bard',
   'Beastlord',

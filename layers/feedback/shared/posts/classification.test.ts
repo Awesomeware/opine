@@ -162,3 +162,35 @@ test('choice fields canonicalize unique allowed values and reject invented or ov
   assert.equal(empty.success, true)
   if (empty.success) assert.deepEqual(empty.data.details, {})
 })
+
+test('progression systems are optional and preserve the combined upgrade option in bounded selections', () => {
+  const progression = { ...base, topicId: 'progression' }
+  for (const details of [{}, { systems: '' }]) {
+    const parsed = validateClassification({ ...progression, details })
+    assert.equal(parsed.success, true)
+    if (parsed.success) assert.deepEqual(parsed.data.details, {})
+  }
+  const systems =
+    ' item, spell, discipline upgrades / motes and fragments / Reincarnation / Race unlocks / Experience and levelling / MOTES AND FRAGMENTS '
+  const parsed = validateClassification({ ...progression, details: { systems } })
+  assert.equal(parsed.success, true)
+  if (parsed.success) {
+    assert.deepEqual(parsed.data.details, {
+      systems:
+        'Item, Spell, Discipline upgrades / Motes and fragments / Reincarnation / Race unlocks / Experience and levelling',
+    })
+  }
+  for (const invalid of [
+    'Arte unlocks',
+    'Item upgrades',
+    'Spell and discipline upgrades',
+    'Other',
+    ['Reincarnation'],
+    `${systems} / Class unlocks`,
+  ]) {
+    assert.equal(
+      validateClassification({ ...progression, details: { systems: invalid } }).success,
+      false,
+    )
+  }
+})

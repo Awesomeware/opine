@@ -1,4 +1,4 @@
-import { eqlegendsClasses, eqlegendsZones } from './options.ts'
+import { eqlegendsClasses, eqlegendsProgressionSystems, eqlegendsZones } from './options.ts'
 import type { DetailField, GamePackage } from '../types.ts'
 
 const text = (key: string, label: string): DetailField => ({
@@ -81,7 +81,17 @@ export const eqlegends: GamePackage = {
       icon: '📈',
       group: 'world',
       description: 'Feedback about progression and rewards.',
-      fields: [],
+      fields: [
+        {
+          key: 'systems',
+          label: 'Progression system',
+          kind: 'choice',
+          maxLength: 200,
+          options: eqlegendsProgressionSystems,
+          multiple: true,
+          limit: 5,
+        },
+      ],
     },
     {
       id: 'economy',
