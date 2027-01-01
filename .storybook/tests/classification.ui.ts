@@ -113,6 +113,7 @@ test('all topics show only essential context through the production form at narr
   await page.goto(story('feedback-classificationform--all-topics'))
   const topics = page.getByRole('group', { name: 'What is this about?', exact: true })
   const groups = topics.getByRole('button')
+  await expect(groups.first()).toBeVisible()
   for (const group of await groups.all()) {
     await expect(group).toHaveAttribute('aria-expanded', 'false')
     await group.click()
