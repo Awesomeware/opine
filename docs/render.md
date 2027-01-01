@@ -242,3 +242,19 @@ browser verified the two-metric Feedback posts / Bug reports overview, removal o
 the bug tagline, the All feedback chart button, and Subject / Posts-only ranking.
 Chart switching and subject drilldown worked across intents; the 320px layout had
 no horizontal page overflow. No production data was changed.
+
+### First-visit About landing — 2026-12-30
+
+Revision `1132f7b` passed [CI run 52776817303](https://github.com/Awesomeware/opine/actions/runs/52776817303)
+and reached [Render deployment dep-dcqie77f3r2c73cgg0ag](https://dashboard.render.com/web/srv-dc0ulkvf3r2c73b0joi0/deploys/dep-dcqie77f3r2c73cgg0ag).
+The previously live revision was `7b7e7ea`; no migrations or dependency changes
+were pending. CI was initially cancelled while rollout intent was clarified,
+then rerun successfully following explicit deployment authorization.
+
+Public browser checks verified first-time home visits open About, returning
+visitors open Community feedback, and About precedes Community feedback in the
+navigation. Direct links retained their filters and anchor. Browsing worked with
+cookie access blocked, with no browser runtime errors. Health, readiness, rules
+and public feedback reads passed; anonymous review remained denied with 401.
+No production data was changed. Cookie-consent work remains deferred; these
+checks do not establish legal compliance or a fresh Discord sign-in journey.
