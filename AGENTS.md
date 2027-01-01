@@ -63,6 +63,14 @@ Use the [verification workflow](.agents/skills/opine-verify/SKILL.md) when valid
 - Keep write use cases linear, with an explicit transaction callback and ordinary operations in execution order. Avoid wrappers with separate authorization/mutation callbacks or empty hooks. In server code, prefer direct named operations over injected behavior; callbacks such as transactions, event handlers, and collection operations remain appropriate.
 - Follow the architecture and UI guides for file placement, API contracts, composable lifetimes, confirmed mutation results, and independent read/write/refresh errors. Keep related code together; extract only for concrete reuse or clarity.
 
+### Test design
+
+- Keep each test as short as clarity allows and focused on one distinct behavior. Avoid bundling unrelated checks or duplicating coverage.
+- Avoid mocking when practical; prefer exercising real implementations. Each mock couples the test to assumptions about another system's behavior, which can drift from reality.
+- Assert observable outcomes rather than implementation details. Test internal details only when they are important correctness requirements, not incidental implementation choices.
+- Write tests in a clear, linear sequence: define the input and expected output, perform the operation, then compare the actual output with the expected output. Keep these steps explicit and easy to read.
+- Prefer a small, deliberate suite covering plausible edge cases and failure conditions over a large catalog of repetitive or speculative cases. Test count is not a quality metric; every test should justify its reading and maintenance cost.
+
 ### Test behavior, not catalog contents
 
 Tests should protect functional contracts, not freeze configurable or domain-specific data. Do not hard-code particular options, labels, counts, or ordering unless those values define required behavior. Changing valid catalog contents should not require test changes. Test shared mechanisms with small synthetic fixtures.
