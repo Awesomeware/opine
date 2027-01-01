@@ -31,7 +31,7 @@ test('restricted statistics validates queries before denying anonymous and membe
   await expect(page.getByText(/community-manager.*administrator/i)).toBeVisible()
   await expect(page.getByRole('searchbox', { name: 'Search feedback', exact: true })).toHaveCount(0)
 
-  const member = await createMember()
+  const member = await createMember({ seed: `${test.info().title}:member` })
   try {
     const headers = { cookie: member.cookieHeader }
     expect((await request.get(`${endpoint}?days=3`, { headers })).status()).toBe(400)
@@ -51,7 +51,7 @@ test('restricted statistics validates queries before denying anonymous and membe
 
 for (const role of ['community-manager', 'administrator'] as const) {
   test(`restricted statistics permits an independent ${role} role`, async ({ page, request }) => {
-    const member = await createMember({ roles: [role] })
+    const member = await createMember({ seed: `${test.info().title}:member`, roles: [role] })
     const post = await createFeedbackPost({
       authorId: member.user.id,
       title: 'Restricted statistics access marker',

@@ -28,7 +28,7 @@ const content = { title: 'Topic feedback', description: 'Feedback body' }
 
 test('every bundled topic accepts its declared details without a database catalog', async () => {
   for (const topic of topics) {
-    const member = await createMember()
+    const member = await createMember({ seed: `topic:${topic.id}:author` })
     const details = Object.fromEntries(
       topic.fields.map((field) => [
         field.key,
@@ -48,8 +48,8 @@ test('every bundled topic accepts its declared details without a database catalo
 })
 
 test('classification edits preserve omitted values and enforce ownership without catalog state', async () => {
-  const member = await createMember()
-  const other = await createMember()
+  const member = await createMember({ seed: 'topics:classification-edits-preserve-omitted:member' })
+  const other = await createMember({ seed: 'topics:classification-edits-preserve-omitted:other' })
   const selected = classification({ topicId: 'abilities', details: { names: ['Thrash'] } })
   const post = await createPost(member.user.id, { ...content, classification: selected })
   assert.equal(
@@ -86,7 +86,7 @@ test('classification edits preserve omitted values and enforce ownership without
 })
 
 test('direct create and edit calls reject unsupported games, topics and contextual fields atomically', async () => {
-  const member = await createMember()
+  const member = await createMember({ seed: 'topics:direct-create-and-edit:member' })
   for (const selected of [
     classification({ gameId: 'another-game' }),
     classification({ topicId: 'unknown' }),
@@ -113,7 +113,7 @@ test('direct create and edit calls reject unsupported games, topics and contextu
 })
 
 test('context search and topic/intent filters combine before pagination for public and manager reads', async () => {
-  const member = await createMember()
+  const member = await createMember({ seed: 'topics:context-search-and-topic:member' })
   const selected = classification({
     topicId: 'abilities',
     intent: 'adjust',

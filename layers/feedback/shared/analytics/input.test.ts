@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { validateAnalyticsInput, normalizeSubject } from './input.ts'
 import { analyticsPeriods } from './periods.ts'
+import { selectedGame, getTopic } from '../games/index.ts'
 
 const now = new Date('2026-12-05T23:59:59Z')
 
@@ -46,6 +47,7 @@ test('dashboard input rejects ambiguous, repeated, malformed and obsolete filter
     null,
     [],
     { private: 'true' },
+    { weeks: '8' },
     { days: '8' },
     { period: 'year' },
     { chart: 'all' },
@@ -123,6 +125,9 @@ test('rolling ranges cover exactly 7 or 30 days ending now and clip UTC calendar
       { start: '2026-12-01', end: '2026-12-06', partial: true },
     ],
   )
+})
+
+test('UTC calendar boundaries remain whole across year and leap-day transitions', () => {
   const monday = analyticsPeriods(7, 'week', new Date('2027-01-04T00:00:00Z'))
   assert.deepEqual(monday.range, {
     start: '2026-12-28T00:00:00.000Z',
@@ -133,16 +138,23 @@ test('rolling ranges cover exactly 7 or 30 days ending now and clip UTC calendar
   const leap = analyticsPeriods(30, 'month', new Date('2028-03-01T00:00:00Z'))
   assert.equal(leap.range.start, '2028-01-31T00:00:00.000Z')
   assert.equal(leap.buckets[1]!.partial, false)
-  assert.equal(validateAnalyticsInput({ days: '7', bucket: '2026-11-30' }, instant).success, true)
-  assert.equal(validateAnalyticsInput({ weeks: '8' }, instant).success, false)
 })
 
-test('canonical choice subjects stay atomic in dashboard URL validation', () => {
-  const result = validateAnalyticsInput({ subjectType: 'zone', subject: 'Temple of Cazic-Thule' })
-  assert.equal(result.success, true)
-  if (result.success) assert.equal(result.data.subject, 'temple of cazic-thule')
-  assert.equal(
-    validateAnalyticsInput({ subjectType: 'ability', subject: 'Temple of Cazic-Thule' }).success,
-    false,
-  )
+test('dashboard subjects accept choices from their configured subject group', () => {
+  for (const group of selectedGame.subjectGroups) {
+    for (const source of group.sources) {
+      const field = getTopic(source.topicId)!.fields.find((field) => field.key === source.field)!
+      if (field.kind !== 'choice') continue
+      const subject = field.options.find((option) => /[-,;]/.test(option)) ?? field.options[0]!
+      const input = { subjectType: group.id, subject }
+      const expected = {
+        days: 30,
+        period: 'week',
+        page: 1,
+        subjectType: group.id,
+        subject: normalizeSubject(subject),
+      }
+      assert.deepEqual(validateAnalyticsInput(input, now), { success: true, data: expected })
+    }
+  }
 })

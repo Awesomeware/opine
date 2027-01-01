@@ -137,7 +137,7 @@ test('tampered OAuth state cannot create an identity or session', async () => {
 })
 
 test('sessions survive auth recreation and reject expiry, revocation, and logout reuse', async () => {
-  const member = await createMember()
+  const member = await createMember({ seed: 'auth:sessions-survive-auth-recreation:member' })
   const headers = new Headers({ cookie: member.cookieHeader })
   assert.equal((await createAuth().api.getSession({ headers }))?.user.id, member.user.id)
   await closeDatabase()
@@ -148,13 +148,16 @@ test('sessions survive auth recreation and reject expiry, revocation, and logout
   )
   assert.equal(logout.status, 200)
   assert.equal(await createAuth().api.getSession({ headers }), null)
-  const revoked = await createMember()
+  const revoked = await createMember({ seed: 'auth:sessions-survive-auth-recreation:revoked' })
   await getDatabase().delete(session).where(eq(session.id, revoked.session.id))
   assert.equal(
     await createAuth().api.getSession({ headers: new Headers({ cookie: revoked.cookieHeader }) }),
     null,
   )
-  const expired = await createMember({ expiresAt: new Date(Date.now() - 60_000) })
+  const expired = await createMember({
+    seed: 'auth:sessions-survive-auth-recreation:expired',
+    expiresAt: new Date(Date.now() - 60_000),
+  })
   assert.equal(
     await createAuth().api.getSession({ headers: new Headers({ cookie: expired.cookieHeader }) }),
     null,
@@ -162,7 +165,7 @@ test('sessions survive auth recreation and reject expiry, revocation, and logout
 })
 
 test('privileged roles are explicit, independent, and revocable', async () => {
-  const member = await createMember()
+  const member = await createMember({ seed: 'auth:privileged-roles-are-explicit:member' })
   assert.deepEqual(await getUserRoles(member.user.id), ['member'])
   assert.equal(await setUserRole(member.user.id, 'administrator', true, null), true)
   assert.equal(await setUserRole(member.user.id, 'administrator', true, null), true)
@@ -226,8 +229,8 @@ test('HTTP social sign-in rate limit returns 429 after the configured allowance'
 })
 
 test('role events identify humans and system actions, skip no-ops, and roll back on log failure', async () => {
-  const actor = await createMember()
-  const target = await createMember()
+  const actor = await createMember({ seed: 'auth:role-events-identify-humans:actor' })
+  const target = await createMember({ seed: 'auth:role-events-identify-humans:target' })
   const database = getDatabase()
 
   await setUserRole(target.user.id, 'administrator', true, actor.user.id)

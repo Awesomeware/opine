@@ -12,8 +12,14 @@ test.afterAll(closeDatabase)
 test('review queue pagination uses applied filters and browser history restores each queue', async ({
   page,
 }) => {
-  const manager = await createMember({ roles: ['community-manager'] })
-  const administrator = await createMember({ roles: ['administrator'] })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
+  const administrator = await createMember({
+    seed: `${test.info().title}:administrator`,
+    roles: ['administrator'],
+  })
   const topicA = getTopic('abilities')!
   const topicB = getTopic('items')!
   const database = getDatabase()
@@ -97,7 +103,10 @@ test('review queue pagination uses applied filters and browser history restores 
 })
 
 test('review topics are available without catalog requests', async ({ page }) => {
-  const manager = await createMember({ roles: ['community-manager'] })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
   const catalogRequests: string[] = []
   page.on('request', (request) => {
     if (request.url().includes('/api/feedback/tags')) catalogRequests.push(request.url())
@@ -153,10 +162,19 @@ test('list APIs validate query fields before authorization and accept stable top
 test('internal review never leaks through public reads or to non-manager sessions', async ({
   request,
 }) => {
-  const member = await createMember()
-  const administrator = await createMember({ roles: ['administrator'] })
-  const revokedManager = await createMember({ roles: ['community-manager'] })
-  const manager = await createMember({ roles: ['community-manager'] })
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const administrator = await createMember({
+    seed: `${test.info().title}:administrator`,
+    roles: ['administrator'],
+  })
+  const revokedManager = await createMember({
+    seed: `${test.info().title}:revokedManager`,
+    roles: ['community-manager'],
+  })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
   const post = await createFeedbackPost({ authorId: member.user.id })
   const base = `/api/feedback/posts/${post.publicId}`
   const headers = (cookie: string) => ({ cookie, origin: process.env.BETTER_AUTH_URL! })
@@ -297,8 +315,11 @@ test('internal labels are optional, independent of responses and comments, and c
   page,
   request,
 }) => {
-  const member = await createMember()
-  const manager = await createMember({ roles: ['community-manager'] })
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
   const post = await createFeedbackPost({ authorId: member.user.id })
   const base = `/api/feedback/posts/${post.publicId}`
   const headers = { cookie: manager.cookieHeader, origin: process.env.BETTER_AUTH_URL! }
@@ -364,7 +385,10 @@ test('managers can label selected queue rows together and filter the result', as
   page,
   request,
 }) => {
-  const manager = await createMember({ roles: ['community-manager'] })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
   const topic = getTopic('interface')!
   const posts = await Promise.all(
     ['First bulk example', 'Second bulk example'].map((title) =>
@@ -435,7 +459,10 @@ test('managers can label selected queue rows together and filter the result', as
 })
 
 test('a manager can retry a failed access lookup without changing accounts', async ({ page }) => {
-  const manager = await createMember({ roles: ['community-manager'] })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
   try {
     await page.context().addCookies([manager.cookie])
     await page.route('**/api/access', (route) => route.fulfill({ status: 503, json: {} }))
@@ -456,7 +483,10 @@ test('row menus support keyboard review actions and restore focus when a row lea
   page,
   request,
 }) => {
-  const manager = await createMember({ roles: ['community-manager'] })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
   const topic = getTopic('interface')!
   const post = await createFeedbackPost({
     authorId: manager.user.id,
@@ -511,7 +541,10 @@ test('bulk actions preserve selection after failure and allow clearing a mixed s
   page,
   request,
 }) => {
-  const manager = await createMember({ roles: ['community-manager'] })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
   const topic = getTopic('interface')!
   const posts = await Promise.all(
     ['First recoverable review', 'Second recoverable review'].map((title) =>

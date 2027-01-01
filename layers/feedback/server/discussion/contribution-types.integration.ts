@@ -1,13 +1,8 @@
 import assert from 'node:assert/strict'
-import { createHash, randomUUID } from 'node:crypto'
 import { after, afterEach, test } from 'node:test'
 import { eq } from 'drizzle-orm'
 import { eventLog } from '../../../../server/events/schema.ts'
 import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
-import {
-  applyMigrations,
-  withMigrationDatabase,
-} from '../../../../tests/helpers/migration-database.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
 import { createFeedbackPost } from '../../tests/fixtures.ts'
@@ -32,8 +27,8 @@ afterEach(async () => {
 import { listDiscussion } from './feed.ts'
 import { FeedbackWriteError } from '../common/errors.ts'
 async function discussion() {
-  const author = await createMember()
-  const member = await createMember()
+  const author = await createMember({ seed: 'contribution-types:fixture:author' })
+  const member = await createMember({ seed: 'contribution-types:fixture:member' })
   const post = await createFeedbackPost({ authorId: author.user.id })
   return { author, member, post }
 }
@@ -95,8 +90,8 @@ test('opinion filtering precedes pagination and creation returns the saved publi
     'suggestion',
   ] as const
   const ids: string[] = []
-  for (const type of types) {
-    const member = await createMember()
+  for (const [index, type] of types.entries()) {
+    const member = await createMember({ seed: `opinion-filter:${index}:member` })
     const result = await createComment(member.user.id, post.id, { body: 'Experience', type })
     assert.equal(result.comment.type, type)
     assert.equal(result.comment.canEdit, true)
@@ -127,14 +122,10 @@ test('multiple opinion types interleave before pagination and empty filters reta
   const own = await createComment(member.user.id, post.id, { body: 'My context', type: 'context' })
   await createComment(author.user.id, post.id, { body: 'A question', type: 'discussion' })
   const ids = [own.id]
-  for (const type of [
-    'suggestion',
-    'same_experience',
-    'context',
-    'different_view',
-    'suggestion',
-  ] as const) {
-    const contributor = await createMember()
+  for (const [index, type] of (
+    ['suggestion', 'same_experience', 'context', 'different_view', 'suggestion'] as const
+  ).entries()) {
+    const contributor = await createMember({ seed: `opinion-types:${index}:contributor` })
     ids.push((await createComment(contributor.user.id, post.id, { body: 'Perspective', type })).id)
   }
   const first = await listDiscussion(
@@ -173,7 +164,9 @@ test('multiple opinion types interleave before pagination and empty filters reta
     member.user.id,
   )
   assert.equal(excluded.participation.ownOpinion?.id, own.id)
-  const newcomer = await createMember()
+  const newcomer = await createMember({
+    seed: 'contribution-types:multiple-opinion-types-interleave:newcomer',
+  })
   assert.equal(
     (await listDiscussion(post.id, { types: [] }, newcomer.user.id)).participation.canOpine,
     true,
@@ -273,92 +266,4 @@ test('opinion edits wait ten minutes from publication and serialize subsequent c
     (await editComment(member.user.id, post.id, opinion.id, { body: 'Next edit' })).comment.body,
     'Next edit',
   )
-})
-
-test('the participation cutover refuses populated comments without deleting them', async () => {
-  await withMigrationDatabase(async (isolated) => {
-    await applyMigrations(isolated, 0, 18)
-    const actorId = randomUUID()
-    await isolated.query('insert into auth_user (id, name, email) values ($1, $2, $3)', [
-      actorId,
-      'Prototype author',
-      'prototype@example.test',
-    ])
-    const {
-      rows: [post],
-    } = await isolated.query(
-      `insert into feedback_post (author_id, public_id, title, description, classification) values ($1, 'abcdefghijkl', 'Prototype', 'Prototype feedback', $2) returning id`,
-      [
-        actorId,
-        {
-          primaryTopicId: randomUUID(),
-          relatedTopicIds: [],
-          intent: 'broken',
-          templateKey: 'general',
-          templateVersion: 1,
-          details: {},
-        },
-      ],
-    )
-    await isolated.query(
-      `insert into feedback_comment (post_id, author_id, public_id, body, type) values ($1, $2, 'mnopqrstuvwx', 'Keep until explicit reset', 'question')`,
-      [post.id, actorId],
-    )
-    await assert.rejects(applyMigrations(isolated, 18, 19), /explicit prototype reset/)
-    assert.equal(
-      (await isolated.query('select body from feedback_comment')).rows[0].body,
-      'Keep until explicit reset',
-    )
-    await isolated.query('delete from feedback_comment')
-    await applyMigrations(isolated, 18, 19)
-    await assert.rejects(
-      isolated.query(
-        `insert into feedback_comment (post_id, author_id, public_id, body) values ($1, $2, 'mnopqrstuvwx', 'Missing type')`,
-        [post.id, actorId],
-      ),
-      /null value/,
-    )
-  })
-})
-
-test('the contribution migration preserves existing comments and successful untyped write receipts', async () => {
-  await withMigrationDatabase(async (isolated) => {
-    await applyMigrations(isolated, 0, 3)
-    const actorId = randomUUID()
-    const postId = randomUUID()
-    const commentId = randomUUID()
-    const requestId = randomUUID()
-    const body = 'Original unclassified contribution'
-    const requestHash = createHash('sha256')
-      .update(JSON.stringify({ operation: 'create-comment', input: { postId, body } }))
-      .digest('hex')
-    await isolated.query('insert into auth_user (id, name, email) values ($1, $2, $3)', [
-      actorId,
-      'Legacy author',
-      'legacy@example.test',
-    ])
-    await isolated.query(
-      "insert into feedback_post (id, author_id, category_id, title, description) select $1, $2, id, 'Legacy post', 'Existing proposal' from feedback_category limit 1",
-      [postId, actorId],
-    )
-    await isolated.query(
-      'insert into feedback_comment (id, post_id, author_id, body, version, edited_at) values ($1, $2, $3, $4, 2, $5)',
-      [commentId, postId, actorId, body, new Date('2026-01-01T12:00:00.123Z')],
-    )
-    await isolated.query(
-      'insert into feedback_write_receipt (actor_id, request_id, operation, request_hash, result) values ($1, $2, $3, $4, $5)',
-      [actorId, requestId, 'create-comment', requestHash, { id: commentId, version: 1 }],
-    )
-    const beforeComment = (await isolated.query('select * from feedback_comment')).rows[0]
-    const beforeReceipt = (await isolated.query('select * from feedback_write_receipt')).rows[0]
-    await applyMigrations(isolated, 3, 4)
-    assert.deepEqual((await isolated.query('select * from feedback_comment')).rows[0], {
-      ...beforeComment,
-      type: null,
-    })
-    assert.deepEqual(
-      (await isolated.query('select * from feedback_write_receipt')).rows[0],
-      beforeReceipt,
-    )
-  })
 })

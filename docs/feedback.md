@@ -264,7 +264,7 @@ Limits return 429 with `Retry-After`. Authentication and origin checks apply bef
 
 ## Verification
 
-See [Testing](testing.md) for commands, coverage, migration checks, and the dedicated database/application restart scenario. Database tests always use disposable suite databases.
+See [Testing](testing.md) for commands, coverage, and the dedicated database/application restart scenario. Database tests always use disposable suite databases.
 
 ## Request and startup boundaries
 

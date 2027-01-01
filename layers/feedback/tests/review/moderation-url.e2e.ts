@@ -18,9 +18,18 @@ test('moderation links restore filters, drill-downs and cursor pages for another
   page,
   browser,
 }) => {
-  const manager = await createMember({ roles: ['community-manager'] })
-  const colleague = await createMember({ roles: ['community-manager'] })
-  const member = await createMember({ name: 'Shareable moderation member' })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
+  const colleague = await createMember({
+    seed: `${test.info().title}:colleague`,
+    roles: ['community-manager'],
+  })
+  const member = await createMember({
+    seed: `${test.info().title}:member`,
+    name: 'Shareable moderation member',
+  })
   const visible = await createFeedbackPost({
     authorId: member.user.id,
     title: 'Shareable visible feedback',
@@ -197,7 +206,10 @@ test('moderation links restore filters, drill-downs and cursor pages for another
 test('malformed moderation URL values normalize without API errors or deleted-content opt-in', async ({
   page,
 }) => {
-  const manager = await createMember({ roles: ['community-manager'] })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
   const failures: string[] = []
   page.on('response', (response) => {
     if (response.url().includes('/api/feedback/moderation/') && response.status() >= 400)
@@ -222,43 +234,79 @@ test('malformed moderation URL values normalize without API errors or deleted-co
 test('overview pages restore from URL and reset only the table whose filters change', async ({
   page,
 }) => {
-  const manager = await createMember({ roles: ['community-manager'] })
-  const queries: URL[] = []
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
+  const members = await Promise.all(
+    Array.from({ length: 26 }, (_, index) =>
+      createMember({
+        seed: `${test.info().title}:member:${index}`,
+        name: `Overview member ${index}`,
+      }),
+    ),
+  )
+  const posts = await Promise.all(
+    members.map((member, index) =>
+      createFeedbackPost({
+        authorId: member.user.id,
+        title: index === 0 ? 'Needle overview feedback' : `Other overview feedback ${index}`,
+      }),
+    ),
+  )
+  const database = getDatabase()
   try {
+    await database.insert(eventLog).values(
+      members.map((member, index) => ({
+        actorId: manager.user.id,
+        targetUserId: member.user.id,
+        eventType: 'user.timed_out',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        details: { postId: posts[index]!.id },
+      })),
+    )
     await page.context().addCookies([manager.cookie])
-    await page.route('**/api/feedback/moderation/overview?**', (route) => {
-      queries.push(new URL(route.request().url()))
-      return route.fulfill({
-        json: {
-          totalActions: 0,
-          users: [],
-          feedback: [],
-          nextUserOffset: null,
-          nextFeedbackOffset: null,
-        },
-      })
-    })
-    await page.goto('/feedback/moderation?userOffset=25&feedbackOffset=50')
-    await expect(page.getByText('Page 2', { exact: true })).toBeVisible()
-    await expect.poll(() => queries.at(-1)?.searchParams.get('userOffset')).toBe('25')
+    await page.goto(
+      `/feedback/moderation?${new URLSearchParams({
+        userQuery: 'Overview member',
+        feedbackQuery: 'overview feedback',
+        userOffset: '25',
+        feedbackOffset: '25',
+      })}`,
+    )
+    const users = page.getByRole('region', { name: 'Moderated users' }).locator('tbody tr')
+    await expect(users).toHaveCount(1)
+    const secondUserPage = await users.allTextContents()
     await page.getByRole('button', { name: 'Previous', exact: true }).click()
-    await expect(page.getByText('Page 1', { exact: true })).toBeVisible()
-    expect(new URL(page.url()).searchParams.has('userOffset')).toBe(false)
+    await expect(users).toHaveCount(25)
     await page.goBack()
-    await expect(page.getByText('Page 2', { exact: true })).toBeVisible()
+    await expect(users).toHaveText(secondUserPage)
+
     await page.getByRole('tab', { name: 'Feedback', exact: true }).click()
-    await expect(page.getByText('Page 3', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Previous', exact: true }).click()
-    await expect.poll(() => new URL(page.url()).searchParams.get('feedbackOffset')).toBe('25')
+    const feedback = page.getByRole('region', { name: 'Moderated feedback' }).locator('tbody tr')
+    await expect(feedback).toHaveCount(1)
+    const secondFeedbackPage = await feedback.allTextContents()
     await page.reload()
-    await expect(page.getByText('Page 2', { exact: true })).toBeVisible()
-    await page.getByRole('searchbox', { name: 'Search feedback' }).fill('Reset this page')
+    await expect(feedback).toHaveText(secondFeedbackPage)
+    await page.getByRole('searchbox', { name: 'Search feedback' }).fill(posts[0]!.title)
     await page.getByRole('button', { name: 'Search', exact: true }).click()
-    await expect.poll(() => new URL(page.url()).searchParams.has('feedbackOffset')).toBe(false)
+    await expect(feedback).toHaveCount(1)
+    await expect(feedback).toContainText(posts[0]!.title)
+    expect(new URL(page.url()).searchParams.has('feedbackOffset')).toBe(false)
     expect(new URL(page.url()).searchParams.get('userOffset')).toBe('25')
+    await page.getByRole('tab', { name: 'Users', exact: true }).click()
+    await expect(users).toHaveText(secondUserPage)
     await page.getByRole('combobox', { name: 'Period', exact: true }).selectOption('30')
     await expect.poll(() => new URL(page.url()).searchParams.has('userOffset')).toBe(false)
   } finally {
+    await database.delete(eventLog).where(eq(eventLog.actorId, manager.user.id))
+    await database.delete(feedbackPost).where(
+      inArray(
+        feedbackPost.id,
+        posts.map((post) => post.id),
+      ),
+    )
     await manager.cleanup()
+    for (const member of members) await member.cleanup()
   }
 })

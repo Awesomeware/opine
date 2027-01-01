@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { validateCommentInput, validateCommentEditInput, validateReactionInput } from './input.ts'
 
-test('participation input trims content and rejects forged fields, unsupported fields and oversized comments', () => {
+test('comment content is trimmed and rejects invalid bodies or forged fields', () => {
   assert.deepEqual(validateCommentInput({ body: '  Useful feedback  ', type: 'context' }), {
     success: true,
     data: { body: 'Useful feedback', type: 'context' },
@@ -18,19 +18,28 @@ test('participation input trims content and rejects forged fields, unsupported f
     if (!result.success) assert.ok(result.fieldErrors.form)
   }
   assert.equal(validateCommentInput({ body: 'a'.repeat(10000), type: 'context' }).success, true)
-  for (const version of [0, -1, 1.5, '1', 2147483647, undefined])
-    assert.equal(validateCommentEditInput({ body: 'updated', version }).success, false)
+})
+
+test('comment edits reject unsupported version metadata', () => {
+  const result = validateCommentEditInput({ body: 'updated', version: 1 })
+  assert.equal(result.success, false)
+})
+
+test('body-only comment edits preserve the existing contribution type', () => {
   assert.deepEqual(validateCommentEditInput({ body: ' updated ' }), {
     success: true,
     data: { body: 'updated' },
   })
+})
+
+test('reactions accept explicit choices and reject forged actor fields', () => {
   for (const kind of ['agree', 'disagree', null])
     assert.deepEqual(validateReactionInput({ kind }), { success: true, data: { kind } })
   for (const input of [{ kind: 'support' }, {}, { kind: null, userId: 'forged' }])
     assert.equal(validateReactionInput(input).success, false)
 })
 
-test('contribution types require an explicit choice and body-only edits preserve the existing space', () => {
+test('contribution types require an explicit supported choice when supplied', () => {
   for (const type of ['context', 'different_view', 'suggestion', 'same_experience', 'discussion']) {
     assert.deepEqual(validateCommentInput({ body: ' Details ', type }), {
       success: true,
@@ -46,8 +55,4 @@ test('contribution types require an explicit choice and body-only edits preserve
     assert.equal(validateCommentInput({ body: 'Details', type }).success, false)
     assert.equal(validateCommentEditInput({ body: 'Details', type }).success, false)
   }
-  assert.deepEqual(validateCommentEditInput({ body: 'Details' }), {
-    success: true,
-    data: { body: 'Details' },
-  })
 })

@@ -1,32 +1,31 @@
 import { expect, test } from '@playwright/test'
 
-test('dashboard drills into subjects, searches across intents and preserves keyboard focus', async ({
+test('dashboard emits subject and search filters and preserves keyboard focus', async ({
   page,
 }) => {
   await page.goto('/iframe.html?id=feedback-dashboard--default&viewMode=story')
-  const druid = page.getByRole('button', { name: /^Druid, class,/ })
-  await druid.focus()
-  await page.keyboard.press('Enter')
-  await expect(druid).toBeFocused()
-  await expect(druid).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('status').filter({ hasText: 'matching posts' })).toHaveText(
-    '12 matching posts',
-  )
-  await page.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(page.getByText('Page 2 of 2')).toBeVisible()
-  const chip = page.getByRole('button', { name: 'Remove class: Druid' })
-  await chip.focus()
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('button', { name: 'Clear filters' })).toBeFocused()
-  await page.getByRole('searchbox', { name: 'Search feedback' }).fill('Harm Touch')
+  const subject = page.getByRole('button', { name: /^Class Alpha, class,/ })
+  const filters = page.getByTestId('filters')
+  await subject.focus()
+  await subject.press('Enter')
+  await expect(subject).toBeFocused()
+  await expect(subject).toHaveAttribute('aria-pressed', 'true')
+  const expectedSubject = {
+    days: 30,
+    period: 'week',
+    page: 1,
+    subjectType: 'class',
+    subject: 'class alpha',
+  }
+  await expect.poll(async () => JSON.parse((await filters.textContent())!)).toEqual(expectedSubject)
+  await page.getByRole('searchbox', { name: 'Search feedback' }).fill('  observation  ')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText('6 matching posts')
-  await expect(
-    page.getByRole('link', { name: 'Harm Touch is too weak below level 40' }).first(),
-  ).toHaveAttribute('href', /^\/feedback\//)
+  const expectedSearch = { days: 30, period: 'week', page: 1, q: 'observation' }
+  await expect.poll(async () => JSON.parse((await filters.textContent())!)).toEqual(expectedSearch)
+  await expect(page.getByRole('button', { name: 'Remove class: Class Alpha' })).toHaveCount(0)
 })
 
-test('chart buckets select bugs and monthly periods, with zero and error states', async ({
+test('chart buckets emit the selected period and clear it when changing period size', async ({
   page,
 }) => {
   await page.goto('/iframe.html?id=feedback-dashboard--default&viewMode=story')
@@ -41,6 +40,9 @@ test('chart buckets select bugs and monthly periods, with zero and error states'
   await expect(
     page.getByRole('group', { name: 'Bug reports by period' }).getByRole('button'),
   ).toHaveCount(2)
+})
+
+test('dashboard empty and failed loads explain their state', async ({ page }) => {
   await page.goto('/iframe.html?id=feedback-dashboard--empty&viewMode=story')
   await expect(page.getByText('No named subjects in this period.')).toBeVisible()
   await expect(page.getByRole('status')).toHaveText('0 matching posts')
@@ -58,7 +60,7 @@ test('dashboard reflows at narrow widths', async ({ page }) => {
     true,
   )
   await page.getByRole('button', { name: 'Abilities', exact: true }).click()
-  await expect(page.getByRole('button', { name: /^Rampage, ability,/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Ability Beta, ability,/ })).toBeVisible()
 })
 
 test('dashboard restores focus after asynchronous filter replacement', async ({ page }) => {
@@ -68,13 +70,18 @@ test('dashboard restores focus after asynchronous filter replacement', async ({ 
   await page.keyboard.press('Enter')
   await expect(monthly).toHaveAttribute('aria-pressed', 'true')
   await expect(monthly).toBeFocused()
-  const druid = page.getByRole('button', { name: /^Druid, class,/ })
-  await druid.focus()
+  const subject = page.getByRole('button', { name: /^Class Alpha, class,/ })
+  await subject.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('status').filter({ hasText: 'matching posts' })).toHaveText(
-    '12 matching posts',
+    '2 matching posts',
   )
-  await expect(druid).toBeFocused()
+  await expect(subject).toBeFocused()
+  const removeSubject = page.getByRole('button', { name: 'Remove class: Class Alpha' })
+  await removeSubject.focus()
+  await removeSubject.press('Enter')
+  await expect(page.getByRole('button', { name: 'Clear filters' })).toBeFocused()
+  await expect(removeSubject).toHaveCount(0)
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByText('Page 2 of 2')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Explore feedback' })).toBeFocused()

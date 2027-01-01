@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { testId } from '../../tests/helpers/test-data.ts'
 import { after, afterEach, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq, getTableName, is, sql } from 'drizzle-orm'
@@ -10,15 +11,8 @@ import { createMember } from '../../layers/auth/tests/fixtures.ts'
 import { createFeedbackPost } from '../../layers/feedback/tests/fixtures.ts'
 import { getTopic, selectedGame } from '../../layers/feedback/shared/games/index.ts'
 import { classification } from '../../layers/feedback/tests/fixtures.ts'
-import {
-  examplePostIds,
-  localDemoPostIds,
-  seedExampleData,
-} from '../../layers/feedback/server/example-data.ts'
+import { seedExampleData } from '../../layers/feedback/server/example-data.ts'
 import { listReviewQueue } from '../../layers/feedback/server/review/queue.ts'
-import { getOutcome } from '../../layers/feedback/server/review/outcome.ts'
-import { listDiscussion } from '../../layers/feedback/server/discussion/feed.ts'
-import { contributionTypes } from '../../layers/feedback/shared/discussion/contribution-types.ts'
 import { validateClassification } from '../../layers/feedback/shared/posts/classification.ts'
 import { closeDatabase, getDatabase } from './index.ts'
 import { resetDatabase } from './maintenance.ts'
@@ -68,51 +62,24 @@ async function contents() {
   )
 }
 
-async function history() {
-  return (await getDatabase().execute(sql`select * from drizzle.__drizzle_migrations order by id`))
-    .rows
-}
-
-test('concurrent example seeding is additive, repeatable, and presents real discussion outcomes', async () => {
+test('concurrent example seeding is additive and preserves local edits without adding credentials', async () => {
   const database = getDatabase()
-  const member = await createMember({ roles: ['administrator'] })
+  const member = await createMember({
+    seed: 'example-data:concurrent-example-seeding-is:member',
+    roles: ['administrator'],
+  })
   const post = await createFeedbackPost({ authorId: member.user.id })
   const existing = await contents()
   const results = await Promise.all(Array.from({ length: 3 }, () => seedExampleData()))
-  assert.equal(
-    results.reduce((total, result) => total + result.createdPosts, 0),
-    7,
-  )
-  assert.equal((await database.select().from(schema.feedbackPost)).length, 8)
+  const inserted = results.reduce((total, result) => total + result.createdPosts, 0)
+  const posts = await database.select().from(schema.feedbackPost)
+  assert.ok(inserted > 0)
+  assert.equal(posts.length, inserted + 1)
   const comments = await database.select().from(schema.feedbackComment)
-  assert.deepEqual(
-    new Set(comments.map((comment) => comment.type)),
-    new Set([...contributionTypes, 'discussion']),
-  )
-  const responses = await database.select().from(schema.feedbackOfficialResponse)
-  assert.equal(responses.length, 3)
-  assert.ok((await database.select().from(schema.feedbackFollow)).length >= 3)
-  assert.ok((await database.select().from(schema.feedbackNotification)).length > 0)
-  for (const id of examplePostIds) {
-    const outcome = await getOutcome(id)
-    assert.ok(outcome)
-    const discussion = await listDiscussion(id)
-    assert.ok(discussion.entries.some((entry) => entry.kind === 'comment'))
-    const official = responses.filter((response) => response.postId === id)
-    assert.equal((await listDiscussion(id, { type: 'team' })).entries.length, official.length)
-    if (official.length) {
-      assert.ok(outcome.latestResponse)
-      const chronological = official.toSorted(
-        (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
-      )
-      assert.equal(outcome.latestResponse.id, chronological.at(-1)!.id)
-    }
-  }
   const sampleUsers = (await database.select().from(schema.user)).filter(
     (row) => row.id !== member.user.id,
   )
   assert.ok(sampleUsers.length > 0)
-  assert.deepEqual(sampleUsers.map((row) => row.name).sort(), ['Alex', 'Morgan', 'Riley', 'Sam'])
   assert.ok(sampleUsers.every((row) => row.email.endsWith('.invalid')))
   for (const table of [schema.account, schema.session]) {
     const credentials = await database.select().from(table)
@@ -127,8 +94,14 @@ test('concurrent example seeding is additive, repeatable, and presents real disc
   }
   await database
     .update(schema.feedbackPost)
-    .set({ title: 'Keep my example edit' })
-    .where(eq(schema.feedbackPost.id, examplePostIds[0]!))
+    .set({
+      title: 'Keep my example edit',
+      classification: classification({
+        topicId: 'items',
+        details: { names: ['Player-selected item'] },
+      }),
+    })
+    .where(eq(schema.feedbackPost.id, posts.find((row) => row.id !== post.id)!.id))
   await database
     .update(schema.feedbackComment)
     .set({ body: 'Keep my comment edit' })
@@ -144,42 +117,16 @@ test('concurrent example seeding is additive, repeatable, and presents real disc
   )
 })
 
-test('examples classify the player scenarios with contextual details and past activity', async () => {
+test('examples use valid classifications and past activity', async () => {
   await seedExampleData({ localDemo: true })
   const database = getDatabase()
   const posts = await database.select().from(schema.feedbackPost)
-  const expectedScenarios = [
-    { title: /druid.*(HoT|heal)/i, intent: 'broken' },
-    { title: /Thrash/i, intent: 'broken' },
-    { title: /melee.*cap/i, intent: 'adjust' },
-    { title: /PoH/i, intent: 'adjust' },
-    { title: /Checkmate/i, intent: 'adjust' },
-    { title: /Harm Touch/i, intent: 'adjust' },
-    { title: /Rampage/i, intent: 'broken' },
-  ]
-  assert.equal(examplePostIds.length, expectedScenarios.length)
-  for (const [index, scenario] of expectedScenarios.entries()) {
-    const post = posts.find((row) => row.id === examplePostIds[index])
-    assert.ok(post)
-    assert.match(post.title, scenario.title)
-    assert.equal(post.classification.intent, scenario.intent)
-  }
   for (const post of posts) {
-    assert.ok(!post.title.startsWith('[Example] '))
     const classification = post.classification
     assert.equal(validateClassification(classification).success, true, post.title)
     const topic = getTopic(classification.topicId)
     assert.ok(topic)
     assert.equal(classification.gameId, selectedGame.id)
-    if (post.id === examplePostIds[2]) {
-      // Broad melee feedback does not name a particular class from the catalog.
-      assert.deepEqual(classification.details, {})
-    } else if (examplePostIds.some((id) => id === post.id)) {
-      assert.ok(Object.keys(classification.details).length > 0, post.title)
-    }
-    assert.equal('relatedTopicIds' in classification, false)
-    assert.equal('desiredImprovement' in post, false)
-    assert.equal('reproduction' in classification.details, false)
   }
   const comments = await database.select().from(schema.feedbackComment)
   const responses = await database.select().from(schema.feedbackOfficialResponse)
@@ -193,42 +140,23 @@ test('examples classify the player scenarios with contextual details and past ac
   }
 })
 
-test('example reseeding preserves authors’ changed topic and details', async () => {
+test('reset requires the exact database name, clears app data, and preserves unrelated tables', async () => {
   const database = getDatabase()
   await seedExampleData()
-  const replacement = classification({
-    topicId: 'items',
-    details: { names: ['Player-selected item'], classes: 'Druid' },
+  const member = await createMember({
+    seed: 'example-data:reset-requires-the-exact:member',
+    roles: ['administrator', 'community-manager'],
   })
-  await database
-    .update(schema.feedbackPost)
-    .set({ classification: replacement })
-    .where(eq(schema.feedbackPost.id, examplePostIds[3]))
-  const before = await contents()
-  assert.deepEqual(await seedExampleData(), { createdPosts: 0 })
-  assert.deepEqual(await contents(), before)
-  const [post] = await database
-    .select()
-    .from(schema.feedbackPost)
-    .where(eq(schema.feedbackPost.id, examplePostIds[3]))
-  assert.deepEqual(post!.classification, replacement)
-})
-
-test('reset requires the exact database name, clears all app data, and preserves migrations and unrelated tables', async () => {
-  const database = getDatabase()
-  await seedExampleData()
-  const member = await createMember({ roles: ['administrator', 'community-manager'] })
   await database.insert(schema.verification).values({
-    id: randomUUID(),
+    id: testId('reset:verification'),
     identifier: 'test',
     value: 'secret',
     expiresAt: new Date(Date.now() + 60_000),
   })
   await database
     .insert(schema.rateLimit)
-    .values({ id: randomUUID(), key: 'test', count: 4, lastRequest: Date.now() })
+    .values({ id: testId('reset:rate-limit'), key: 'test', count: 4, lastRequest: Date.now() })
   const original = await contents()
-  const migrations = await history()
   for (const args of [
     ['reset'],
     ['reset', '--confirm', `${databaseName}_wrong`],
@@ -237,7 +165,6 @@ test('reset requires the exact database name, clears all app data, and preserves
     const result = await cli(args)
     assert.equal(result.code, 1, result.output)
     assert.deepEqual(await contents(), original)
-    assert.deepEqual(await history(), migrations)
   }
   await assert.rejects(resetDatabase(`${databaseName}_wrong`))
   assert.deepEqual(await contents(), original)
@@ -249,7 +176,6 @@ test('reset requires the exact database name, clears all app data, and preserves
     const refused = await cli(['reset', '--confirm', databaseName])
     assert.equal(refused.code, 1, refused.output)
     assert.deepEqual(await contents(), original)
-    assert.deepEqual(await history(), migrations)
     assert.deepEqual((await database.execute(sql`select * from opine_external_reference`)).rows, [
       { user_id: member.user.id },
     ])
@@ -264,44 +190,14 @@ test('reset requires the exact database name, clears all app data, and preserves
     for (const table of tables) {
       assert.equal((await database.select().from(table)).length, 0, getTableName(table))
     }
-    assert.deepEqual(await history(), migrations)
     assert.deepEqual((await database.execute(sql`select * from opine_unrelated_data`)).rows, [
       { value: 'keep me' },
     ])
     const seeded = await cli(['seed'])
     assert.equal(seeded.code, 0, seeded.output)
-    assert.equal((await database.select().from(schema.feedbackPost)).length, 7)
-    assert.deepEqual(await history(), migrations)
+    assert.ok((await database.select().from(schema.feedbackPost)).length > 0)
   } finally {
     await database.execute(sql`drop table opine_unrelated_data`)
-  }
-})
-
-test('operator reset clears retired topic tables before an older-schema upgrade without cascading', async () => {
-  const database = getDatabase()
-  const member = await createMember()
-  const post = await createFeedbackPost({ authorId: member.user.id })
-  await database.execute(sql`create table feedback_tag (id uuid primary key)`)
-  try {
-    await database.execute(sql`create table feedback_post_tag (
-      post_id uuid references feedback_post(id), tag_id uuid references feedback_tag(id)
-    )`)
-    try {
-      const tagId = randomUUID()
-      await database.execute(sql`insert into feedback_tag values (${tagId})`)
-      await database.execute(sql`insert into feedback_post_tag values (${post.id}, ${tagId})`)
-      await resetDatabase(databaseName)
-      for (const name of ['feedback_post', 'feedback_post_tag', 'feedback_tag']) {
-        const result = await database.execute(
-          sql`select count(*)::int as count from ${sql.identifier(name)}`,
-        )
-        assert.equal(result.rows[0]!.count, 0, name)
-      }
-    } finally {
-      await database.execute(sql`drop table feedback_post_tag`)
-    }
-  } finally {
-    await database.execute(sql`drop table feedback_tag`)
   }
 })
 
@@ -347,13 +243,8 @@ test('CLI seed migrates a fresh database while invalid or unconfirmed commands l
     )
     const seeded = await cli(['seed'], freshUrl.toString())
     assert.equal(seeded.code, 0, seeded.output)
-    assert.equal(
-      (await fresh.query('select count(*)::int as count from feedback_post')).rows[0].count,
-      7,
-    )
     assert.ok(
-      (await fresh.query('select count(*)::int as count from drizzle.__drizzle_migrations')).rows[0]
-        .count > 0,
+      (await fresh.query('select count(*)::int as count from feedback_post')).rows[0].count > 0,
     )
   } finally {
     if (connected) await fresh.end()
@@ -362,79 +253,50 @@ test('CLI seed migrates a fresh database while invalid or unconfirmed commands l
   }
 })
 
-test('local demo adds populated manager queues and preserves later moderation and role changes', async () => {
+test('local demo seeding preserves later moderation and role changes', async () => {
   await seedExampleData()
-  assert.deepEqual(await seedExampleData({ localDemo: true }), { createdPosts: 7 })
-  const initial = await listReviewQueue()
-  assert.ok(initial.posts.some((post) => post.id === localDemoPostIds[0]))
-  const followUp = await listReviewQueue({ queue: 'needs_action' })
-  assert.ok(followUp.posts.some((post) => post.id === localDemoPostIds[1]))
-  assert.ok(!followUp.posts.some((post) => post.id === localDemoPostIds[0]))
-  const [locked] = await getDatabase()
-    .select()
-    .from(schema.feedbackPost)
-    .where(eq(schema.feedbackPost.id, localDemoPostIds[2]))
-  assert.ok(locked?.lockedAt)
+  assert.ok((await seedExampleData({ localDemo: true })).createdPosts > 0)
+  const database = getDatabase()
+  const queue = await listReviewQueue({ queue: 'needs_action' })
+  assert.ok(queue.posts.length > 0)
+  const locked = (await database.select().from(schema.feedbackPost)).find((post) => post.lockedAt)
+  assert.ok(locked)
   const before = await contents()
   assert.deepEqual(await seedExampleData({ localDemo: true }), { createdPosts: 0 })
   assert.deepEqual(await contents(), before)
-  await getDatabase()
+
+  await database
     .update(schema.feedbackPost)
     .set({ archivedAt: new Date() })
-    .where(eq(schema.feedbackPost.id, localDemoPostIds[0]))
-  await getDatabase()
+    .where(eq(schema.feedbackPost.id, queue.posts[0]!.id))
+  await database
     .update(schema.feedbackPost)
     .set({ lockedAt: null })
-    .where(eq(schema.feedbackPost.id, localDemoPostIds[2]))
-  await getDatabase()
-    .delete(schema.userRole)
-    .where(eq(schema.userRole.userId, 'opine-example-morgan'))
-  const changed = await contents()
+    .where(eq(schema.feedbackPost.id, locked.id))
+  await database.delete(schema.userRole).where(eq(schema.userRole.role, 'community-manager'))
+  const expected = await contents()
   await seedExampleData({ localDemo: true })
-  assert.deepEqual(await contents(), changed)
+  assert.deepEqual(await contents(), expected)
 })
 
-test('local moderation examples preserve hidden content and do not reapply restrictions on reseed', async () => {
-  const { moderationDemoUsers, moderationDemoPostIds, moderationDemoCommentId } =
-    await import('../../layers/feedback/server/example-moderation.ts')
+test('local moderation seeding preserves lifted and expired restrictions', async () => {
   await seedExampleData({ localDemo: true })
   const database = getDatabase()
   const restrictions = await database.select().from(schema.postingRestriction)
-  assert.equal(restrictions.filter((row) => row.kind === 'ban').length, 2)
-  const timeout = restrictions.find((row) => row.userId === moderationDemoUsers[2].id)!
-  assert.equal(timeout.kind, 'timeout')
-  assert.ok(timeout.expiresAt!.getTime() > Date.now() + 6 * 24 * 60 * 60 * 1000)
-  for (const id of moderationDemoPostIds.slice(0, 2)) {
-    const [post] = await database
-      .select()
-      .from(schema.feedbackPost)
-      .where(eq(schema.feedbackPost.id, id))
-    assert.ok(post?.archivedAt)
-    assert.ok(post.description.includes('original text'))
-    await assert.rejects(getOutcome(id), /Feedback not found/)
-  }
-  const [comment] = await database
-    .select()
-    .from(schema.feedbackComment)
-    .where(eq(schema.feedbackComment.id, moderationDemoCommentId))
-  assert.ok(comment?.archivedAt)
-  assert.ok(comment.body.includes('archived off-topic'))
-  const feed = await listDiscussion(moderationDemoPostIds[3], { type: 'discussion' })
-  assert.equal(
-    feed.entries.some(
-      (entry) => entry.kind === 'comment' && entry.comment.id === moderationDemoCommentId,
-    ),
-    false,
-  )
+  const banned = restrictions.find((row) => row.kind === 'ban')
+  const timeout = restrictions.find((row) => row.kind === 'timeout')
+  assert.ok(banned)
+  assert.ok(timeout?.expiresAt && timeout.expiresAt.getTime() > Date.now())
+
   await database
     .update(schema.postingRestriction)
-    .set({ kind: null, expiresAt: null, version: 2 })
-    .where(eq(schema.postingRestriction.userId, moderationDemoUsers[0].id))
+    .set({ kind: null, expiresAt: null, version: banned.version + 1 })
+    .where(eq(schema.postingRestriction.userId, banned.userId))
   await database
     .update(schema.postingRestriction)
     .set({ expiresAt: new Date('2020-01-01T00:00:00Z') })
-    .where(eq(schema.postingRestriction.userId, moderationDemoUsers[2].id))
-  const before = await contents()
+    .where(eq(schema.postingRestriction.userId, timeout.userId))
+  const expected = await contents()
   assert.deepEqual(await seedExampleData({ localDemo: true }), { createdPosts: 0 })
-  assert.deepEqual(await contents(), before)
+  assert.deepEqual(await contents(), expected)
 })

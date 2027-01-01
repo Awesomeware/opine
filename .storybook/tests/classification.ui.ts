@@ -97,12 +97,10 @@ test('game topics retain their privacy guidance when returning to the topic', as
   await expect(
     page.getByText('Describe the support process and experience', { exact: false }),
   ).toBeVisible()
-  await expect(page.getByLabel('Service channel (optional)')).toHaveCount(0)
   await page.getByRole('button', { name: 'Game experience', exact: true }).click()
   await page.getByRole('radio', { name: 'General game feedback', exact: true }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.getByRole('radio', { name: 'Customer service', exact: true }).check()
-  await expect(page.getByLabel('Service channel (optional)')).toHaveCount(0)
   await expect(
     page.getByText('Describe the support process and experience', { exact: false }),
   ).toBeVisible()
@@ -115,7 +113,6 @@ test('all topics show only essential context through the production form at narr
   await page.goto(story('feedback-classificationform--all-topics'))
   const topics = page.getByRole('group', { name: 'What is this about?', exact: true })
   const groups = topics.getByRole('button')
-  await expect(groups.last()).toHaveAccessibleName('Studio and services')
   for (const group of await groups.all()) {
     await expect(group).toHaveAttribute('aria-expanded', 'false')
     await group.click()

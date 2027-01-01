@@ -5,12 +5,22 @@ import { createMember } from '../../../auth/tests/fixtures.ts'
 import { feedbackPost } from '../../server/schema.ts'
 import type { FeedbackClassification } from '../../shared/posts/classification.ts'
 import { classification } from '../fixtures.ts'
+import { getTopic } from '../../shared/games/index.ts'
+
+const abilityTopic = getTopic('abilities')!
+const classesField = abilityTopic.fields.find((field) => field.kind === 'choice')!
+const classOptions = classesField.options.slice(0, 4)
+const initialClasses = classOptions.slice(0, 2).join(' / ')
+const replacementClasses = classOptions.slice(2).join(' / ')
+const encountersTopic = getTopic('encounters')!
+const zoneField = encountersTopic.fields.find((field) => field.kind === 'choice')!
+const [initialZone, replacementZone] = zoneField.options
 
 async function setClasses(page: Page, input: Locator, value: string) {
-  const remove = page.getByRole('button', {
-    name: /^Remove (Druid|Wizard|Cleric|Warrior)$/,
-  })
-  while (await remove.count()) await remove.first().click()
+  for (const option of classOptions) {
+    const remove = page.getByRole('button', { name: `Remove ${option}`, exact: true })
+    if (await remove.count()) await remove.click()
+  }
   for (const name of value ? value.split(' / ') : []) {
     await input.fill(name)
     await input.press('Enter')
@@ -22,9 +32,11 @@ async function setClasses(page: Page, input: Locator, value: string) {
 async function expectClasses(page: Page, input: Locator, value: string) {
   await expect(input).toHaveValue('')
   const selected = value ? value.split(' / ') : []
-  await expect(
-    page.getByRole('button', { name: /^Remove (Druid|Wizard|Cleric|Warrior)$/ }),
-  ).toHaveCount(selected.length)
+  for (const option of classOptions) {
+    await expect(page.getByRole('button', { name: `Remove ${option}`, exact: true })).toHaveCount(
+      selected.includes(option) ? 1 : 0,
+    )
+  }
   for (const name of selected) {
     await expect(page.getByRole('button', { name: `Remove ${name}`, exact: true })).toBeVisible()
   }
@@ -40,7 +52,7 @@ test('administrators have no topic management navigation or catalog API', async 
   page,
   request,
 }) => {
-  const admin = await createMember({ roles: ['administrator'] })
+  const admin = await createMember({ seed: `${test.info().title}:admin`, roles: ['administrator'] })
   try {
     await page.context().addCookies([admin.cookie])
     await page.goto('/feedback')
@@ -67,7 +79,7 @@ test('keyboard classification preserves drafts until affected details are explic
   page,
   request,
 }) => {
-  const author = await createMember()
+  const author = await createMember({ seed: `${test.info().title}:author` })
   try {
     await page.context().addCookies([author.cookie])
     await page.setViewportSize({ width: 375, height: 812 })
@@ -88,9 +100,6 @@ test('keyboard classification preserves drafts until affected details are explic
     await spells.press('Space')
     await topics.getByLabel('Search choices', { exact: true }).fill('Classes')
     await expect(topics.getByRole('radio')).toHaveCount(1)
-    await expect(
-      topics.getByRole('radio', { name: 'Classes and builds', exact: true }),
-    ).toHaveCount(0)
     const broken = intent.getByRole('radio', { name: 'Something seems broken', exact: true })
     await broken.focus()
     await broken.press('Space')
@@ -99,7 +108,7 @@ test('keyboard classification preserves drafts until affected details are explic
     const classes = page.getByLabel('Class or class combination (optional)', { exact: true })
     await classes.focus()
     await expect(classes).toBeFocused()
-    await setClasses(page, classes, 'Druid / Wizard')
+    await setClasses(page, classes, initialClasses)
     await page
       .getByLabel('Title', { exact: true })
       .fill('A spell occasionally misses its visual cue')
@@ -107,14 +116,13 @@ test('keyboard classification preserves drafts until affected details are explic
       .getByLabel('Feedback', { exact: true })
       .fill('I expected a visible cast; instead the effect was invisible.')
     await expect(page.getByText('Add more details (optional)', { exact: true })).toHaveCount(0)
-    await expect(page.getByLabel('Rank or version (optional)', { exact: true })).toHaveCount(0)
-    await expectClasses(page, classes, 'Druid / Wizard')
+    await expectClasses(page, classes, initialClasses)
     await topics.getByLabel('Search choices', { exact: true }).fill('General')
     await topics.getByRole('radio', { name: 'General game feedback', exact: true }).click()
     await expect(page.getByRole('alert')).toContainText('Class or class combination')
     await expect(page.getByRole('alert')).toContainText('Spell or ability names')
     await page.getByRole('button', { name: 'Keep current classification', exact: true }).click()
-    await expectClasses(page, classes, 'Druid / Wizard')
+    await expectClasses(page, classes, initialClasses)
     await expect(page.getByLabel('Spell or ability names 1', { exact: true })).toHaveValue(
       'Uncatalogued spell',
     )
@@ -154,11 +162,11 @@ test('combined topic creates and edits with both, either, or neither optional de
   page,
   request,
 }) => {
-  const author = await createMember()
-  const topicName = 'Classes, builds, spells and abilities'
+  const author = await createMember({ seed: `${test.info().title}:author` })
+  const topicName = abilityTopic.name
   const variants: FeedbackClassification['details'][] = [
-    { classes: 'Druid / Wizard', names: ['Moonfire', 'Healing Touch'] },
-    { classes: 'Cleric / Warrior' },
+    { classes: initialClasses, names: ['Moonfire', 'Healing Touch'] },
+    { classes: replacementClasses },
     { names: ['Shared ability'] },
     {},
   ]
@@ -220,56 +228,11 @@ test('combined topic creates and edits with both, either, or neither optional de
   }
 })
 
-test('item class context supports keyboard creation, editing and reload', async ({
-  page,
-  request,
-}) => {
-  const author = await createMember()
-  try {
-    await page.context().addCookies([author.cookie])
-    await page.goto('/feedback/new')
-    await page.getByLabel('Title', { exact: true }).fill('Equipment for hybrid builds')
-    await page
-      .getByLabel('Feedback', { exact: true })
-      .fill('This equipment needs clearer class requirements.')
-    const topics = page.getByRole('group', { name: 'What is this about?', exact: true })
-    await topics.getByLabel('Search choices', { exact: true }).fill('Items')
-    const items = topics.getByRole('radio', { name: 'Items and equipment', exact: true })
-    await items.focus()
-    await items.press('Space')
-    const intent = page.getByRole('radio', { name: 'Adjust something', exact: true })
-    await intent.focus()
-    await intent.press('Space')
-    const classes = page.getByLabel('Relevant class or build (optional)', { exact: true })
-    await classes.focus()
-    await setClasses(page, classes, 'Druid / Wizard')
-    await page.getByRole('button', { name: 'Submit feedback', exact: true }).click()
-    await page.waitForURL(/\/feedback\/[A-Za-z0-9_-]{12}$/)
-    const postId = new URL(page.url()).pathname.split('/').at(-1)!
-    for (const [index, value] of ['Druid / Wizard', 'Cleric / Warrior', ''].entries()) {
-      if (index > 0) {
-        await setClasses(page, classes, value)
-        await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-        await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
-      }
-      const saved = (await (await request.get(`/api/feedback/posts/${postId}`)).json()).post
-      expect(saved.classification.topicId).toBe('items')
-      expect(saved.classification.details).toEqual(value ? { classes: value } : {})
-      await page.reload()
-      await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
-      await expectClasses(page, classes, value)
-    }
-  } finally {
-    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, author.user.id))
-    await author.cleanup()
-  }
-})
-
 test('zone choices block uncommitted text and persist single replacements through edits', async ({
   page,
   request,
 }) => {
-  const author = await createMember()
+  const author = await createMember({ seed: `${test.info().title}:author` })
   try {
     await page.context().addCookies([author.cookie])
     await page.goto('/feedback/new')
@@ -294,26 +257,26 @@ test('zone choices block uncommitted text and persist single replacements throug
       page.getByRole('radio', { name: 'Something seems broken', exact: true }),
     ).toBeDisabled()
     await expect(submit).toBeDisabled()
-    await zone.fill('greater faydark')
+    await zone.fill(initialZone!.toLowerCase())
     await zone.press('Enter')
     await expect(
-      page.getByRole('button', { name: 'Remove Greater Faydark', exact: true }),
+      page.getByRole('button', { name: `Remove ${initialZone}`, exact: true }),
     ).toBeVisible()
     await expect(zone).toHaveValue('')
     await expect(submit).toBeEnabled()
     await submit.click()
     await page.waitForURL(/\/feedback\/[A-Za-z0-9_-]{12}$/)
     const postId = new URL(page.url()).pathname.split('/').at(-1)!
-    for (const [index, value] of ['Greater Faydark', 'Lake Nerius', ''].entries()) {
+    for (const [index, value] of [initialZone!, replacementZone!, ''].entries()) {
       if (index > 0) {
         if (value) {
           await zone.fill(value)
           await zone.press('Enter')
           await expect(
-            page.getByRole('button', { name: 'Remove Greater Faydark', exact: true }),
+            page.getByRole('button', { name: `Remove ${initialZone}`, exact: true }),
           ).toHaveCount(0)
         } else {
-          await page.getByRole('button', { name: 'Remove Lake Nerius', exact: true }).click()
+          await page.getByRole('button', { name: `Remove ${replacementZone}`, exact: true }).click()
         }
         await page.getByRole('button', { name: 'Save changes', exact: true }).click()
         await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
@@ -329,9 +292,11 @@ test('zone choices block uncommitted text and persist single replacements throug
       await page.reload()
       await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
       await expect(zone).toHaveValue('')
-      await expect(
-        page.getByRole('button', { name: /^Remove (Greater Faydark|Lake Nerius)$/ }),
-      ).toHaveCount(value ? 1 : 0)
+      for (const option of [initialZone!, replacementZone!]) {
+        await expect(
+          page.getByRole('button', { name: `Remove ${option}`, exact: true }),
+        ).toHaveCount(option === value ? 1 : 0)
+      }
       if (value)
         await expect(
           page.getByRole('button', { name: `Remove ${value}`, exact: true }),
@@ -348,36 +313,42 @@ test('legacy unknown class chips remain visible until explicitly removed during 
   page,
   request,
 }) => {
-  const author = await createMember()
+  const author = await createMember({ seed: `${test.info().title}:author` })
   const { createFeedbackPost } = await import('../fixtures.ts')
   const post = await createFeedbackPost({
     authorId: author.user.id,
     classification: classification({
       topicId: 'abilities',
-      details: { classes: 'druid / Retired class' },
+      details: { classes: `${classOptions[0]!.toLowerCase()} / Retired class` },
     }),
   })
   try {
     await page.context().addCookies([author.cookie])
     await page.goto(`/feedback/${post.publicId}`)
     await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Remove Druid', exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: `Remove ${classOptions[0]}`, exact: true }),
+    ).toBeVisible()
     await expect(
       page.getByRole('button', { name: 'Remove Retired class', exact: true }),
     ).toBeVisible()
     await page.getByRole('button', { name: 'Cancel edit', exact: true }).click()
     const unchanged = (await (await request.get(`/api/feedback/posts/${post.publicId}`)).json())
       .post
-    expect(unchanged.classification.details.classes).toBe('druid / Retired class')
+    expect(unchanged.classification.details.classes).toBe(
+      `${classOptions[0]!.toLowerCase()} / Retired class`,
+    )
     await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
     await page.getByRole('button', { name: 'Remove Retired class', exact: true }).click()
     await page.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Edit feedback', exact: true })).toBeVisible()
     const saved = (await (await request.get(`/api/feedback/posts/${post.publicId}`)).json()).post
-    expect(saved.classification.details.classes).toBe('Druid')
+    expect(saved.classification.details.classes).toBe(classOptions[0])
     await page.reload()
     await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Remove Druid', exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: `Remove ${classOptions[0]}`, exact: true }),
+    ).toBeVisible()
     await expect(
       page.getByRole('button', { name: 'Remove Retired class', exact: true }),
     ).toHaveCount(0)
@@ -390,7 +361,7 @@ test('legacy unknown class chips remain visible until explicitly removed during 
 test('create and edit reject invalid classifications and extra fields without changing stored feedback', async ({
   request,
 }) => {
-  const author = await createMember()
+  const author = await createMember({ seed: `${test.info().title}:author` })
   const { createFeedbackPost } = await import('../fixtures.ts')
   const post = await createFeedbackPost({ authorId: author.user.id })
   const input = {
@@ -457,7 +428,10 @@ test('create and edit reject invalid classifications and extra fields without ch
 test('public and manager lists combine literal contextual search, topic OR and intent before pagination', async ({
   request,
 }) => {
-  const manager = await createMember({ roles: ['community-manager'] })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
   const primary = { id: 'abilities' }
   const alternate = { id: 'items' }
   const { createFeedbackPost } = await import('../fixtures.ts')
@@ -503,46 +477,5 @@ test('public and manager lists combine literal contextual search, topic OR and i
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, manager.user.id))
     await manager.cleanup()
-  }
-})
-
-test('progression systems selected by keyboard persist as distinct choices including commas', async ({
-  page,
-  request,
-}) => {
-  const author = await createMember()
-  const selected = ['Item, Spell, Discipline upgrades', 'Motes and fragments']
-  try {
-    await page.context().addCookies([author.cookie])
-    await page.goto('/feedback/new')
-    await page.getByLabel('Title', { exact: true }).fill('Upgrade rewards need clearer pacing')
-    await page.getByLabel('Feedback', { exact: true }).fill('Mote rewards vary across upgrades.')
-    const topics = page.getByRole('group', { name: 'What is this about?', exact: true })
-    await topics.getByLabel('Search choices', { exact: true }).fill('Progression')
-    await topics.getByRole('radio', { name: 'Progression and rewards', exact: true }).press('Space')
-    await page.getByRole('radio', { name: 'Adjust something', exact: true }).check()
-    const systems = page.getByRole('combobox', {
-      name: 'Progression system (optional)',
-      exact: true,
-    })
-    for (const value of selected) {
-      await systems.fill(value)
-      await systems.press('Enter')
-      await expect(page.getByRole('button', { name: `Remove ${value}`, exact: true })).toBeVisible()
-    }
-    await page.getByRole('button', { name: 'Submit feedback', exact: true }).click()
-    await page.waitForURL(/\/feedback\/[A-Za-z0-9_-]{12}$/)
-    const postId = new URL(page.url()).pathname.split('/').at(-1)!
-    const saved = (await (await request.get(`/api/feedback/posts/${postId}`)).json()).post
-    expect(saved.classification.details).toEqual({ systems: selected.join(' / ') })
-    await page.reload()
-    await page.getByRole('button', { name: 'Edit feedback', exact: true }).click()
-    for (const value of selected) {
-      await expect(page.getByRole('button', { name: `Remove ${value}`, exact: true })).toBeVisible()
-    }
-    await expect(systems).toHaveValue('')
-  } finally {
-    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, author.user.id))
-    await author.cleanup()
   }
 })

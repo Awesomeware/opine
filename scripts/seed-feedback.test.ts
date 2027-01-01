@@ -22,27 +22,40 @@ function post() {
 
 test('reviewed feedback parsing preserves complete text, classification and creation time', () => {
   const source = post()
-  const input = { complete: true, posts: [source, { ...source, id: 'post-0002' }] }
+  const input = { complete: true, posts: [source] }
   const parsed = parseFeedbackSeed(input)
   assert.equal(parsed[0]!.title, source.title)
   assert.equal(parsed[0]!.description, source.description)
   assert.deepEqual(parsed[0]!.classification, source.classification)
   assert.equal(parsed[0]!.createdAt.toISOString(), source.createdAt)
+})
+
+test('feedback parsing gives repeatable identities and shares one author across posts', () => {
+  const source = post()
+  const input = { complete: true, posts: [source, { ...source, id: 'post-0002' }] }
+  const parsed = parseFeedbackSeed(input)
+
   assert.equal(parsed[0]!.authorId, parsed[1]!.authorId)
   assert.notEqual(parsed[0]!.id, parsed[1]!.id)
   assert.deepEqual(parseFeedbackSeed(input), parsed)
 })
 
-test('feedback parsing rejects incomplete, invalid, duplicate and unreviewed batches', () => {
+test('feedback parsing requires a complete nonempty export', () => {
   for (const input of [
     null,
     {},
     { complete: false, posts: [post()] },
     { complete: true, posts: [] },
-    { complete: true, posts: [post(), post()] },
   ]) {
-    assert.throws(() => parseFeedbackSeed(input))
+    assert.throws(() => parseFeedbackSeed(input), /complete, nonempty reviewed feedback export/)
   }
+})
+
+test('feedback parsing rejects duplicate post identities', () => {
+  assert.throws(() => parseFeedbackSeed({ complete: true, posts: [post(), post()] }), /duplicate/)
+})
+
+test('feedback parsing rejects invalid or unreviewed posts', () => {
   for (const override of [
     { id: 'unknown' },
     { authorName: '' },
@@ -56,12 +69,8 @@ test('feedback parsing rejects incomplete, invalid, duplicate and unreviewed bat
     { classificationReview: undefined },
     { reviewFlags: ['empty-body'] },
   ]) {
-    assert.throws(() =>
-      parseFeedbackSeed({
-        complete: true,
-        posts: [post(), { ...post(), id: 'post-0002', ...override }],
-      }),
-    )
+    const input = { complete: true, posts: [{ ...post(), ...override }] }
+    assert.throws(() => parseFeedbackSeed(input), /Invalid, duplicate, or unreviewed seed post/)
   }
 })
 

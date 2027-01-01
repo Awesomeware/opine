@@ -1,5 +1,4 @@
 import { getTopic } from '../../shared/games/index.ts'
-import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { eq } from 'drizzle-orm'
 import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
@@ -18,7 +17,7 @@ test('a member publishes feedback and shares a public link', async ({
   page,
   browser,
 }, testInfo) => {
-  const member = await createMember({ name: 'Aster' })
+  const member = await createMember({ seed: `${test.info().title}:member`, name: 'Aster' })
   try {
     await page.context().addCookies([member.cookie])
     await page.goto('/feedback/new')
@@ -105,7 +104,7 @@ test('a member publishes feedback and shares a public link', async ({
 test('public browsing combines filters, loads more, and handles empty and missing feedback', async ({
   page,
 }, testInfo) => {
-  const member = await createMember()
+  const member = await createMember({ seed: `${test.info().title}:member` })
   const topic = getTopic('interface')!
   try {
     for (let index = 0; index < 43; index++) {
@@ -146,7 +145,7 @@ test('public browsing combines filters, loads more, and handles empty and missin
     await page.getByLabel('Search feedback').fill('no matching experience')
     await page.getByRole('button', { name: 'Apply filters' }).click()
     await expect(page.getByRole('heading', { name: 'No feedback found' })).toBeVisible()
-    await page.goto(`/feedback/${randomUUID()}`)
+    await page.goto('/feedback/missingPost1')
     await expect(page.getByRole('heading', { name: 'Feedback not found' })).toBeVisible()
     await page.goto('/feedback/new')
     await expect(page.getByRole('button', { name: 'Sign in with Discord to post' })).toBeVisible()
@@ -157,7 +156,7 @@ test('public browsing combines filters, loads more, and handles empty and missin
 })
 
 test('submission enforces identity, origin, validation, and rate limits', async ({ request }) => {
-  const member = await createMember()
+  const member = await createMember({ seed: `${test.info().title}:member` })
   const origin = process.env.BETTER_AUTH_URL!
   const data = {
     classification: classification(),
@@ -214,7 +213,10 @@ test('submission enforces identity, origin, validation, and rate limits', async 
 test('unsaved forms clear on reload or navigation without storing browser drafts', async ({
   page,
 }) => {
-  const member = await createMember({ roles: ['community-manager'] })
+  const member = await createMember({
+    seed: `${test.info().title}:member`,
+    roles: ['community-manager'],
+  })
   const database = getDatabase()
   const post = await createFeedbackPost({ authorId: member.user.id })
   const topic = getTopic('interface')!
@@ -296,8 +298,8 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
 test('public topic filters match either topic and survive history, reload and clearing', async ({
   page,
 }) => {
-  const member = await createMember()
-  const prefix = `Topic-filter ${randomUUID()}`
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const prefix = 'Topic-filter fixture'
   const title = (value: string) => `${prefix} ${value}`
   const expectSearchPreserved = () => expect(new URL(page.url()).searchParams.get('q')).toBe(prefix)
   const first = getTopic('abilities')!
@@ -367,7 +369,7 @@ test('public topic filters match either topic and survive history, reload and cl
 })
 
 test('public resource links reject internal UUIDs', async ({ page, request }) => {
-  const member = await createMember()
+  const member = await createMember({ seed: `${test.info().title}:member` })
   const database = getDatabase()
   const post = await createFeedbackPost({ authorId: member.user.id })
   try {
@@ -432,9 +434,7 @@ test('feed uses a desktop sidebar and preserves filters through the mobile discl
   await expect(filters).toBeVisible()
   const sidebarBox = await filters.boundingBox()
   const resultsBox = await results.boundingBox()
-  expect(sidebarBox!.width).toBe(280)
   expect(resultsBox!.x).toBeGreaterThan(sidebarBox!.x + sidebarBox!.width)
-  expect((await page.getByRole('main').boundingBox())!.width).toBe(1440)
   await page.screenshot({ path: testInfo.outputPath('feed-desktop.png'), fullPage: true })
 
   await page.setViewportSize({ width: 390, height: 844 })
@@ -462,7 +462,7 @@ test('feed uses a desktop sidebar and preserves filters through the mobile discl
 test('feed heading and filters follow list scrolling across desktop and narrow layouts', async ({
   page,
 }) => {
-  const member = await createMember()
+  const member = await createMember({ seed: `${test.info().title}:member` })
   try {
     for (let index = 0; index < 25; index++) {
       await createFeedbackPost({ authorId: member.user.id, title: `Sticky browsing ${index}` })

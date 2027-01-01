@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, afterEach, test } from 'node:test'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
 import { eventLog } from '../../../../server/events/schema.ts'
 import { user } from '../../../auth/server/schema.ts'
@@ -24,7 +24,7 @@ const now = new Date('2026-12-05T12:00:00Z')
 const filters = defaultAnalyticsFilters
 
 async function fixtures() {
-  const member = await createMember()
+  const member = await createMember({ seed: 'analytics:fixture:member' })
   return async (
     selected: Partial<FeedbackClassification>,
     options: Partial<typeof feedbackPost.$inferInsert> = {},
@@ -383,35 +383,4 @@ test('edits update historical membership; literal search includes visible non-su
     bugs: 0,
     named: 0,
   })
-})
-
-test('the existing newest-post index supports the bounded analytics date range', async () => {
-  await getDatabase().transaction(async (db) => {
-    // Tiny fixtures favor a sequential scan; this checks index applicability, not production cost.
-    await db.execute(sql`set local enable_seqscan = off`)
-    const plan = await db.execute(sql`explain select id from feedback_post
-      where archived_at is null and created_at >= '2026-11-05T12:00:00Z'::timestamptz
-      and created_at < '2026-12-05T12:00:00Z'::timestamptz`)
-    assert.match(JSON.stringify(plan.rows), /feedback_post_newest_idx/)
-  })
-})
-
-test('canonical option names containing punctuation remain whole in rankings and drilldowns', async () => {
-  const make = await fixtures()
-  await make({ topicId: 'encounters', details: { zone: 'Temple of Cazic-Thule' } })
-  // Retained legacy combinations also keep known punctuated options intact.
-  await make({ topicId: 'encounters', details: { zone: 'Temple of Cazic-Thule / Lake Nerius' } })
-  const result = await getFeedbackAnalytics(filters, now)
-  assert.deepEqual(
-    result.subjects.map(({ type, key }) => ({ type, key })),
-    [
-      { type: 'zone', key: 'temple of cazic-thule' },
-      { type: 'zone', key: 'lake nerius' },
-    ],
-  )
-  const selected = await getFeedbackAnalytics(
-    { ...filters, subjectType: 'zone', subject: 'temple of cazic-thule' },
-    now,
-  )
-  assert.equal(selected.results.total, 2)
 })

@@ -65,6 +65,8 @@ Use the [verification workflow](.agents/skills/opine-verify/SKILL.md) when valid
 
 ### Test design
 
+- Test our own business logic and functions. Assume external libraries and frameworks work; exercise them as needed, but assert our behavior rather than their internals or guarantees. Do not test migration history. Applying migrations to prepare an isolated test database is setup, not a test.
+
 - Keep each test as short as clarity allows and focused on one distinct behavior. Avoid bundling unrelated checks or duplicating coverage.
 - Avoid mocking when practical; prefer exercising real implementations. Each mock couples the test to assumptions about another system's behavior, which can drift from reality.
 - Assert observable outcomes rather than implementation details. Test internal details only when they are important correctness requirements, not incidental implementation choices.

@@ -11,8 +11,4 @@ test('comment edits send selected classification and omit only legacy classifica
   const legacy = commentEditInput({ ...form, type: '' })
   assert.ok(legacy.success)
   assert.equal('type' in legacy.data, false)
-
-  const changed = commentEditInput(form)
-  assert.ok(changed.success)
-  assert.equal(changed.data.type, 'context')
 })

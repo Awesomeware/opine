@@ -34,7 +34,7 @@ test('a database session survives reload and sign-out invalidates its cookie', a
   page,
   request,
 }) => {
-  const member = await createMember({ name: 'Test Member' })
+  const member = await createMember({ seed: `${test.info().title}:member`, name: 'Test Member' })
   try {
     await page.context().addCookies([member.cookie])
     await page.goto('/')
@@ -56,11 +56,21 @@ test('a database session survives reload and sign-out invalidates its cookie', a
 test('only administrators manage roles, with current grants and same-origin requests', async ({
   request,
 }) => {
-  const member = await createMember()
-  const manager = await createMember({ roles: ['community-manager'] })
-  const administrator = await createMember({ roles: ['administrator'] })
-  const both = await createMember({ roles: ['community-manager', 'administrator'] })
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
+  const administrator = await createMember({
+    seed: `${test.info().title}:administrator`,
+    roles: ['administrator'],
+  })
+  const both = await createMember({
+    seed: `${test.info().title}:both`,
+    roles: ['community-manager', 'administrator'],
+  })
   const expired = await createMember({
+    seed: `${test.info().title}:expired`,
     roles: ['administrator'],
     expiresAt: new Date(Date.now() - 60_000),
   })
@@ -152,7 +162,10 @@ test('forged IP headers cannot bypass the sign-in limit', async ({ request }) =>
 })
 
 test('role requests authorize only after the complete body is parsed', async () => {
-  const administrator = await createMember({ roles: ['administrator'] })
+  const administrator = await createMember({
+    seed: `${test.info().title}:administrator`,
+    roles: ['administrator'],
+  })
   const origin = process.env.BETTER_AUTH_URL!
   const body = JSON.stringify({
     userId: administrator.user.id,

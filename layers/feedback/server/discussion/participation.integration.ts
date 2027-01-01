@@ -1,7 +1,7 @@
+import { testId } from '../../../../tests/helpers/test-data.ts'
 import { eq, sql } from 'drizzle-orm'
 import { NodePgPreparedQuery } from 'drizzle-orm/node-postgres/session'
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
 import { after, afterEach, test } from 'node:test'
 import { Client } from 'pg'
 import { eventLog } from '../../../../server/events/schema.ts'
@@ -33,8 +33,11 @@ function status(code: number) {
   return (error: unknown) => error instanceof FeedbackWriteError && error.statusCode === code
 }
 async function discussion() {
-  const author = await createMember({ name: 'Post author' })
-  const commenter = await createMember({ name: 'Comment author' })
+  const author = await createMember({ seed: 'participation:fixture:author', name: 'Post author' })
+  const commenter = await createMember({
+    seed: 'participation:fixture:commenter',
+    name: 'Comment author',
+  })
   const post = await createFeedbackPost({ authorId: author.user.id })
   return { author, commenter, post }
 }
@@ -67,8 +70,8 @@ test('comment ownership keeps contributions when an account is deleted and proje
   for (const privateValue of [commenter.user.email, commenter.user.id, commenter.session.token])
     assert.ok(!serialized.includes(privateValue))
   assert.equal((await getComment(post.id, comment.id, author.user.id))?.canEdit, false)
-  assert.equal(await getComment(randomUUID(), comment.id), undefined)
-  assert.equal(await getComment(post.id, randomUUID()), undefined)
+  assert.equal(await getComment(testId('missing-resource'), comment.id), undefined)
+  assert.equal(await getComment(post.id, testId('missing-resource')), undefined)
 })
 
 test('a failed comment write leaves no mutation and can be submitted again', async () => {
@@ -223,8 +226,8 @@ test('chronological comment pagination preserves timestamp ties and direct links
   )
   const last = comments.at(-1)!
   assert.equal((await getComment(post.id, last.id))?.body, last.body)
-  await assert.rejects(listComments(randomUUID()), status(404))
-  await assert.rejects(getReactions(randomUUID()), status(404))
+  await assert.rejects(listComments(testId('missing-resource')), status(404))
+  await assert.rejects(getReactions(testId('missing-resource')), status(404))
 })
 
 test('reaction counts and viewer choice share one snapshot during a concurrent reaction', async (t) => {
@@ -232,6 +235,7 @@ test('reaction counts and viewer choice share one snapshot during a concurrent r
   const writer = new Client({ connectionString: process.env.OPINE_TEST_DATABASE_URL })
   await writer.connect()
   let inserted = false
+  // Schedule a concurrent commit without replacing query results; the snapshot is our contract.
   const execute = NodePgPreparedQuery.prototype.execute
   t.mock.method(
     NodePgPreparedQuery.prototype,

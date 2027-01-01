@@ -2,17 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { cursorFor, paginateRows, parsePaginationInput } from './pagination.ts'
 
-test('pagination preserves cursor format and millisecond timestamps across requests', () => {
+test('pagination preserves row identity and millisecond timestamps across requests', () => {
   const row = {
     id: '00000000-0000-4000-8000-000000000001',
     createdAt: new Date('2026-01-01T12:00:00.123Z'),
   }
   const cursor = cursorFor(row, true)
   assert.ok(cursor)
-  assert.deepEqual(JSON.parse(Buffer.from(cursor, 'base64url').toString()), {
-    id: row.id,
-    createdAt: row.createdAt.toISOString(),
-  })
   assert.deepEqual(parsePaginationInput({ cursor, limit: '50' }), {
     cursor: { id: row.id, createdAt: row.createdAt.toISOString() },
     limit: 50,

@@ -15,15 +15,15 @@ Inspect the requested diff, including relevant untracked files, and identify aff
 
 For code changes, run `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, and a production build, plus relevant tests. `pnpm test:e2e` already runs `pnpm build`; count that build once for the same revision.
 
-| Change                                                      | Relevant additional evidence                                                                         |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Pure logic or validation                                    | `pnpm test`; cover meaningful failures as well as successful results                                 |
-| Queries, writes, authentication, concurrency, or migrations | `pnpm test:integration`; use the existing disposable database suites                                 |
-| HTTP or application interaction behavior                    | `pnpm test:e2e`; include changed authorization and keyboard journeys where relevant                  |
-| Components, stories, or UI foundations                      | `pnpm storybook:typecheck` and `pnpm test:ui`; add application E2E when integration behavior changes |
-| Schema or migration history                                 | `pnpm db:check` and relevant database upgrade/retention coverage from the migration guide            |
-| Docker packaging or deployment tooling                      | Build the deployment image and run `scripts/test-deployment.sh` as documented in the Render guide    |
-| Documentation or instruction Markdown only                  | Check formatting and local links; review commands and policy against their canonical sources         |
+| Change                                                      | Relevant additional evidence                                                                                      |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Pure logic or validation                                    | `pnpm test`; cover meaningful failures as well as successful results                                              |
+| Queries, writes, authentication, concurrency, or migrations | `pnpm test:integration`; use the existing disposable database suites                                              |
+| HTTP or application interaction behavior                    | `pnpm test:e2e`; include changed authorization and keyboard journeys where relevant                               |
+| Components, stories, or UI foundations                      | `pnpm storybook:typecheck` and `pnpm test:ui`; add application E2E when integration behavior changes              |
+| Schema or migration history                                 | Review SQL and compatibility using the migration guide; test affected application behavior, not migration history |
+| Docker packaging or deployment tooling                      | Build the deployment image and run `scripts/test-deployment.sh` as documented in the Render guide                 |
+| Documentation or instruction Markdown only                  | Check formatting and local links; review commands and policy against their canonical sources                      |
 
 Changes spanning areas need the combined relevant checks. CI and release candidates retain the full checks in [testing guidance](../../../docs/testing.md); a scoped local run does not replace them. Markdown under `config/` is runtime content, not a documentation-only change.
 

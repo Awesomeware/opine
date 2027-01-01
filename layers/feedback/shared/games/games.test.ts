@@ -1,32 +1,64 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { selectedGame, selectGame, validateGamePackage } from './index.ts'
-import { eqlegends } from './eqlegends/index.ts'
+import type { GamePackage } from './types.ts'
 import { subjectGroups } from '../analytics/subject-config.ts'
 
+const fixture: GamePackage = {
+  id: 'example',
+  name: 'Example',
+  topicGroups: [{ value: 'general', label: 'General' }],
+  topics: [
+    {
+      id: 'topic',
+      name: 'Topic',
+      icon: 'example',
+      description: 'Example topic',
+      group: 'general',
+      fields: [
+        { key: 'name', label: 'Name', kind: 'text', maxLength: 20 },
+        {
+          key: 'colors',
+          label: 'Colors',
+          kind: 'choice',
+          maxLength: 20,
+          options: ['Red-Blue', 'Green, Gold'],
+          multiple: true,
+          limit: 2,
+        },
+      ],
+    },
+  ],
+  subjectGroups: [
+    {
+      id: 'subject',
+      label: 'Subjects',
+      singular: 'Subject',
+      sources: [{ topicId: 'topic', field: 'name' }],
+    },
+  ],
+}
+
 test('one installation selection supplies the complete game package', () => {
-  assert.equal(selectGame({ game: 'eqlegends' }), selectedGame)
-  assert.equal(selectedGame.topics.length, 17)
-  assert.equal(selectedGame.topicGroups.length, 4)
+  assert.equal(selectGame({ game: selectedGame.id }), selectedGame)
   assert.equal(subjectGroups, selectedGame.subjectGroups)
-  assert.deepEqual(
-    selectedGame.topics.find((topic) => topic.id === 'abilities')?.fields.map((field) => field.key),
-    ['names', 'classes'],
-  )
+})
+
+test('installation selection rejects malformed or unsupported configuration', () => {
   for (const invalid of [
     null,
     [],
     {},
     { game: 'unknown' },
-    { game: 'EQLEGENDS' },
-    { game: 'eqlegends', other: true },
+    { game: selectedGame.id.toUpperCase() },
+    { game: selectedGame.id, other: true },
   ]) {
     assert.throws(() => selectGame(invalid), /Invalid config\/game.json/)
   }
 })
 
 test('game definitions reject ambiguous topics, missing controls and invalid analytics mappings', () => {
-  const cases: ((game: typeof eqlegends) => void)[] = [
+  const cases: ((game: GamePackage) => void)[] = [
     (game) => {
       game.subjectGroups = []
     },
@@ -65,39 +97,32 @@ test('game definitions reject ambiguous topics, missing controls and invalid ana
     },
   ]
   for (const mutate of cases) {
-    const game = structuredClone(eqlegends)
+    const game = structuredClone(fixture)
     mutate(game)
-    assert.throws(() => validateGamePackage(game), /Invalid game package eqlegends:/)
+    assert.throws(() => validateGamePackage(game), /Invalid game package example:/)
   }
 })
 
 test('choice field definitions enforce unique bounded options and single/multiple limits', () => {
   for (const override of [
     { options: [] },
-    { options: ['Druid', 'druid'] },
-    { options: [' Druid'] },
+    { options: ['Red', 'red'] },
+    { options: [' Red'] },
     { options: [''] },
-    { options: ['x'.repeat(201)] },
-    { options: ['Druid / Wizard'] },
-    { options: ['Druid\0'] },
+    { options: ['x'.repeat(21)] },
+    { options: ['Red / Blue'] },
+    { options: ['Red\0'] },
     { limit: 0 },
     { limit: 1.5 },
     { multiple: false, limit: 2 },
   ]) {
-    const game = structuredClone(eqlegends)
+    const game = structuredClone(fixture)
     Object.assign(game.topics[0]!.fields[1]!, override)
     assert.throws(() => validateGamePackage(game), /invalid choices/)
   }
-  const game = structuredClone(eqlegends)
-  game.topics[0]!.fields[1] = {
-    key: 'colors',
-    label: 'Colors',
-    kind: 'choice',
-    options: ['Red-Blue', 'Green, Gold'],
-    multiple: true,
-    limit: 2,
-    maxLength: 20,
-  }
-  game.subjectGroups = game.subjectGroups.filter((group) => group.id !== 'class')
+})
+
+test('valid synthetic game definitions preserve punctuation in choice options', () => {
+  const game = structuredClone(fixture)
   assert.equal(validateGamePackage(game), game)
 })

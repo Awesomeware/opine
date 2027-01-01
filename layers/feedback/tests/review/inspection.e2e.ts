@@ -11,9 +11,9 @@ test.afterAll(closeDatabase)
 test('deleted inspection is CM-only, opt-in, uncached and revoked on the next request', async ({
   request,
 }) => {
-  const member = await createMember()
-  const admin = await createMember({ roles: ['administrator'] })
-  const cm = await createMember({ roles: ['community-manager'] })
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const admin = await createMember({ seed: `${test.info().title}:admin`, roles: ['administrator'] })
+  const cm = await createMember({ seed: `${test.info().title}:cm`, roles: ['community-manager'] })
   const db = getDatabase()
   const post = await createFeedbackPost({
     authorId: member.user.id,

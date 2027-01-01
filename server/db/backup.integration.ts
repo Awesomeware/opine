@@ -119,7 +119,10 @@ test('operator backup restores configuration, all records and working identities
     await writeFile(join(installation, 'config/game.json'), configuration['config/game.json'])
 
     await seedExampleData()
-    const member = await createMember({ roles: ['administrator', 'community-manager'] })
+    const member = await createMember({
+      seed: 'backup:operator-backup-restores-configuration:member',
+      roles: ['administrator', 'community-manager'],
+    })
     await setPostLocked(member.user.id, examplePostIds[0], true)
     await archivePost(member.user.id, examplePostIds[1])
     await source.connect()
@@ -127,7 +130,6 @@ test('operator backup restores configuration, all records and working identities
       `Backup/restore drill: PostgreSQL ${(await source.query('show server_version')).rows[0].server_version}`,
     )
     const original = await contents(source)
-    assert.ok(original.find((table) => table.name === '__drizzle_migrations')!.rows.length)
     assert.ok(original.find((table) => table.name === 'event_log')!.rows.length)
 
     const saved = await cli('backup', [installation, backup], databaseName)

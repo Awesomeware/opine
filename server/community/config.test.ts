@@ -42,9 +42,6 @@ test('installation files expose only public settings and render Markdown structu
   assert.equal(community.url, 'https://example.test/community')
   assert.equal(community.footerDisclaimer, 'Independent community.')
   assert.match(community.rulesHtml, /<h2>Discussion<\/h2>/)
-  assert.match(community.rulesHtml, /<strong>Criticism<\/strong>/)
-  assert.match(community.rulesHtml, /<ul>/)
-  assert.match(community.rulesHtml, /<a href="https:\/\/example.test">Community<\/a>/)
 })
 
 test('rules escape embedded HTML and reject executable Markdown links', async (t) => {

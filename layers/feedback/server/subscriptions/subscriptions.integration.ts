@@ -44,15 +44,21 @@ function status(code: number) {
 }
 
 async function discussion() {
-  const author = await createMember({ name: 'Post author' })
-  const manager = await createMember({ name: 'Community manager', roles: ['community-manager'] })
+  const author = await createMember({ seed: 'subscriptions:fixture:author', name: 'Post author' })
+  const manager = await createMember({
+    seed: 'subscriptions:fixture:manager',
+    name: 'Community manager',
+    roles: ['community-manager'],
+  })
   const post = await createFeedbackPost({ authorId: author.user.id })
   return { author, manager, post }
 }
 
 test('following accepts repeated assignments, inboxes stay private, and unfollowing preserves received notifications', async () => {
   const { author, manager, post } = await discussion()
-  const outsider = await createMember()
+  const outsider = await createMember({
+    seed: 'subscriptions:following-accepts-repeated-assignments:outsider',
+  })
   await Promise.all(Array.from({ length: 3 }, () => setFollowing(author.user.id, post.id, true)))
   assert.equal((await getDatabase().select().from(feedbackFollow)).length, 1)
   await setFollowing(author.user.id, post.id, true)
@@ -120,6 +126,7 @@ test('inbox rows and unread count share one snapshot during notification deliver
   const writer = new Client({ connectionString: databaseUrl })
   await writer.connect()
   let inserted = false
+  // Schedule a concurrent commit without replacing query results; the snapshot is our contract.
   const execute = NodePgPreparedQuery.prototype.execute
   t.mock.method(
     NodePgPreparedQuery.prototype,

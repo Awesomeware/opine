@@ -1,16 +1,12 @@
+import { testId } from '../../../../tests/helpers/test-data.ts'
 import { createPublicId } from '../common/public-id.ts'
 import { resolvePostId, resolveCommentId, resolveResponseId } from '../common/resource-ids.ts'
 import { eq, sql } from 'drizzle-orm'
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
 import { after, afterEach, test } from 'node:test'
 import { Client } from 'pg'
 import { eventLog } from '../../../../server/events/schema.ts'
 import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
-import {
-  applyMigrations,
-  withMigrationDatabase,
-} from '../../../../tests/helpers/migration-database.ts'
 import { setUserRole } from '../../../auth/server/roles.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
@@ -62,53 +58,15 @@ function status(code: number) {
 }
 
 async function discussion() {
-  const author = await createMember({ name: 'Post author' })
-  const manager = await createMember({ name: 'Community manager', roles: ['community-manager'] })
+  const author = await createMember({ seed: 'outcomes:fixture:author', name: 'Post author' })
+  const manager = await createMember({
+    seed: 'outcomes:fixture:manager',
+    name: 'Community manager',
+    roles: ['community-manager'],
+  })
   const post = await createFeedbackPost({ authorId: author.user.id })
   return { author, manager, post }
 }
-
-// Keep the suite's container while exercising a real upgrade from the prior schema.
-test('the outcomes migration preserves existing posts, comments, follows, and receipts', async () => {
-  await withMigrationDatabase(async (isolated) => {
-    await applyMigrations(isolated, 0, 4)
-    const actorId = randomUUID()
-    const postId = randomUUID()
-    const commentId = randomUUID()
-    await isolated.query('insert into auth_user (id, name, email) values ($1, $2, $3)', [
-      actorId,
-      'Existing author',
-      'existing@example.test',
-    ])
-    await isolated.query(
-      "insert into feedback_post (id, author_id, category_id, title, description, version) select $1, $2, id, 'Existing proposal', 'Preserve this feedback', 3 from feedback_category limit 1",
-      [postId, actorId],
-    )
-    await isolated.query(
-      "insert into feedback_comment (id, post_id, author_id, body, type) values ($1, $2, $3, 'Existing question', 'question')",
-      [commentId, postId, actorId],
-    )
-    await isolated.query('insert into feedback_follow (post_id, user_id) values ($1, $2)', [
-      postId,
-      actorId,
-    ])
-    await isolated.query(
-      'insert into feedback_write_receipt (actor_id, request_id, operation, request_hash, result) values ($1, $2, $3, $4, $5)',
-      [actorId, randomUUID(), 'create-comment', 'existing-hash', { id: commentId, version: 1 }],
-    )
-    const beforePost = (await isolated.query('select * from feedback_post')).rows[0]
-    const preserved = ['feedback_comment', 'feedback_follow', 'feedback_write_receipt']
-    const before = await Promise.all(
-      preserved.map(async (table) => (await isolated.query(`select * from ${table}`)).rows),
-    )
-    await applyMigrations(isolated, 4, 5)
-    const afterPost = (await isolated.query('select * from feedback_post')).rows[0]
-    for (const [key, value] of Object.entries(beforePost)) assert.deepEqual(afterPost[key], value)
-    assert.equal(afterPost.workflow_version, 1)
-    for (const [index, table] of preserved.entries())
-      assert.deepEqual((await isolated.query(`select * from ${table}`)).rows, before[index])
-  })
-})
 
 test('concurrent official publications append independently and each notifies followers', async () => {
   const { author, manager, post } = await discussion()
@@ -151,7 +109,7 @@ test('concurrent official publications append independently and each notifies fo
   assert.deepEqual(publicResponse?.author, { name: 'Community manager' })
   for (const privateValue of [manager.user.email, manager.user.id, manager.session.token])
     assert.ok(!JSON.stringify(publicResponse).includes(privateValue))
-  assert.equal(await getOfficialResponse(randomUUID(), results[0]!.id), undefined)
+  assert.equal(await getOfficialResponse(testId('missing-resource'), results[0]!.id), undefined)
 })
 
 test('official response limits count existing rows and expire', async () => {
@@ -204,7 +162,10 @@ test('notification failure rolls back response so publication can be attempted a
 
 test('concurrent managers append responses while author edits preserve the current explanation', async () => {
   const { author, manager, post } = await discussion()
-  const other = await createMember({ roles: ['community-manager'] })
+  const other = await createMember({
+    seed: 'outcomes:concurrent-managers-append-responses:other',
+    roles: ['community-manager'],
+  })
   // Both representatives follow: publishing must not deadlock on each other's recipient rows.
   await setFollowing(manager.user.id, post.id, true)
   await setFollowing(other.user.id, post.id, true)

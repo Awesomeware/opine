@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { testId } from '../../../tests/helpers/test-data.ts'
 import { makeSignature } from 'better-auth/crypto'
 import { eq } from 'drizzle-orm'
 import { eventLog } from '../../../server/events/schema.ts'
@@ -8,21 +8,20 @@ import { createAuth } from '../server/auth.ts'
 import { account, session, user, userRole } from '../server/schema.ts'
 import type { PrivilegedRole } from '../shared/roles.ts'
 
-export async function createMember(
-  options: {
-    name?: string
-    email?: string
-    discordId?: string
-    roles?: PrivilegedRole[]
-    expiresAt?: Date
-  } = {},
-) {
+export async function createMember(options: {
+  seed: string
+  name?: string
+  email?: string
+  discordId?: string
+  roles?: PrivilegedRole[]
+  expiresAt?: Date
+}) {
   assert.ok(
     process.env.OPINE_TEST_DATABASE_URL,
     'Member fixtures require an isolated test database.',
   )
   assert.equal(process.env.DATABASE_URL, process.env.OPINE_TEST_DATABASE_URL)
-  const id = randomUUID()
+  const id = testId(`${options.seed}:user`)
   const database = getDatabase()
   const member = {
     id,
@@ -31,16 +30,16 @@ export async function createMember(
     emailVerified: true,
   }
   const memberSession = {
-    id: randomUUID(),
-    token: randomUUID(),
+    id: testId(`${options.seed}:session`),
+    token: testId(`${options.seed}:session-token`),
     userId: id,
     expiresAt: options.expiresAt ?? new Date(Date.now() + 60 * 60 * 1000),
   }
   await database.transaction(async (transaction) => {
     await transaction.insert(user).values(member)
     await transaction.insert(account).values({
-      id: randomUUID(),
-      accountId: options.discordId ?? randomUUID(),
+      id: testId(`${options.seed}:account`),
+      accountId: options.discordId ?? testId(`${options.seed}:discord`),
       providerId: 'discord',
       userId: id,
     })

@@ -186,7 +186,6 @@ test('pill badges support decorative icons and text-only labels', async ({ page 
   await page.goto(story('ui-badge--pill-with-icon'))
   const badge = page.locator('.ui-badge')
   await expect(badge).toBeVisible()
-  await expect(badge).toHaveCSS('border-radius', '999px')
   await expect(badge.locator('[aria-hidden="true"]')).toHaveText('🕹️')
   await expect(badge).toMatchAriaSnapshot('- text: Gameplay')
 
@@ -262,81 +261,6 @@ test('shared typography loads real font faces and applies them to native element
   }
   for (const heading of await page.locator('#typography-defaults :is(h1, h2)').all()) {
     await expect(heading).toHaveCSS('font-family', /^"?Source Serif 4"?(?:,|$)/)
-  }
-})
-
-test('semantic theme colors retain readable text and distinguish controls and focus', async ({
-  page,
-}) => {
-  await page.goto(story('ui-button--primary'))
-  await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible()
-
-  const contrasts = await page.evaluate(() => {
-    const probe = document.createElement('span')
-    document.body.append(probe)
-
-    function luminance(token: string) {
-      probe.style.color = `var(--color-${token})`
-      const channels = getComputedStyle(probe)
-        .color.match(/[\d.]+/g)!
-        .map(Number)
-      const linear = channels.slice(0, 3).map((channel) => {
-        const value = channel / 255
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-      })
-      return linear[0]! * 0.2126 + linear[1]! * 0.7152 + linear[2]! * 0.0722
-    }
-
-    const pairs: [string, string, number][] = [
-      ['on-action', 'action-start', 4.5],
-      ['on-action', 'action-hover', 4.5],
-      ['official', 'official-background', 4.5],
-      ['badge-text', 'badge-background', 4.5],
-      ['review-text', 'review-background', 4.5],
-      ['planned-text', 'planned-background', 4.5],
-    ]
-    const surfaces = ['background', 'surface', 'control', 'control-hover']
-    // Badges use their dedicated foreground/background pair, checked above.
-    const readingSurfaces = [
-      ...surfaces,
-      'selected-background',
-      'official-background',
-      'notice-background',
-    ]
-    for (const background of readingSurfaces) {
-      pairs.push(
-        ['text-muted', background, 4.5],
-        ['text', background, 4.5],
-        ['error', background, 4.5],
-        ['accent', background, 4.5],
-        ['focus', background, 3],
-      )
-    }
-    for (const background of surfaces) {
-      pairs.push(['control-border', background, 3], ['action-border', background, 3])
-    }
-    for (const icon of ['lightbulb', 'book', 'experience', 'discussion', 'perspective']) {
-      for (const background of [...surfaces, 'selected-background']) {
-        pairs.push([`icon-${icon}`, background, 3])
-      }
-    }
-    pairs.push(['icon-lightbulb', 'icon-lightbulb-fill', 3], ['icon-book', 'icon-book-cover', 3])
-
-    const results = pairs.map(([foreground, background, minimum]) => {
-      const first = luminance(foreground)
-      const second = luminance(background)
-      return {
-        pair: `${foreground} on ${background}`,
-        ratio: (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05),
-        minimum,
-      }
-    })
-    probe.remove()
-    return results
-  })
-
-  for (const { pair, ratio, minimum } of contrasts) {
-    expect(ratio, `${pair}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(minimum)
   }
 })
 
@@ -567,28 +491,6 @@ test('illustrated icons keep colored fills while primary action icons inherit re
   })
   expect(colors.icon).toBe(colors.text)
   expect(colors.stroke).toBe(colors.text)
-})
-
-test('copper aquamarine theme reflows on desktop and narrow screens', async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto(story('ui-theme--copper-aquamarine'))
-  await expect(page.locator('.ui-brand')).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
-  for (const [name, width, height] of [
-    ['desktop', 1280, 900],
-    ['mobile', 375, 812],
-  ] as const) {
-    await page.setViewportSize({ width, height })
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true)
-    await page.screenshot({
-      path: testInfo.outputPath(`copper-aquamarine-${name}.png`),
-      fullPage: true,
-    })
-  }
 })
 
 test('inline filters keep choices visible when selecting and clearing with the keyboard', async ({

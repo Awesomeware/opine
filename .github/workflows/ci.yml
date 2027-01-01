@@ -62,9 +62,6 @@ jobs:
       - name: Check component and story types
         run: pnpm storybook:typecheck
 
-      - name: Check migration history
-        run: pnpm db:check
-
       - name: Unit tests
         run: pnpm test
 

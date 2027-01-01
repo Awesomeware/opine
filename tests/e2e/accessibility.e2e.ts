@@ -8,7 +8,10 @@ import { feedbackComment, feedbackPost } from '../../layers/feedback/server/sche
 test.afterAll(closeDatabase)
 
 async function feedback(options: { manager?: boolean } = {}) {
-  const member = await createMember({ roles: options.manager ? ['community-manager'] : [] })
+  const member = await createMember({
+    seed: `${test.info().title}:member`,
+    roles: options.manager ? ['community-manager'] : [],
+  })
   const post = await createFeedbackPost({ authorId: member.user.id })
   return {
     member,
@@ -138,7 +141,7 @@ test('keyboard contributions, reactions and discussion views expose their select
   page,
 }) => {
   const fixture = await feedback()
-  const contributor = await createMember()
+  const contributor = await createMember({ seed: `${test.info().title}:contributor` })
   try {
     await page.context().addCookies([contributor.cookie])
     await page.goto(`/feedback/${fixture.post.publicId}`)

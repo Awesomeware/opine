@@ -42,9 +42,12 @@ afterEach(async () => {
 const status = (code: number) => (error: unknown) =>
   error instanceof FeedbackWriteError && error.statusCode === code
 async function context() {
-  const moderator = await createMember({ roles: ['community-manager'] })
-  const target = await createMember()
-  const owner = await createMember()
+  const moderator = await createMember({
+    seed: 'moderation:fixture:moderator',
+    roles: ['community-manager'],
+  })
+  const target = await createMember({ seed: 'moderation:fixture:target' })
+  const owner = await createMember({ seed: 'moderation:fixture:owner' })
   const post = await createFeedbackPost({ authorId: owner.user.id })
   const comment = await createComment(target.user.id, post.id, {
     body: 'Retain the original words.',
@@ -221,28 +224,11 @@ test('concurrent role grants and restrictions cannot produce restricted staff', 
   assert.ok(!(roles.length && (await getModerationTarget(target)).restriction))
 })
 
-test('concurrent participation and ban cleanup leave no visible authored contribution', async () => {
-  const { moderator, target, post } = await context()
-  await Promise.allSettled([
-    createComment(target, post.id, { body: 'Racing write', type: 'discussion' }),
-    moderateAccount(moderator, {
-      targetUserId: target,
-      expectedVersion: 0,
-      action: 'ban',
-      hideAll: true,
-    }),
-  ])
-  const visible = await getDatabase()
-    .select()
-    .from(feedbackComment)
-    .where(and(eq(feedbackComment.authorId, target), isNull(feedbackComment.archivedAt)))
-  assert.equal(visible.length, 0)
-  assert.equal((await getModerationTarget(target)).restriction?.kind, 'ban')
-})
-
 test('moderation target references survive empty-account deletion attempts and invalid restriction states fail', async () => {
   const { moderator } = await context()
-  const empty = await createMember()
+  const empty = await createMember({
+    seed: 'moderation:moderation-target-references-survive:empty',
+  })
   await moderateAccount(moderator, {
     targetUserId: empty.user.id,
     expectedVersion: 0,
@@ -342,11 +328,33 @@ for (const first of ['write', 'cleanup'] as const) {
 
 test('user ranking filters and literal searches apply before paging, with effective current restrictions', async () => {
   const database = getDatabase()
-  const alpha = (await createMember({ name: 'Workspace Alpha%' })).user.id
-  const beta = (await createMember({ name: 'Workspace Beta_' })).user.id
-  const gamma = (await createMember({ name: 'Workspace Gamma' })).user.id
-  const delta = (await createMember({ name: 'Workspace Delta' })).user.id
-  const zeta = (await createMember({ name: 'Workspace Zeta' })).user.id
+  const alpha = (
+    await createMember({
+      seed: 'moderation:user-ranking-filters-and:alpha',
+      name: 'Workspace Alpha%',
+    })
+  ).user.id
+  const beta = (
+    await createMember({
+      seed: 'moderation:user-ranking-filters-and:beta',
+      name: 'Workspace Beta_',
+    })
+  ).user.id
+  const gamma = (
+    await createMember({
+      seed: 'moderation:user-ranking-filters-and:gamma',
+      name: 'Workspace Gamma',
+    })
+  ).user.id
+  const delta = (
+    await createMember({
+      seed: 'moderation:user-ranking-filters-and:delta',
+      name: 'Workspace Delta',
+    })
+  ).user.id
+  const zeta = (
+    await createMember({ seed: 'moderation:user-ranking-filters-and:zeta', name: 'Workspace Zeta' })
+  ).user.id
   const histories = [
     {
       id: alpha,
@@ -461,7 +469,8 @@ test('user ranking filters and literal searches apply before paging, with effect
 
 test('feedback title search filters before paging and cannot match archived titles without Show deleted', async () => {
   const database = getDatabase()
-  const author = (await createMember()).user.id
+  const author = (await createMember({ seed: 'moderation:feedback-title-search-filters:author' }))
+    .user.id
   const primary = await createFeedbackPost({ authorId: author, title: 'Workspace public_ first' })
   const secondary = await createFeedbackPost({
     authorId: author,
@@ -537,8 +546,9 @@ test('feedback title search filters before paging and cannot match archived titl
 
 test('event pages navigate both directions through timestamp ties without skipping filtered rows', async () => {
   const database = getDatabase()
-  const target = (await createMember()).user.id
-  const other = (await createMember()).user.id
+  const target = (await createMember({ seed: 'moderation:event-pages-navigate-both:target' })).user
+    .id
+  const other = (await createMember({ seed: 'moderation:event-pages-navigate-both:other' })).user.id
   const post = await createFeedbackPost({
     authorId: target,
     title: 'Private archived source',

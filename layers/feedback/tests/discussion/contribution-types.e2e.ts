@@ -8,8 +8,8 @@ import { createFeedbackPost } from '../fixtures.ts'
 test.afterAll(closeDatabase)
 
 async function fixture() {
-  const author = await createMember()
-  const member = await createMember()
+  const author = await createMember({ seed: `${test.info().title}:author` })
+  const member = await createMember({ seed: `${test.info().title}:member` })
   const post = await createFeedbackPost({ authorId: author.user.id })
   return {
     author,
@@ -24,143 +24,54 @@ async function fixture() {
   }
 }
 
-test('one editable opinion stays separate from author Discussion, with keyboard navigation and direct links', async ({
+test('opinion edit cooldown preserves the draft until another save is allowed', async ({
   page,
   request,
 }) => {
-  const { author, member, post, cleanup } = await fixture()
-  const base = `/api/feedback/posts/${post.publicId}/comments`
-  const headers = (cookie: string) => ({ origin: process.env.BETTER_AUTH_URL!, cookie })
+  const { member, post, cleanup } = await fixture()
+  const draft = 'The revised opinion'
   try {
-    expect(
-      (
-        await request.post(base, {
-          headers: headers(author.cookieHeader),
-          data: { body: 'Own opinion', type: 'context' },
-        })
-      ).status(),
-    ).toBe(403)
-    for (const type of [undefined, 'question', 'official', null]) {
-      expect(
-        (
-          await request.post(base, {
-            headers: headers(member.cookieHeader),
-            data: { body: 'Invalid type', type },
-          })
-        ).status(),
-      ).toBe(400)
-    }
-    const response = await request.post(base, {
-      headers: headers(author.cookieHeader),
-      data: { body: 'Author clarification', type: 'discussion' },
+    const created = await request.post(`/api/feedback/posts/${post.publicId}/comments`, {
+      headers: { origin: process.env.BETTER_AUTH_URL!, cookie: member.cookieHeader },
+      data: { body: 'The original opinion', type: 'context' },
     })
-    expect(response.status()).toBe(201)
-    const discussion = await response.json()
+    expect(created.status()).toBe(201)
+    const opinion = await created.json()
     await page.context().addCookies([member.cookie])
     await page.goto(`/feedback/${post.publicId}`)
-    await expect(page.getByRole('button', { name: 'Opinions', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    await expect(page.getByText('Author clarification', { exact: true })).toHaveCount(0)
-    await expect(page.getByRole('radio', { name: 'Question', exact: true })).toHaveCount(0)
-    await page.getByLabel('Your opinion', { exact: true }).fill('The same thing happened to me')
-    await page.getByRole('button', { name: 'Submit opinion', exact: true }).click()
-    await expect(page.getByRole('alert')).toBeVisible()
-    await page.getByRole('radio', { name: 'Same experience', exact: true }).check()
-    await page.getByRole('button', { name: 'Submit opinion', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Submit opinion', exact: true })).toHaveCount(0)
-    await expect(page.locator('article.comment')).toContainText('The same thing happened to me')
-    expect(
-      (
-        await request.post(base, {
-          headers: headers(member.cookieHeader),
-          data: { body: 'Second opinion', type: 'suggestion' },
-        })
-      ).status(),
-    ).toBe(409)
-    const [opinion] = await getDatabase()
-      .select()
-      .from(feedbackComment)
-      .where(eq(feedbackComment.authorId, member.user.id))
-    const opinionPath = `${base}/${opinion!.publicId}`
-    const editOpinion = page.getByRole('button', { name: 'Edit opinion', exact: true })
-    await editOpinion.click()
-    const opinionBody = page.getByLabel('Edit opinion', { exact: true })
-    await opinionBody.fill('An updated experience')
+    const edit = page.getByRole('button', { name: 'Edit opinion', exact: true })
+    await edit.click()
+    const body = page.getByLabel('Edit opinion', { exact: true })
+    await body.fill(draft)
     await page.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(page.getByRole('alert')).toContainText(
-      'Opinions can be edited once every 10 minutes. Please wait before saving again.',
+      'Opinions can be edited once every 10 minutes',
     )
-    await expect(opinionBody).toHaveValue('An updated experience')
-    const throttledEdit = await request.patch(opinionPath, {
-      headers: headers(member.cookieHeader),
-      data: { body: 'Too soon after posting' },
-    })
-    expect(throttledEdit.status()).toBe(429)
-    const retryAfter = Number(throttledEdit.headers()['retry-after'])
-    expect(retryAfter).toBeGreaterThan(0)
-    expect(retryAfter).toBeLessThanOrEqual(600)
+    await expect(body).toHaveValue(draft)
+
     await getDatabase()
       .update(feedbackComment)
       .set({ createdAt: new Date(Date.now() - 11 * 60 * 1000) })
-      .where(eq(feedbackComment.id, opinion!.id))
+      .where(eq(feedbackComment.id, opinion.id))
     await page.getByRole('radio', { name: 'Different view', exact: true }).check()
     await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-    await expect(page.locator('article.comment')).toContainText('An updated experience')
+    await expect(page.locator('article.comment')).toContainText(draft)
     await page.reload()
-    await editOpinion.click()
-    await opinionBody.fill('An updated experience after waiting')
+    await edit.click()
+    await expect(page.getByRole('radio', { name: 'Different view', exact: true })).toBeChecked()
+    await body.fill('A subsequent revision')
     await page.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(page.getByRole('alert')).toContainText(
-      'Opinions can be edited once every 10 minutes. Please wait before saving again.',
+      'Opinions can be edited once every 10 minutes',
     )
-    await expect(opinionBody).toHaveValue('An updated experience after waiting')
-    expect(
-      (
-        await request.patch(opinionPath, {
-          headers: headers(member.cookieHeader),
-          data: { body: 'Too soon after editing' },
-        })
-      ).status(),
-    ).toBe(429)
+    await expect(body).toHaveValue('A subsequent revision')
+
     await getDatabase()
       .update(feedbackComment)
       .set({ editedAt: new Date(Date.now() - 11 * 60 * 1000) })
-      .where(eq(feedbackComment.id, opinion!.id))
+      .where(eq(feedbackComment.id, opinion.id))
     await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-    await expect(page.locator('article.comment')).toContainText(
-      'An updated experience after waiting',
-    )
-    await expect(page.getByRole('group', { name: 'Filter opinions', exact: true })).toHaveCount(0)
-    await expect(page.locator('article.comment')).toHaveCount(1)
-    await expect(page.getByRole('button', { name: 'Edit opinion', exact: true })).toBeVisible()
-    const tab = page.getByRole('button', { name: 'Discussion', exact: true })
-    await tab.focus()
-    await tab.press('Enter')
-    await expect(page.getByText('Author clarification', { exact: true })).toBeVisible()
-    await expect(
-      page.getByText('An updated experience after waiting', { exact: true }),
-    ).toHaveCount(0)
-    await page.getByLabel('Add a comment', { exact: true }).fill('Could you clarify this?')
-    await page.getByRole('button', { name: 'Submit comment', exact: true }).click()
-    await expect(page.getByText('Could you clarify this?', { exact: true })).toBeVisible()
-    await page.goto(`/feedback/${post.publicId}?comment=${discussion.publicId}`)
-    await expect(tab).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator(`#comment-${discussion.publicId}`)).toBeInViewport()
-    await page.getByRole('button', { name: 'Opinions', exact: true }).click()
-    await expect(page.getByText('Author clarification', { exact: true })).toHaveCount(0)
-    await page.context().clearCookies()
-    await page.context().addCookies([author.cookie])
-    await page.reload()
-    await expect(page.getByText('This is your feedback.', { exact: false })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Submit opinion', exact: true })).toHaveCount(0)
-    await tab.click()
-    await expect(page.getByLabel('Add a comment', { exact: true })).toBeVisible()
-    await page.setViewportSize({ width: 375, height: 812 })
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true)
+    await expect(page.locator('article.comment')).toContainText('A subsequent revision')
   } finally {
     await cleanup()
   }
@@ -199,7 +110,11 @@ test('all opinion types paginate chronologically while Discussion stays separate
   page,
 }) => {
   const { member, post, cleanup } = await fixture()
-  const contributors = await Promise.all(Array.from({ length: 22 }, () => createMember()))
+  const contributors = await Promise.all(
+    Array.from({ length: 22 }, (_, index) =>
+      createMember({ seed: `${test.info().title}:contributor:${index}` }),
+    ),
+  )
   try {
     await getDatabase()
       .insert(feedbackComment)
@@ -251,7 +166,11 @@ test('all opinion types paginate chronologically while Discussion stays separate
 
 test('opinion drafts and pending saves survive loading more opinions', async ({ page }) => {
   const { member, post, cleanup } = await fixture()
-  const contributors = await Promise.all(Array.from({ length: 41 }, () => createMember()))
+  const contributors = await Promise.all(
+    Array.from({ length: 41 }, (_, index) =>
+      createMember({ seed: `${test.info().title}:contributor:${index}` }),
+    ),
+  )
   let release = () => {}
   try {
     await getDatabase()
@@ -313,7 +232,10 @@ test('a confirmed Discussion comment remains visible when both follow-up reads f
   const { author, post, cleanup } = await fixture()
   try {
     await page.context().addCookies([author.cookie])
-    await page.goto(`/feedback/${post.publicId}?contribution=discussion`)
+    await page.goto(`/feedback/${post.publicId}`)
+    await expect(page.getByText('This is your feedback.', { exact: false })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Submit opinion', exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Discussion', exact: true }).click()
     await page.getByLabel('Add a comment', { exact: true }).fill('Saved Discussion clarification')
     await page.route(`**/api/feedback/posts/${post.publicId}/discussion*`, (route) =>
       route.fulfill({ status: 503, body: '{}' }),

@@ -39,9 +39,15 @@ afterEach(async () => {
 
 test('archived contributions stay stored but disappear from feeds, counts and own-opinion content', async () => {
   const db = getDatabase()
-  const author = await createMember()
-  const member = await createMember()
-  const neighbor = await createMember()
+  const author = await createMember({
+    seed: 'archived-content:archived-contributions-stay-stored:author',
+  })
+  const member = await createMember({
+    seed: 'archived-content:archived-contributions-stay-stored:member',
+  })
+  const neighbor = await createMember({
+    seed: 'archived-content:archived-contributions-stay-stored:neighbor',
+  })
   const post = await createFeedbackPost({ authorId: author.user.id })
   const archivedAt = new Date()
   const [hidden] = await db
@@ -114,9 +120,12 @@ test('archived contributions stay stored but disappear from feeds, counts and ow
 
 test('archived responses do not leak through outcomes, response links, inbox or review baselines', async () => {
   const db = getDatabase()
-  const author = await createMember()
-  const member = await createMember()
-  const manager = await createMember({ roles: ['community-manager'] })
+  const author = await createMember({ seed: 'archived-content:archived-responses-do-not:author' })
+  const member = await createMember({ seed: 'archived-content:archived-responses-do-not:member' })
+  const manager = await createMember({
+    seed: 'archived-content:archived-responses-do-not:manager',
+    roles: ['community-manager'],
+  })
   const post = await createFeedbackPost({
     authorId: author.user.id,
     createdAt: new Date('2026-01-01'),
@@ -197,7 +206,9 @@ test('archived responses do not leak through outcomes, response links, inbox or 
 
 test('CM inspection requires explicit deleted inclusion and paginates retained content', async () => {
   const db = getDatabase()
-  const author = await createMember()
+  const author = await createMember({
+    seed: 'archived-content:cm-inspection-requires-explicit:author',
+  })
   const post = await createFeedbackPost({ authorId: author.user.id })
   const archivedAt = new Date()
   const [hidden] = await db

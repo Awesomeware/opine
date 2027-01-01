@@ -22,8 +22,8 @@ async function holdResponse(page: Page, path: string, method: string) {
 }
 
 async function participation() {
-  const author = await createMember({ name: 'Post author' })
-  const member = await createMember({ name: 'Another member' })
+  const author = await createMember({ seed: `${test.info().title}:author`, name: 'Post author' })
+  const member = await createMember({ seed: `${test.info().title}:member`, name: 'Another member' })
   const post = await createFeedbackPost({ authorId: author.user.id })
   const base = `/api/feedback/posts/${post.publicId}`
   const headers = (cookie = member.cookieHeader) => ({
@@ -268,7 +268,7 @@ test('reaction updates set the latest requested choice', async ({ request }) => 
 test('a lost post response reports uncertainty and the member finds the saved post', async ({
   page,
 }) => {
-  const member = await createMember()
+  const member = await createMember({ seed: `${test.info().title}:member` })
   let writes = 0
   let release!: () => void
   const gate = new Promise<void>((resolve) => {
@@ -358,8 +358,8 @@ test('an uncertain comment submission is inspected after reload without automati
 })
 
 test('members page through discussion and change or remove their reaction', async ({ page }) => {
-  const member = await createMember({ name: 'Mira' })
-  const other = await createMember({ name: 'Jules' })
+  const member = await createMember({ seed: `${test.info().title}:member`, name: 'Mira' })
+  const other = await createMember({ seed: `${test.info().title}:other`, name: 'Jules' })
   const post = await createFeedbackPost({ authorId: member.user.id })
   try {
     await getDatabase()
@@ -413,7 +413,7 @@ test('members submit and edit comments and save their current post content', asy
   page,
   request,
 }, testInfo) => {
-  const member = await createMember({ name: 'Mira' })
+  const member = await createMember({ seed: `${test.info().title}:member`, name: 'Mira' })
   const post = await createFeedbackPost({ authorId: member.user.id })
   const base = `/api/feedback/posts/${post.publicId}`
   const pendingResponses: (() => void)[] = []
@@ -506,7 +506,7 @@ test('members submit and edit comments and save their current post content', asy
 test('a lost reaction response refreshes the saved choice without replay after reload', async ({
   page,
 }) => {
-  const member = await createMember()
+  const member = await createMember({ seed: `${test.info().title}:member` })
   const post = await createFeedbackPost({ authorId: member.user.id })
   const path = `/api/feedback/posts/${post.publicId}/reactions`
   let writes = 0
@@ -545,7 +545,7 @@ test('a lost reaction response refreshes the saved choice without replay after r
 test('a rejected comment type is rendered once with one accessible error identifier', async ({
   page,
 }) => {
-  const member = await createMember()
+  const member = await createMember({ seed: `${test.info().title}:member` })
   const post = await createFeedbackPost({ authorId: member.user.id })
   const [comment] = await getDatabase()
     .insert(feedbackComment)
@@ -579,7 +579,12 @@ test('a rejected comment type is rendered once with one accessible error identif
     await expect(
       page.getByText('Choose an available contribution type.', { exact: true }),
     ).toHaveCount(1)
-    await expect(page.locator(`[id="${endpoint}-type-error"]`)).toHaveCount(1)
+    const choice = page.getByRole('radio', { name: 'Context or example', exact: true })
+    await expect(choice).toHaveAccessibleDescription(/Choose an available contribution type/)
+    const describedIds = (await choice.getAttribute('aria-describedby'))!.split(/\s+/)
+    for (const id of describedIds) {
+      await expect(page.locator(`[id="${id}"]`)).toHaveCount(1)
+    }
   } finally {
     await getDatabase().delete(feedbackComment).where(eq(feedbackComment.postId, post.id))
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.id, post.id))

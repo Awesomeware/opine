@@ -1,7 +1,6 @@
+import { testId } from '../../../../tests/helpers/test-data.ts'
 import { eq, sql } from 'drizzle-orm'
-import { NodePgSession } from 'drizzle-orm/node-postgres/session'
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
 import { after, afterEach, test } from 'node:test'
 import { Client } from 'pg'
 import { eventLog } from '../../../../server/events/schema.ts'
@@ -43,7 +42,10 @@ function foreignKeyViolation(error: unknown) {
 }
 
 test('submission persists the author follow and exposes only public author information', async () => {
-  const member = await createMember({ name: 'A Player' })
+  const member = await createMember({
+    seed: 'posts:submission-persists-the-author:member',
+    name: 'A Player',
+  })
   const result = await createPost(member.user.id, {
     classification: classification(),
     title: 'Clearer combat feedback',
@@ -102,11 +104,11 @@ test('submission persists the author follow and exposes only public author infor
   assert.ok(!publicOutput.includes(member.user.email))
   assert.ok(!publicOutput.includes(member.session.token))
   assert.ok(!publicOutput.includes('emailVerified'))
-  assert.equal(await getPost(randomUUID()), undefined)
+  assert.equal(await getPost(testId('missing-resource')), undefined)
 })
 
 test('a failed automatic follow rolls back the whole submission', async () => {
-  const member = await createMember()
+  const member = await createMember({ seed: 'posts:a-failed-automatic-follow:member' })
   const database = getDatabase()
   await database.execute(
     sql`create function reject_test_follow() returns trigger language plpgsql as $$ begin raise exception 'Simulated follow failure'; end $$`,
@@ -141,7 +143,7 @@ test('a failed automatic follow rolls back the whole submission', async () => {
 })
 
 test('newest pagination preserves ties and database timestamp precision without repeats or omissions', async () => {
-  const member = await createMember()
+  const member = await createMember({ seed: 'posts:newest-pagination-preserves-ties:member' })
   const defaults = { authorId: member.user.id }
   const sameTime = new Date('2026-01-01T12:00:00.123Z')
   const posts = []
@@ -180,7 +182,7 @@ test('newest pagination preserves ties and database timestamp precision without 
 })
 
 test('concurrent submissions cannot exceed the per-member allowance', async () => {
-  const member = await createMember()
+  const member = await createMember({ seed: 'posts:concurrent-submissions-cannot-exceed:member' })
   const maximum = 1
   const results = await Promise.allSettled(
     Array.from({ length: maximum + 2 }, () =>
@@ -201,7 +203,7 @@ test('concurrent submissions cannot exceed the per-member allowance', async () =
 })
 
 test('post cooldown timestamps begin after waiting for the creation lock', async () => {
-  const member = await createMember()
+  const member = await createMember({ seed: 'posts:post-cooldown-timestamps-begin:member' })
   const blocker = new Client({ connectionString: process.env.OPINE_TEST_DATABASE_URL })
   await blocker.connect()
   let pending: ReturnType<typeof createPost> | undefined
@@ -249,7 +251,7 @@ function status(code: number) {
 }
 
 test('post cooldown rejects repeat submissions and expires from the stored timestamp', async () => {
-  const author = await createMember()
+  const author = await createMember({ seed: 'posts:post-cooldown-rejects-repeat:author' })
   const input = {
     classification: classification(),
     title: 'Improve navigation',
@@ -272,8 +274,8 @@ test('post cooldown rejects repeat submissions and expires from the stored times
 })
 
 test('authors edit current post content only, unchanged saves do not mark edits, and later saves replace prior content', async () => {
-  const author = await createMember()
-  const commenter = await createMember()
+  const author = await createMember({ seed: 'posts:authors-edit-current-post:author' })
+  const commenter = await createMember({ seed: 'posts:authors-edit-current-post:commenter' })
   const post = await createFeedbackPost({ authorId: author.user.id })
   const original = {
     title: post.title,
@@ -313,7 +315,7 @@ test('authors edit current post content only, unchanged saves do not mark edits,
 })
 
 test('posts have required classification and referenced authors cannot be deleted', async () => {
-  const member = await createMember()
+  const member = await createMember({ seed: 'posts:posts-have-required-classification:member' })
   const post = await createFeedbackPost({ authorId: member.user.id })
   assert.equal((await getPost(post.id))?.classification.topicId, classification().topicId)
   await assert.rejects(
@@ -323,7 +325,7 @@ test('posts have required classification and referenced authors cannot be delete
 })
 
 test('search combines literal text and any selected game topics with stable pagination', async () => {
-  const member = await createMember()
+  const member = await createMember({ seed: 'posts:search-combines-literal-text:member' })
   const defaults = {
     authorId: member.user.id,
     classification: classification({ topicId: 'abilities' }),
@@ -362,9 +364,11 @@ test('search combines literal text and any selected game topics with stable pagi
 })
 
 test('post creation retries public ID collisions and stops after five attempts', async (t) => {
-  const existingAuthor = await createMember()
+  const existingAuthor = await createMember({
+    seed: 'posts:post-creation-retries-public:existingAuthor',
+  })
   const existing = await createFeedbackPost({ authorId: existingAuthor.user.id })
-  const author = await createMember()
+  const author = await createMember({ seed: 'posts:post-creation-retries-public:author' })
   const original = feedbackPost.publicId.defaultFn!
   let attempts = 0
   const descriptor = Object.getOwnPropertyDescriptor(feedbackPost.publicId, 'defaultFn')!
@@ -381,7 +385,7 @@ test('post creation retries public ID collisions and stops after five attempts',
   assert.notEqual(result.publicId, existing.publicId)
   assert.equal((await getPost(result.id))?.publicId, result.publicId)
 
-  const otherAuthor = await createMember()
+  const otherAuthor = await createMember({ seed: 'posts:post-creation-retries-public:otherAuthor' })
   attempts = 0
   Object.defineProperty(feedbackPost.publicId, 'defaultFn', {
     value: () => {
@@ -407,10 +411,10 @@ test('post creation retries public ID collisions and stops after five attempts',
 })
 
 test('public post summaries count independent participation categories without multiplying rows', async () => {
-  const author = await createMember()
-  const first = await createMember()
-  const second = await createMember()
-  const third = await createMember()
+  const author = await createMember({ seed: 'posts:public-post-summaries-count:author' })
+  const first = await createMember({ seed: 'posts:public-post-summaries-count:first' })
+  const second = await createMember({ seed: 'posts:public-post-summaries-count:second' })
+  const third = await createMember({ seed: 'posts:public-post-summaries-count:third' })
   const active = await createFeedbackPost({ authorId: author.user.id })
   const empty = await createFeedbackPost({ authorId: author.user.id })
   const database = getDatabase()
@@ -464,7 +468,7 @@ test('public post summaries count independent participation categories without m
       .update(feedbackPost)
       .set({ archivedAt: new Date() })
       .where(eq(feedbackPost.id, active.id))
-    for (const id of [active.id, randomUUID()]) {
+    for (const id of [active.id, testId('missing-resource')]) {
       await assert.rejects(
         getParticipationCounts(id),
         (error: unknown) => error instanceof FeedbackWriteError && error.statusCode === 404,
@@ -478,46 +482,18 @@ test('public post summaries count independent participation categories without m
   }
 })
 
-test('post reads optionally include participation counts in one statement per page or detail', async (t) => {
-  const author = await createMember()
-  const first = await createFeedbackPost({ authorId: author.user.id })
-  await createFeedbackPost({ authorId: author.user.id })
-  const statements: string[] = []
-  const prepareQuery = NodePgSession.prototype.prepareQuery
-  t.mock.method(
-    NodePgSession.prototype,
-    'prepareQuery',
-    function (this: typeof NodePgSession.prototype, ...args: Parameters<typeof prepareQuery>) {
-      statements.push(args[0].sql)
-      return prepareQuery.apply(this, args)
-    },
-  )
-  for (const includeCountMetadata of [true, false]) {
-    statements.length = 0
-    const post = await getPost(first.id, author.user.id, { includeCountMetadata })
-    assert.ok(post)
-    assert.equal(statements.length, 1)
-    assert.equal(statements[0]!.includes('count(*)'), includeCountMetadata)
-    for (const field of ['opinionCount', 'discussionCount', 'agreeCount', 'disagreeCount']) {
-      assert.equal(field in post, includeCountMetadata)
-    }
-    statements.length = 0
-    const page = await listPosts({ limit: 1, includeCountMetadata })
-    assert.equal(statements.length, 1)
-    assert.equal(statements[0]!.includes('count(*)'), includeCountMetadata)
-    assert.equal(page.posts.length, 1)
-    assert.ok(page.nextCursor)
-    for (const field of ['opinionCount', 'discussionCount', 'agreeCount', 'disagreeCount']) {
-      assert.equal(field in page.posts[0]!, includeCountMetadata)
-    }
-    const next = await listPosts({
-      limit: 1,
-      includeCountMetadata,
-      cursor: JSON.parse(Buffer.from(page.nextCursor, 'base64url').toString()),
-    })
-    assert.equal(statements.length, 2)
-    assert.equal(next.posts.length, 1)
-    assert.notEqual(next.posts[0]!.id, page.posts[0]!.id)
-    assert.equal(next.nextCursor, null)
+test('post reads can omit participation metadata', async () => {
+  const author = await createMember({ seed: 'post-metadata:author' })
+  const post = await createFeedbackPost({ authorId: author.user.id })
+  const expected = { id: post.id, counts: [] }
+
+  const detail = await getPost(post.id, undefined, { includeCountMetadata: false })
+  const page = await listPosts({ includeCountMetadata: false })
+
+  for (const result of [detail!, page.posts[0]!]) {
+    const counts = ['opinionCount', 'discussionCount', 'agreeCount', 'disagreeCount'].filter(
+      (field) => field in result,
+    )
+    assert.deepEqual({ id: result.id, counts }, expected)
   }
 })

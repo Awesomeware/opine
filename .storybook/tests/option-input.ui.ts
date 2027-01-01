@@ -29,7 +29,10 @@ test('multiple choice navigates, prevents duplicates and enforces the limit', as
   await input.focus()
   await expect(page.getByRole('option', { name: 'Library', exact: true })).toHaveCount(1)
   await input.press('ArrowDown')
-  await expect(input).toHaveAttribute('aria-activedescendant', /option-0$/)
+  await expect(input).toHaveAttribute(
+    'aria-activedescendant',
+    (await page.getByRole('option', { name: 'Library', exact: true }).getAttribute('id'))!,
+  )
   await input.press('ArrowDown')
   await input.press('Enter')
   await expect(page.getByTestId('selection')).toHaveText('["Library Annex"]')
@@ -135,7 +138,10 @@ test('arrow navigation scrolls the active option into view', async ({ page }) =>
   await input.focus()
   await input.press('ArrowUp')
   await expect(page.getByRole('option', { name: 'Destination 30', exact: true })).toBeInViewport()
-  await expect(input).toHaveAttribute('aria-activedescendant', /option-29$/)
+  await expect(input).toHaveAttribute(
+    'aria-activedescendant',
+    (await page.getByRole('option', { name: 'Destination 30', exact: true }).getAttribute('id'))!,
+  )
   await input.press('Enter')
   await expect(page.getByTestId('selection')).toHaveText('["Destination 30"]')
 })
@@ -200,14 +206,4 @@ test('Enter chooses the first visible match unless arrow navigation selects anot
     await input.press('Enter')
     await expect(input).toHaveValue('mu')
   }
-})
-
-test('class type-ahead selects Cleric with cl then Enter', async ({ page }) => {
-  await page.goto('/iframe.html?id=feedback-classificationform--populated&viewMode=story')
-  const input = page.getByRole('combobox', { name: 'Class or class combination (optional)' })
-  await input.pressSequentially('cl')
-  await expect(page.getByRole('option').first()).toHaveText('Cleric')
-  await input.press('Enter')
-  await expect(page.getByRole('button', { name: 'Remove Cleric', exact: true })).toBeVisible()
-  await expect(input).toHaveValue('')
 })

@@ -31,9 +31,15 @@ test('public analytics validates queries and excludes review state for every cal
     expect((await request.get(`${endpoint}?${query}`)).status(), query).toBe(400)
   }
   expect((await request.get(endpoint)).status()).toBe(200)
-  const member = await createMember()
-  const manager = await createMember({ roles: ['community-manager'] })
-  const administrator = await createMember({ roles: ['administrator'] })
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
+  const administrator = await createMember({
+    seed: `${test.info().title}:administrator`,
+    roles: ['administrator'],
+  })
   const post = await createFeedbackPost({
     authorId: member.user.id,
     title: 'Analytics privacy fixture',
@@ -84,7 +90,10 @@ test('public analytics validates queries and excludes review state for every cal
 test('public statistics drills into named subjects, broader search, periods and pages with restorable URLs', async ({
   page,
 }) => {
-  const manager = await createMember({ roles: ['community-manager'] })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
   const monday = previousWeek()
   try {
     for (let index = 0; index < 11; index++) {
@@ -214,7 +223,7 @@ test('public statistics drills into named subjects, broader search, periods and 
 test('member statistics defaults to thirty days and preserves legacy seven-day links without a selector', async ({
   page,
 }) => {
-  const member = await createMember()
+  const member = await createMember({ seed: `${test.info().title}:member` })
   const now = Date.now()
   try {
     const recent = await createFeedbackPost({
@@ -253,7 +262,10 @@ test('member statistics defaults to thirty days and preserves legacy seven-day l
 test('public statistics preserves filters through failure and ignores a late superseded response', async ({
   page,
 }) => {
-  const administrator = await createMember({ roles: ['administrator'] })
+  const administrator = await createMember({
+    seed: `${test.info().title}:administrator`,
+    roles: ['administrator'],
+  })
   let releaseSlow: (() => void) | undefined
   let slowStarted: (() => void) | undefined
   const started = new Promise<void>((resolve) => {

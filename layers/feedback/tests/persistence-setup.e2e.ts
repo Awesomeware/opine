@@ -12,9 +12,18 @@ test.afterAll(closeDatabase)
 test('prepare explicit persistence state before database and application restart', async ({
   request,
 }) => {
-  const author = await createMember({ name: 'Persistence author' })
-  const follower = await createMember({ name: 'Persistence follower' })
-  const manager = await createMember({ roles: ['administrator', 'community-manager'] })
+  const author = await createMember({
+    seed: `${test.info().title}:author`,
+    name: 'Persistence author',
+  })
+  const follower = await createMember({
+    seed: `${test.info().title}:follower`,
+    name: 'Persistence follower',
+  })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['administrator', 'community-manager'],
+  })
 
   const headers = (cookie = author.cookieHeader) => ({
     origin: process.env.BETTER_AUTH_URL!,

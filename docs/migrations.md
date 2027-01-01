@@ -21,7 +21,7 @@ Opine uses Drizzle Kit **0.31.11**, resolved by `pnpm-lock.yaml`. Schema definit
    pnpm db:migrate
    ```
 
-5. Run `pnpm test:integration` and the relevant application checks. A migration that transforms existing data needs an upgrade test with representative old rows, not just an empty-database test. See [Testing](testing.md).
+5. Run `pnpm test:integration` and the relevant application checks. Review data transformations and compatibility with the deployed application explicitly; tests cover application behavior against the current schema, not migration history. See [Testing](testing.md).
 6. Commit schema, SQL, snapshots, journal, application changes and tests together. Once shared or applied to a database whose data matters, preserve the migration unchanged.
 
 Generation compares the TypeScript schema with the previous migration snapshot, not the live database. `db:check` checks migration files, not connectivity or live schema drift. See Drizzle's [generation](https://orm.drizzle.team/docs/drizzle-kit-generate) and [migration](https://orm.drizzle.team/docs/drizzle-kit-migrate) references.

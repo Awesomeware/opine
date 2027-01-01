@@ -11,7 +11,7 @@ docker build --tag opine:local .
 bash scripts/test-deployment.sh opine:local
 ```
 
-The smoke check uses a disposable PostgreSQL container and private Docker network. It applies migrations twice, seeds that isolated database, checks packaged configuration and HTTP endpoints, and removes its resources. It never uses the development database or real Discord credentials. CI runs the same check.
+The smoke check uses a disposable PostgreSQL container and private Docker network. It applies migrations once to prepare the database, seeds that isolated database, checks packaged configuration and HTTP endpoints, and removes its resources. It never uses the development database or real Discord credentials. CI runs the same check.
 
 ## Create the installation
 

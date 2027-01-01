@@ -18,6 +18,9 @@ test('choice parsing is generic and preserves unknown legacy values for explicit
   assert.deepEqual(choiceValues(undefined, field), [])
   assert.deepEqual(choiceValues(['RED', 'retired'], field), ['Red', 'retired'])
   assert.equal(serializeChoices(['Red', 'Blue'], field), 'Red / Blue')
+})
+
+test('single choices retain their value without splitting delimiters', () => {
   const single = { ...field, multiple: false, limit: 1, options: ['Red-Blue'] }
   assert.deepEqual(choiceValues('red-blue', single), ['Red-Blue'])
   assert.deepEqual(choiceValues('Red / Blue', single), ['Red / Blue'])

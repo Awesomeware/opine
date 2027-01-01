@@ -10,6 +10,7 @@ import {
 import { closeDatabase, getDatabase } from '../server/db/index.ts'
 import { resetDatabase } from '../server/db/maintenance.ts'
 import { parseFeedbackSeed, seedFeedback } from './seed-feedback.ts'
+import { feedbackSeedResponses, feedbackSeedLockedPosts } from './feedback-seed-responses.ts'
 
 assert.ok(process.env.OPINE_TEST_DATABASE_URL, 'Run with pnpm test:integration.')
 assert.equal(process.env.DATABASE_URL, process.env.OPINE_TEST_DATABASE_URL)
@@ -140,74 +141,77 @@ test('a database insertion failure rolls back previously inserted posts and auth
   assert.equal(users[0]!.id, 'existing-email-owner')
 })
 
-test('approved responses enrich existing sample posts once without locking them', async () => {
-  const db = getDatabase()
+function responseSample() {
   const input = sample()
-  input.posts = ['post-0004', 'post-0015', 'post-0018', 'post-0021', 'post-0025'].map((id) => ({
-    ...input.posts[0]!,
-    id,
-  }))
+  const ids = new Set([
+    ...input.posts.map((post) => post.id),
+    ...Object.keys(feedbackSeedResponses),
+    ...Object.values(feedbackSeedResponses).flatMap((response) =>
+      response.relatedPost ? [response.relatedPost] : [],
+    ),
+    ...feedbackSeedLockedPosts,
+  ])
+  input.posts = [...ids].map((id) => ({ ...input.posts[0]!, id }))
+  return input
+}
+
+test('response seeding enriches existing posts once and preserves their lock state', async () => {
+  const db = getDatabase()
+  const input = responseSample()
   const posts = parseFeedbackSeed(input)
-  await db.insert(user).values({
-    id: posts[0]!.authorId,
-    name: 'Maple Fox',
-    email: 'maple@example.invalid',
-  })
-  for (const post of posts) {
-    await db.insert(feedbackPost).values({
+  const author = posts[0]!
+  await db
+    .insert(user)
+    .values({ id: author.authorId, name: author.authorName, email: 'seed-author@example.invalid' })
+  await db.insert(feedbackPost).values(
+    posts.map((post) => ({
       id: post.id,
       authorId: post.authorId,
       title: post.title,
       description: post.description,
       classification: post.classification,
-      createdAt: post.createdAt,
-      updatedAt: post.createdAt,
-    })
-  }
+    })),
+  )
+
   const results = await Promise.all([
     seedFeedback(input, 'https://example.test'),
     seedFeedback(input, 'https://example.test'),
   ])
+  const responses = await db.select().from(feedbackOfficialResponse)
+  const storedPosts = await db.select().from(feedbackPost)
   assert.equal(
     results.reduce((sum, result) => sum + result.createdResponses, 0),
-    4,
+    Object.keys(feedbackSeedResponses).length,
   )
-  assert.equal(
-    results.reduce((sum, result) => sum + result.lockedPosts, 0),
-    0,
-  )
-  const responses = await db.select().from(feedbackOfficialResponse)
-  assert.equal(responses.length, 4)
-  const storedPosts = await db.select().from(feedbackPost)
-  assert.equal(storedPosts.filter((post) => post.lockedAt).length, 0)
-  const source = storedPosts.find((post) => post.id === posts[0]!.id)!
-  const duplicate = responses.find((response) => response.postId === posts[2]!.id)!
-  assert.ok(duplicate.body.endsWith(`https://example.test/feedback/${source.publicId}`))
-  assert.equal(
-    responses.find((response) => response.postId === posts[1]!.id)!.body,
-    'Thanks for the details; we’ll investigate. If you can reproduce it elsewhere, please add the zone and any error message.',
-  )
-  const [author] = await db.select().from(user).where(eq(user.id, duplicate.authorId))
-  assert.equal(author!.name, 'Community team (example)')
+  assert.ok(storedPosts.every((post) => post.lockedAt === null))
+  for (const [seedId, expected] of Object.entries(feedbackSeedResponses)) {
+    const post = posts.find((post) => post.seedId === seedId)!
+    const actual = responses.find((response) => response.postId === post.id)!
+    if (expected.relatedPost) {
+      const target = posts.find((post) => post.seedId === expected.relatedPost)!
+      const storedTarget = storedPosts.find((post) => post.id === target.id)!
+      assert.equal(
+        actual.body,
+        `${expected.body}\n\nhttps://example.test/feedback/${storedTarget.publicId}`,
+      )
+    } else {
+      assert.equal(actual.body, expected.body)
+    }
+  }
   assert.deepEqual(await db.select().from(account), [])
   assert.deepEqual(await db.select().from(userRole), [])
-  assert.deepEqual(await db.select().from(feedbackComment), [])
-  await db.update(feedbackPost).set({ lockedAt: null }).where(eq(feedbackPost.id, posts[2]!.id))
-  assert.deepEqual(await seedFeedback(input, 'https://example.test'), {
-    createdPosts: 0,
-    existingPosts: 5,
-    createdResponses: 0,
-    lockedPosts: 0,
-  })
+  await seedFeedback(input, 'https://example.test')
   assert.deepEqual(await db.select().from(feedbackOfficialResponse), responses)
-  const [unlocked] = await db.select().from(feedbackPost).where(eq(feedbackPost.id, posts[2]!.id))
-  assert.equal(unlocked!.lockedAt, null)
 })
 
 test('a missing duplicate target rolls back the sample and its responses', async () => {
+  const related = Object.entries(feedbackSeedResponses).find(([, response]) => response.relatedPost)
+  assert.ok(related, 'The seed configuration includes a related-post response')
   const input = sample()
-  input.posts = ['post-0015', 'post-0018'].map((id) => ({ ...input.posts[0]!, id }))
+  input.posts = [{ ...input.posts[0]!, id: related[0] }]
+
   await assert.rejects(seedFeedback(input, 'https://example.test'), /Missing related sample post/)
+
   assert.deepEqual(await getDatabase().select().from(feedbackPost), [])
   assert.deepEqual(await getDatabase().select().from(feedbackOfficialResponse), [])
   assert.deepEqual(await getDatabase().select().from(user), [])
@@ -225,35 +229,25 @@ test('feedback seeding requires an explicit valid site origin', async () => {
   assert.deepEqual(await getDatabase().select().from(feedbackPost), [])
 })
 
-test('new sample locks include only the duplicate response and preserve later unlocks', async () => {
-  const input = sample()
-  input.posts = ['post-0001', 'post-0003', 'post-0005', 'post-0004', 'post-0018'].map((id) => ({
-    ...input.posts[0]!,
-    id,
-  }))
-  assert.deepEqual(await seedFeedback(input, 'https://example.test'), {
-    createdPosts: 5,
-    existingPosts: 0,
-    createdResponses: 2,
-    lockedPosts: 3,
-  })
+test('new seed posts apply configured locks once and preserve later unlocks', async () => {
+  const input = responseSample()
+  const result = await seedFeedback(input, 'https://example.test')
+  const posts = parseFeedbackSeed(input)
   const db = getDatabase()
-  const responses = await db.select().from(feedbackOfficialResponse)
   const storedPosts = await db.select().from(feedbackPost)
-  assert.equal(storedPosts.filter((p) => p.lockedAt).length, 3)
-  const first = parseFeedbackSeed(input)[0]!
-  assert.ok(responses.some((response) => response.postId === first.id))
-  assert.equal(
-    storedPosts.filter((p) => p.lockedAt && responses.some((r) => r.postId === p.id)).length,
-    1,
-  )
-  assert.equal(storedPosts.find((p) => p.id === first.id)!.lockedAt, null)
+  const expectedLockedIds = posts
+    .filter((post) => feedbackSeedLockedPosts.has(post.seedId))
+    .map((post) => post.id)
+    .sort()
+  const actualLockedIds = storedPosts
+    .filter((post) => post.lockedAt)
+    .map((post) => post.id)
+    .sort()
+  assert.deepEqual(actualLockedIds, expectedLockedIds)
+  assert.equal(result.lockedPosts, expectedLockedIds.length)
+
   await db.update(feedbackPost).set({ lockedAt: null })
-  assert.deepEqual(await seedFeedback(input, 'https://example.test'), {
-    createdPosts: 0,
-    existingPosts: 5,
-    createdResponses: 0,
-    lockedPosts: 0,
-  })
-  assert.ok((await db.select().from(feedbackPost)).every((p) => p.lockedAt === null))
+  const repeated = await seedFeedback(input, 'https://example.test')
+  assert.equal(repeated.lockedPosts, 0)
+  assert.ok((await db.select().from(feedbackPost)).every((post) => post.lockedAt === null))
 })

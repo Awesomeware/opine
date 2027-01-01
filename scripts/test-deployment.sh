@@ -45,7 +45,6 @@ ENV
 
 # The hosting platform runs migrations before starting the new application.
 docker run --rm --network "$network" --env-file "$artifacts/environment" "$image" pnpm db:migrate
-docker run --rm --network "$network" --env-file "$artifacts/environment" "$image" pnpm db:migrate
 docker run --rm --network "$network" --env-file "$artifacts/environment" "$image" pnpm db:seed
 docker run --rm "$image" node --input-type=module -e '
   import assert from "node:assert/strict";
@@ -89,5 +88,5 @@ for (const post of posts.posts) {
   assert.equal('tags' in post, false)
 }
 assert.equal((await fetch(`${base}/api/feedback/tags`)).status, 404)
-console.log('Deployment image passed migrations, operator seeding, configuration and HTTP checks.')
+console.log('Deployment image passed operator seeding, configuration and HTTP checks.')
 JS

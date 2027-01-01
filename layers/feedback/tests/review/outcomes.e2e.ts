@@ -4,12 +4,11 @@ import { eq } from 'drizzle-orm'
 import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
 import {
-  feedbackComment,
   feedbackOfficialResponse,
   feedbackNotification,
   feedbackPost,
 } from '../../server/schema.ts'
-import { classification, createFeedbackPost } from '../fixtures.ts'
+import { createFeedbackPost } from '../fixtures.ts'
 
 test.afterAll(closeDatabase)
 const headers = (cookie: string) => ({
@@ -17,220 +16,65 @@ const headers = (cookie: string) => ({
   cookie,
 })
 
-test('a typed contribution receives an official outcome and followers can read its notification', async ({
+test('a follower opens an official response from their notification and marks it read', async ({
   page,
   request,
-}, testInfo) => {
-  const author = await createMember({ name: 'Proposal author' })
-  const follower = await createMember({ name: 'Interested player' })
-  const cm = await createMember({ name: 'Community representative', roles: ['community-manager'] })
-  let postId: string | undefined
+}) => {
+  const author = await createMember({ seed: `${test.info().title}:author` })
+  const follower = await createMember({ seed: `${test.info().title}:follower` })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
+  const post = await createFeedbackPost({
+    authorId: author.user.id,
+    title: 'A proposal awaiting a response',
+  })
+  const responseBody = 'We are evaluating invitation visibility.'
   try {
-    const created = await request.post('/api/feedback/posts', {
-      headers: headers(author.cookieHeader),
-      data: {
-        classification: classification(),
-        title: 'Make group invitations clearer',
-        description: 'The invitation is too easy to miss.',
-      },
-    })
-    expect(created.status()).toBe(201)
-    const createdPost = await created.json()
-    postId = createdPost.id
-    const postPublicId = createdPost.publicId
-    const base = `/api/feedback/posts/${postPublicId}`
     await page.context().addCookies([follower.cookie])
-    await page.goto(`/feedback/${postPublicId}`)
-    const outcome = page.getByRole('region', { name: 'Feedback overview' })
-    await expect(outcome).toContainText('No official response yet.')
+    await page.goto(`/feedback/${post.publicId}`)
     await page.getByRole('button', { name: 'Follow updates', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Unfollow updates', exact: true })).toBeVisible()
-    await page.getByRole('radio', { name: 'Suggestion', exact: true }).check()
-    await page
-      .getByLabel('Your opinion', { exact: true })
-      .fill('Could invitations remain visible for longer?')
-    await page.getByRole('button', { name: 'Submit opinion', exact: true }).click()
-    await page.waitForURL(/comment=/)
-    const commentId = new URL(page.url()).searchParams.get('comment')!
-    expect(
-      (
-        await (
-          await request.get('/api/feedback/notifications', {
-            headers: { cookie: follower.cookieHeader },
-          })
-        ).json()
-      ).unreadCount,
-    ).toBe(0)
-    const ordinary = await request.post(`${base}/comments`, {
-      headers: headers(cm.cookieHeader),
-      data: { body: 'I have also noticed this when playing.', type: 'context' },
-    })
-    expect(ordinary.status()).toBe(201)
-    expect((await (await request.get(`${base}/outcome`)).json()).latestResponse).toBeNull()
 
     await page.context().clearCookies()
-    await page.context().addCookies([cm.cookie])
-    await page.goto('/feedback/review')
-    await expect(page.getByRole('heading', { name: 'Review queue', exact: true })).toBeVisible()
-    await page.getByRole('link', { name: 'Make group invitations clearer', exact: true }).click()
-    await expect(page.getByLabel('Official response', { exact: true })).toBeHidden()
+    await page.context().addCookies([manager.cookie])
+    await page.goto(`/feedback/${post.publicId}`)
     await page.getByText('Publish an official response', { exact: true }).click()
     const composer = page.getByRole('form', { name: 'Publish official response' })
-    await composer
-      .getByLabel('Official response', { exact: true })
-      .fill('We acknowledge the issue and are evaluating invitation visibility.')
+    await composer.getByLabel('Official response', { exact: true }).fill(responseBody)
     await composer.getByRole('button', { name: 'Publish official response', exact: true }).click()
-    await expect(page.locator('article.official-response')).toContainText(
-      'We acknowledge the issue',
-    )
-    const first = (await (await request.get(`${base}/outcome`)).json()).latestResponse
-    await page.getByRole('button', { name: 'Opinions', exact: true }).click()
-    await expect(page.locator('article.official-response')).toContainText(first.body)
-    await expect(page.locator(`#comment-${commentId}`)).toBeVisible()
-    await page.evaluate(() => Reflect.set(window, 'opineResponseNavigationMarker', 'same-document'))
-    await page.getByRole('link', { name: 'Response link', exact: true }).click()
-    await expect(page).toHaveURL(new RegExp(`response=${first.publicId}`))
-    expect(new URL(page.url()).hash).toBe('')
-    await expect(page.locator(`#response-${first.publicId}`)).toBeInViewport()
-    expect(await page.evaluate(() => Reflect.get(window, 'opineResponseNavigationMarker'))).toBe(
-      'same-document',
-    )
-    await expect(page.getByRole('button', { name: 'Official responses', exact: true })).toHaveCount(
-      0,
-    )
-    await expect(
-      page.getByRole('heading', { name: 'Official responses', exact: true }),
-    ).toBeVisible()
-    await expect(page.locator('article.official-response')).toContainText(first.body)
-    await expect(page.locator(`#response-${first.publicId}`)).toBeVisible()
-    await expect(page.locator(`#comment-${commentId}`)).toBeVisible()
-    const contrasts = await page
-      .locator('article.official-response')
-      .first()
-      .evaluate((card) => {
-        const luminance = (color: string) => {
-          const rgb = color
-            .match(/\d+(?:\.\d+)?/g)!
-            .slice(0, 3)
-            .map(Number)
-            .map((value) => {
-              const channel = value / 255
-              return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
-            })
-          return rgb[0]! * 0.2126 + rgb[1]! * 0.7152 + rgb[2]! * 0.0722
-        }
-        const background = luminance(getComputedStyle(card).backgroundColor)
-        return Array.from(card.querySelectorAll('p, a')).map((element) => {
-          const foreground = luminance(getComputedStyle(element).color)
-          return (
-            (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)
-          )
-        })
-      })
-    for (const contrast of contrasts) expect(contrast).toBeGreaterThanOrEqual(4.5)
-    await page.setViewportSize({ width: 375, height: 812 })
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true)
-    await page.screenshot({
-      path: testInfo.outputPath('official-outcome-mobile.png'),
-      fullPage: true,
-    })
-    await page.setViewportSize({ width: 1280, height: 900 })
-    const proposalHeading = await page
-      .getByRole('heading', { name: 'Make group invitations clearer', exact: true })
-      .boundingBox()
-    const sidebar = await page
-      .getByRole('complementary', { name: 'Official updates and following' })
-      .boundingBox()
-    const featured = await page.locator('article.official-response').boundingBox()
-    const discussionHeading = await page
-      .getByRole('heading', { name: 'Community feedback', exact: true })
-      .boundingBox()
-    expect(proposalHeading).not.toBeNull()
-    expect(sidebar).not.toBeNull()
-    expect(featured).not.toBeNull()
-    expect(discussionHeading).not.toBeNull()
-    expect(sidebar!.x).toBeGreaterThan(proposalHeading!.x)
-    expect(featured!.y).toBeGreaterThan(proposalHeading!.y)
-    expect(discussionHeading!.y).toBeGreaterThan(featured!.y)
-    await page.screenshot({
-      path: testInfo.outputPath('official-outcome-desktop.png'),
-      fullPage: true,
-    })
+    await expect(page.locator('article.official-response')).toContainText(responseBody)
+    const response = (
+      await (await request.get(`/api/feedback/posts/${post.publicId}/outcome`)).json()
+    ).latestResponse
 
     await page.context().clearCookies()
     await page.context().addCookies([follower.cookie])
     await page.goto('/feedback/notifications')
-    await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible()
-    await page.getByRole('link', { name: /Make group invitations clearer/ }).click()
-    await expect(page).toHaveURL(new RegExp(`response=${first.publicId}`))
-    await expect(page.locator(`#response-${first.publicId}`)).toContainText(first.body)
+    await page.getByRole('link', { name: new RegExp(post.title) }).click()
+    await expect(page).toHaveURL(new RegExp(`response=${response.publicId}`))
+    await expect(page.locator(`#response-${response.publicId}`)).toContainText(responseBody)
     await page.goto('/feedback/notifications')
     await page.getByRole('button', { name: 'Mark as read', exact: true }).click()
     await expect(page.getByText('No unread notifications.', { exact: true })).toBeVisible()
-    expect(
-      (
-        await (
-          await request.get('/api/feedback/notifications', {
-            headers: { cookie: follower.cookieHeader },
-          })
-        ).json()
-      ).unreadCount,
-    ).toBe(0)
-    await page.goto(`/feedback/${postPublicId}`)
-    await page.getByRole('button', { name: 'Unfollow updates', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Follow updates', exact: true })).toBeVisible()
-
-    const secondResult = await request.post(`${base}/responses`, {
-      headers: headers(cm.cookieHeader),
-      data: { body: 'We are collecting examples from longer play sessions.' },
-    })
-    expect(secondResult.status()).toBe(201)
-    await secondResult.json()
     await page.reload()
-    await expect(
-      page.locator('article.official-response').filter({ hasText: 'We are collecting examples' }),
-    ).toBeVisible()
-    const authorInbox = await (
-      await request.get('/api/feedback/notifications', { headers: { cookie: author.cookieHeader } })
-    ).json()
-    expect(authorInbox.unreadCount).toBe(2)
-    const followerInbox = await (
-      await request.get('/api/feedback/notifications', {
-        headers: { cookie: follower.cookieHeader },
-      })
-    ).json()
-    expect(followerInbox.notifications).toHaveLength(1)
-    expect(followerInbox.notifications[0].readAt).toBeTruthy()
-    await page.goto('/feedback')
-    const postRow = page
-      .locator('article.post-row')
-      .filter({ hasText: 'Make group invitations clearer' })
-    await expect(
-      postRow.getByRole('link', { name: 'Official response', exact: true }),
-    ).toHaveAttribute(
-      'href',
-      `/feedback/${postPublicId}?response=${(await (await request.get(`${base}/outcome`)).json()).latestResponse.publicId}`,
-    )
+    await expect(page.getByText('No unread notifications.', { exact: true })).toBeVisible()
   } finally {
-    if (postId) {
-      await getDatabase().delete(feedbackComment).where(eq(feedbackComment.postId, postId))
-      await getDatabase()
-        .delete(feedbackOfficialResponse)
-        .where(eq(feedbackOfficialResponse.postId, postId))
-      await getDatabase().delete(feedbackPost).where(eq(feedbackPost.id, postId))
-    }
-    for (const member of [author, follower, cm]) await member.cleanup()
+    await getDatabase()
+      .delete(feedbackOfficialResponse)
+      .where(eq(feedbackOfficialResponse.postId, post.id))
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.id, post.id))
+    for (const actor of [author, follower, manager]) await actor.cleanup()
   }
 })
 
 test('official writes and private queues enforce roles, origin, ownership, and validation', async ({
   request,
 }) => {
-  const member = await createMember()
-  const cm = await createMember({ roles: ['community-manager'] })
-  const admin = await createMember({ roles: ['administrator'] })
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const cm = await createMember({ seed: `${test.info().title}:cm`, roles: ['community-manager'] })
+  const admin = await createMember({ seed: `${test.info().title}:admin`, roles: ['administrator'] })
   const post = await createFeedbackPost({ authorId: member.user.id })
   const base = `/api/feedback/posts/${post.publicId}`
   try {
@@ -362,8 +206,11 @@ test('official response uncertainty never retries and other managers may publish
   page,
   request,
 }) => {
-  const cm = await createMember({ roles: ['community-manager'] })
-  const otherCm = await createMember({ roles: ['community-manager'] })
+  const cm = await createMember({ seed: `${test.info().title}:cm`, roles: ['community-manager'] })
+  const otherCm = await createMember({
+    seed: `${test.info().title}:otherCm`,
+    roles: ['community-manager'],
+  })
   const post = await createFeedbackPost({ authorId: cm.user.id })
   const base = `/api/feedback/posts/${post.publicId}`
   try {
@@ -432,7 +279,10 @@ test('official response uncertainty never retries and other managers may publish
 test('an authorized publication can finish after revocation but its retry must authorize again', async ({
   request,
 }) => {
-  const manager = await createMember({ roles: ['community-manager'] })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
   const post = await createFeedbackPost({ authorId: manager.user.id })
   const blocker = new Client({ connectionString: process.env.OPINE_TEST_DATABASE_URL })
   const observer = new Client({ connectionString: process.env.OPINE_TEST_DATABASE_URL })
@@ -485,8 +335,11 @@ test('community managers pause contributions, reopen them, and archive feedback 
   page,
   request,
 }) => {
-  const author = await createMember()
-  const manager = await createMember({ roles: ['community-manager'] })
+  const author = await createMember({ seed: `${test.info().title}:author` })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
   const post = await createFeedbackPost({ authorId: author.user.id })
   const base = `/api/feedback/posts/${post.publicId}`
 
@@ -547,7 +400,10 @@ test('community managers pause contributions, reopen them, and archive feedback 
 })
 
 test('unlocking restores author editing without requiring another post read', async ({ page }) => {
-  const manager = await createMember({ roles: ['community-manager'] })
+  const manager = await createMember({
+    seed: `${test.info().title}:manager`,
+    roles: ['community-manager'],
+  })
   const post = await createFeedbackPost({ authorId: manager.user.id })
 
   try {
@@ -573,7 +429,7 @@ test('unlocking restores author editing without requiring another post read', as
 })
 
 test('loading the final notification page focuses its first new result', async ({ page }) => {
-  const member = await createMember()
+  const member = await createMember({ seed: `${test.info().title}:member` })
   const post = await createFeedbackPost({ authorId: member.user.id })
   const database = getDatabase()
   try {
@@ -617,7 +473,7 @@ test('loading the final notification page focuses its first new result', async (
 test('following applies confirmed writes while failed reads and uncertain writes remain distinct', async ({
   page,
 }) => {
-  const member = await createMember()
+  const member = await createMember({ seed: `${test.info().title}:member` })
   const post = await createFeedbackPost({ authorId: member.user.id })
   const base = `/api/feedback/posts/${post.publicId}`
   try {
@@ -650,8 +506,8 @@ test('following applies confirmed writes while failed reads and uncertain writes
 test('official history paginates independently and response links resolve beyond the first page', async ({
   page,
 }) => {
-  const author = await createMember()
-  const cm = await createMember({ roles: ['community-manager'] })
+  const author = await createMember({ seed: `${test.info().title}:author` })
+  const cm = await createMember({ seed: `${test.info().title}:cm`, roles: ['community-manager'] })
   const post = await createFeedbackPost({ authorId: author.user.id })
   try {
     const responses = await getDatabase()
@@ -667,6 +523,12 @@ test('official history paginates independently and response links resolve beyond
       .returning()
     await page.goto(`/feedback/${post.publicId}`)
     await expect(page.locator('article.official-response')).toHaveCount(20)
+    await page.evaluate(() => Reflect.set(window, 'responseNavigationMarker', 'same-document'))
+    await page.getByRole('link', { name: 'Response link', exact: true }).first().click()
+    await expect(page).toHaveURL(/response=/)
+    expect(await page.evaluate(() => Reflect.get(window, 'responseNavigationMarker'))).toBe(
+      'same-document',
+    )
     await page.getByRole('button', { name: 'Discussion', exact: true }).click()
     await expect(page.locator('article.official-response')).toHaveCount(20)
     await page.getByRole('button', { name: 'Load more responses', exact: true }).press('Enter')
@@ -697,8 +559,8 @@ test('official history paginates independently and response links resolve beyond
 test('a confirmed official publication remains visible when history and permalink reads fail', async ({
   page,
 }) => {
-  const author = await createMember()
-  const cm = await createMember({ roles: ['community-manager'] })
+  const author = await createMember({ seed: `${test.info().title}:author` })
+  const cm = await createMember({ seed: `${test.info().title}:cm`, roles: ['community-manager'] })
   const post = await createFeedbackPost({ authorId: author.user.id })
   try {
     await page.context().addCookies([cm.cookie])

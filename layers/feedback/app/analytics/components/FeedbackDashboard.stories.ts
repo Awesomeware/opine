@@ -1,208 +1,97 @@
-import { selectedGame } from '../../../shared/games'
+import { selectedGame, topics } from '../../../shared/games'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { computed, ref } from 'vue'
-import { analyticsPeriods } from '../../../shared/analytics/periods'
 import FeedbackDashboard from './FeedbackDashboard.vue'
-import type {
-  AnalyticsFilters,
-  FeedbackAnalytics,
-  SubjectType,
-} from '../../../shared/analytics/contracts'
-import type { FeedbackPostSummary } from '../../../shared/posts/contracts'
+import type { AnalyticsFilters, FeedbackAnalytics } from '../../../shared/analytics/contracts'
 
-const scenarios: {
-  title: string
-  excerpt: string
-  intent: FeedbackPostSummary['classification']['intent']
-  type: SubjectType
-  name: string
-  topic: string
-}[] = [
-  {
-    title: 'Druid HoT fails after casting on a pet',
-    excerpt: 'Casting the same heal on a player immediately after healing a pet does nothing.',
-    intent: 'broken',
-    type: 'class',
-    name: 'Druid',
-    topic: 'abilities',
-  },
-  {
-    title: 'Thrash goes on cooldown while stunned',
-    excerpt: 'The ability never fires, but I have to wait for its full cooldown.',
-    intent: 'broken',
-    type: 'ability',
-    name: 'Thrash',
-    topic: 'abilities',
-  },
-  {
-    title: 'Remove the melee damage cap at level 30 and below',
-    excerpt: 'Melee damage should scale alongside ranged auto attacks.',
-    intent: 'adjust',
-    type: 'class',
-    name: 'Warrior',
-    topic: 'abilities',
-  },
-  {
-    title: 'The PoH dungeon crawl takes too long',
-    excerpt: 'Our group had to leave before reaching the final encounter.',
-    intent: 'experience',
-    type: 'zone',
-    name: 'PoH',
-    topic: 'encounters',
-  },
-  {
-    title: 'Checkmate feels impossibly rare in Nek Castle',
-    excerpt: 'After weeks of runs, nobody in our group has seen the item drop.',
-    intent: 'adjust',
-    type: 'item',
-    name: 'Checkmate',
-    topic: 'items',
-  },
-  {
-    title: 'Harm Touch is too weak below level 40',
-    excerpt: 'The damage feels too low to justify the cooldown.',
-    intent: 'adjust',
-    type: 'ability',
-    name: 'Harm Touch',
-    topic: 'abilities',
-  },
-  {
-    title: 'Rampage cooldown stops reducing at 60 seconds',
-    excerpt: 'Additional cooldown reduction no longer changes the timer.',
-    intent: 'broken',
-    type: 'ability',
-    name: 'Rampage',
-    topic: 'abilities',
-  },
-  {
-    title: 'Make Druid healing indicators easier to read',
-    excerpt: 'A clearer party indicator would help track active healing effects.',
-    intent: 'suggest',
-    type: 'class',
-    name: 'Druid',
-    topic: 'interface',
-  },
-]
-const records = Array.from({ length: 48 }, (_, index) => {
-  const scenario = scenarios[index % scenarios.length]!
-  const createdAt = new Date(Date.UTC(2026, 9, 25) + index * 14 * 60 * 60 * 1000).toISOString()
-  const post: FeedbackPostSummary = {
-    opinionCount: index,
-    discussionCount: index * 2,
-    agreeCount: index * 3,
-    disagreeCount: 0,
-    id: `post-${index}`,
-    publicId: `example${index}`,
-    title: scenario.title,
-    excerpt: scenario.excerpt,
-    createdAt,
-    author: { name: 'Thalen' },
-    lockedAt: null,
-    latestResponsePublicId: null,
-    classification: {
-      gameId: selectedGame.id,
-      topicId: scenario.topic,
-      intent: scenario.intent,
-      details: {},
+// Component examples supply a fixed server result. Filtering and aggregation are
+// exercised against the real API; this harness only records component events.
+const data: FeedbackAnalytics = {
+  range: { start: '2026-11-01T00:00:00Z', end: '2026-12-01T00:00:00Z' },
+  totals: { posts: 2, bugs: 1, named: 2 },
+  subjects: [
+    { type: 'class', key: 'class alpha', name: 'Class Alpha', posts: 1, bugs: 1 },
+    { type: 'ability', key: 'ability beta', name: 'Ability Beta', posts: 1, bugs: 0 },
+  ],
+  buckets: [
+    {
+      start: '2026-11-01T00:00:00Z',
+      end: '2026-11-08T00:00:00Z',
+      label: 'Nov 1',
+      partial: false,
+      count: 1,
     },
-  }
-  return { post, type: scenario.type, name: scenario.name, key: scenario.name.toLowerCase() }
-})
-function fixture(filters: AnalyticsFilters): FeedbackAnalytics {
-  const {
-    range: { start, end },
-    buckets,
-  } = analyticsPeriods(filters.days, filters.period, new Date('2026-11-22T12:00:00Z'))
-  const scoped = records.filter(
-    (record) => record.post.createdAt >= start && record.post.createdAt < end,
-  )
-  const subjects: FeedbackAnalytics['subjects'] = []
-  for (const record of scoped) {
-    let subject = subjects.find(
-      (subject) => subject.type === record.type && subject.key === record.key,
-    )
-    if (!subject) {
-      subject = { type: record.type, key: record.key, name: record.name, posts: 0, bugs: 0 }
-      subjects.push(subject)
-    }
-    subject.posts++
-    if (record.post.classification.intent === 'broken') {
-      subject.bugs++
-    }
-  }
-  for (const bucket of buckets) {
-    bucket.count = scoped.filter(
-      (record) =>
-        record.post.createdAt >= bucket.start &&
-        record.post.createdAt < bucket.end &&
-        (filters.chart === 'feedback' || record.post.classification.intent === 'broken'),
-    ).length
-  }
-  const selected = buckets.find((bucket) => bucket.start === filters.bucket)
-  const matches = scoped
-    .filter(
-      (record) =>
-        (!filters.intent || record.post.classification.intent === filters.intent) &&
-        (!filters.subject ||
-          (record.key === filters.subject && record.type === filters.subjectType)) &&
-        (!filters.q ||
-          `${record.post.title} ${record.post.excerpt} ${record.name}`
-            .toLowerCase()
-            .includes(filters.q.toLowerCase())) &&
-        (!selected ||
-          (record.post.createdAt >= selected.start && record.post.createdAt < selected.end)),
-    )
-    .map((record) => record.post)
-    .reverse()
-  const page = Math.min(filters.page, Math.max(1, Math.ceil(matches.length / 10)))
-  return {
-    range: { start, end },
-    totals: {
-      posts: scoped.length,
-      bugs: scoped.filter((record) => record.post.classification.intent === 'broken').length,
-      named: scoped.length,
+    {
+      start: '2026-11-08T00:00:00Z',
+      end: '2026-11-15T00:00:00Z',
+      label: 'Nov 8',
+      partial: false,
+      count: 0,
     },
-    subjects: subjects.sort((a, b) => b.posts - a.posts || a.name.localeCompare(b.name)),
-    buckets,
-    results: {
-      posts: matches.slice((page - 1) * 10, page * 10),
-      total: matches.length,
-      page,
-      pageSize: 10,
-    },
-  }
+  ],
+  results: {
+    total: 2,
+    page: 1,
+    pageSize: 1,
+    posts: [
+      {
+        id: 'example-post',
+        publicId: 'examplePost1',
+        title: 'A representative feedback result',
+        excerpt: 'A concrete observation about a recent experience.',
+        classification: {
+          gameId: selectedGame.id,
+          topicId: topics[0]!.id,
+          intent: 'broken',
+          details: {},
+        },
+        createdAt: '2026-11-02T12:00:00Z',
+        author: { name: 'Example author' },
+        opinionCount: 0,
+        discussionCount: 0,
+        agreeCount: 0,
+        disagreeCount: 0,
+        lockedAt: null,
+        latestResponsePublicId: null,
+      },
+    ],
+  },
 }
 const defaults: AnalyticsFilters = { days: 30, period: 'week', page: 1 }
 const meta = {
   title: 'Feedback/Dashboard',
   component: FeedbackDashboard,
   parameters: { layout: 'fullscreen' },
-  args: { filters: defaults, data: fixture(defaults), loading: false, error: '' },
+  args: { filters: defaults, data, loading: false, error: '' },
   decorators: [
     () => ({ template: '<div style="max-width:1156px;margin:auto;padding:24px"><story /></div>' }),
   ],
 } satisfies Meta<typeof FeedbackDashboard>
 export default meta
+
 export const Default: StoryObj<typeof meta> = {
   render: (args) => ({
     components: { FeedbackDashboard },
     setup() {
       const filters = ref({ ...defaults })
-      const data = computed(() => fixture(filters.value))
-      return { args, filters, data }
+      const response = computed(() => ({
+        ...data,
+        results: { ...data.results, page: filters.value.page },
+      }))
+      return { args, filters, response }
     },
     template:
-      '<FeedbackDashboard v-bind="args" :filters="filters" :data="data" @change="filters = $event" />',
+      '<FeedbackDashboard v-bind="args" :filters="filters" :data="response" @change="filters = $event" /><output data-testid="filters" style="display:block;overflow-wrap:anywhere">{{ JSON.stringify(filters) }}</output>',
   }),
 }
 export const Empty: StoryObj<typeof meta> = {
   args: {
     data: {
-      ...fixture(defaults),
+      ...data,
       totals: { posts: 0, bugs: 0, named: 0 },
       subjects: [],
-      buckets: fixture(defaults).buckets.map((bucket) => ({ ...bucket, count: 0 })),
-      results: { posts: [], total: 0, page: 1, pageSize: 10 },
+      buckets: data.buckets.map((bucket) => ({ ...bucket, count: 0 })),
+      results: { posts: [], total: 0, page: 1, pageSize: 1 },
     },
   },
 }
@@ -213,23 +102,24 @@ export const Error: StoryObj<typeof meta> = {
 export const Stale: StoryObj<typeof meta> = {
   args: { error: 'Could not refresh dashboard. Try again.' },
 }
-
 export const LoadingInteraction: StoryObj<typeof meta> = {
   render: (args) => ({
     components: { FeedbackDashboard },
     setup() {
       const filters = ref({ ...defaults })
       const loading = ref(false)
-      const data = computed(() => (loading.value ? null : fixture(filters.value)))
+      const response = computed(() =>
+        loading.value ? null : { ...data, results: { ...data.results, page: filters.value.page } },
+      )
       async function change(value: AnalyticsFilters) {
         loading.value = true
         filters.value = value
         await new Promise((resolve) => setTimeout(resolve, 150))
         loading.value = false
       }
-      return { args, filters, data, loading, change }
+      return { args, filters, response, loading, change }
     },
     template:
-      '<FeedbackDashboard v-bind="args" :filters="filters" :data="data" :loading="loading" @change="change" />',
+      '<FeedbackDashboard v-bind="args" :filters="filters" :data="response" :loading="loading" @change="change" /><output data-testid="filters" style="display:block;overflow-wrap:anywhere">{{ JSON.stringify(filters) }}</output>',
   }),
 }
