@@ -20,8 +20,7 @@ const parts = computed(() =>
     <template v-for="(part, index) in parts" :key="index"
       ><a v-if="part.href" :href="part.href" rel="nofollow ugc noopener noreferrer">{{
         part.text
-      }}</a
-      ><template v-else>{{ part.text }}</template></template
+      }}</a><template v-else>{{ part.text }}</template></template
     >
   </p>
 </template>

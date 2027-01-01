@@ -37,29 +37,29 @@
     "db:seed:feedback": "node scripts/seed-feedback.ts"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "^1.7.25",
-    "better-auth": "^1.7.25",
+    "@better-auth/drizzle-adapter": "^1.7.32",
+    "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
-    "markdown-it": "^15.0.3",
-    "nuxt": "4.6.4",
+    "markdown-it": "^15.3.0",
+    "nuxt": "4.7.1",
     "pg": "^8.23.1",
-    "vue": "^3.5.45",
-    "vue-router": "^5.5.1"
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@storybook/vue3-vite": "10.6.7",
-    "@testcontainers/postgresql": "^12.2.1",
+    "@playwright/test": "^1.66.1",
+    "@storybook/vue3-vite": "10.6.11",
+    "@testcontainers/postgresql": "^12.2.4",
     "@types/pg": "^8.23.1",
-    "@vitejs/plugin-vue": "6.0.11",
+    "@vitejs/plugin-vue": "6.1.2",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
-    "oxfmt": "^0.79.0",
-    "oxlint": "^1.94.0",
-    "storybook": "10.6.7",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
+    "storybook": "10.6.11",
     "typescript": "~6.0.3",
-    "vite": "8.3.8",
-    "vue-tsc": "^3.3.14"
+    "vite": "8.4.6",
+    "vue-tsc": "^3.4.5"
   },
   "engines": {
     "node": ">=26.7.0 <27",
