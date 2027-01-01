@@ -70,6 +70,7 @@ Use the [verification workflow](.agents/skills/opine-verify/SKILL.md) when valid
 - Assert observable outcomes rather than implementation details. Test internal details only when they are important correctness requirements, not incidental implementation choices.
 - Write tests in a clear, linear sequence: define the input and expected output, perform the operation, then compare the actual output with the expected output. Keep these steps explicit and easy to read.
 - Prefer a small, deliberate suite covering plausible edge cases and failure conditions over a large catalog of repetitive or speculative cases. Test count is not a quality metric; every test should justify its reading and maintenance cost.
+- Seed generated test data deterministically so runs are reproducible. When a generator is useful across multiple test files, place it in shared test utilities rather than duplicating it. Keep generator state isolated per test so results do not depend on execution order.
 
 ### Test behavior, not catalog contents
 
