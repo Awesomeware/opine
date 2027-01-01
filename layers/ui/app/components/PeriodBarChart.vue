@@ -71,9 +71,11 @@ const maximum = computed(() =>
   justify-content: space-around;
   gap: 22px;
   min-width: 0;
+  overflow-x: auto;
+  padding: 3px 3px 8px;
 }
 .bar-button {
-  flex: 1;
+  flex: 1 0 64px;
   max-width: 130px;
   display: flex;
   flex-direction: column;

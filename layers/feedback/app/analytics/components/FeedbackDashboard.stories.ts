@@ -10,6 +10,7 @@ import type { AnalyticsFilters, FeedbackAnalytics } from '../../../shared/analyt
 const data: FeedbackAnalytics = {
   range: { start: '2026-11-01T00:00:00Z', end: '2026-12-01T00:00:00Z' },
   totals: { posts: 2, bugs: 1, named: 2 },
+  topics: [{ topicId: topics[0]!.id, posts: 2 }],
   subjects: [
     { type: 'class', key: 'class alpha', name: 'Class Alpha', posts: 1, bugs: 1 },
     { type: 'ability', key: 'ability beta', name: 'Ability Beta', posts: 1, bugs: 0 },
@@ -97,6 +98,7 @@ export const Empty: StoryObj<typeof meta> = {
       ...data,
       totals: { posts: 0, bugs: 0, named: 0 },
       subjects: [],
+      topics: [],
       buckets: data.buckets.map((bucket) => ({ ...bucket, count: 0 })),
       results: { posts: [], total: 0, page: 1, pageSize: 1 },
     },

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getTopic } from '../../../shared/games'
+import FeedbackAnalyticsFilters from './FeedbackAnalyticsFilters.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import SnippetPresentation from '../../../../ui/app/components/SnippetPresentation.vue'
 import Button from '../../../../ui/app/components/Button.vue'
@@ -22,9 +23,8 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ change: [filters: AnalyticsFilters]; retry: [] }>()
 const dashboardElement = ref<HTMLElement | null>(null)
-const query = ref(props.filters.q ?? '')
 const tab = ref<SubjectType | 'all'>('all')
-const clearButton = ref<InstanceType<typeof Button> | null>(null)
+const filterForm = ref<InstanceType<typeof FeedbackAnalyticsFilters> | null>(null)
 const resultsHeading = ref<HTMLElement | null>(null)
 const tabs = [
   { key: 'all', label: 'All' },
@@ -58,12 +58,6 @@ const bars = computed(
 const pages = computed(() =>
   props.data ? Math.max(1, Math.ceil(props.data.results.total / props.data.results.pageSize)) : 1,
 )
-watch(
-  () => props.filters.q,
-  (value) => {
-    query.value = value ?? ''
-  },
-)
 let pendingFocus: { key: string; chart: boolean; element: HTMLElement } | null = null
 function rememberFocus() {
   const element = document.activeElement
@@ -92,7 +86,11 @@ watch(
     if (element instanceof HTMLButtonElement && element.disabled) {
       resultsHeading.value?.focus()
     } else {
-      element?.focus()
+      if (element) {
+        element.focus()
+      } else {
+        resultsHeading.value?.focus()
+      }
     }
   },
 )
@@ -111,31 +109,27 @@ function change(patch: Partial<AnalyticsFilters>) {
   rememberFocus()
   emit('change', { ...props.filters, page: 1, ...patch })
 }
-function clear(intent?: AnalyticsFilters['intent']) {
+function clear() {
   rememberFocus()
-  emit('change', {
-    days: props.filters.days,
-    period: props.filters.period,
-    chart: props.filters.chart,
-    page: 1,
-    ...(intent ? { intent } : {}),
-  })
+  emit('change', { days: 30, period: props.filters.period, chart: props.filters.chart, page: 1 })
+}
+function applyFilters(filters: AnalyticsFilters) {
+  rememberFocus()
+  emit('change', filters)
 }
 function selectSubject(type: SubjectType, key: string) {
-  change({ subjectType: type, subject: key, q: undefined, bucket: undefined, intent: undefined })
+  change({ subjectType: type, subject: key, bucket: undefined })
 }
-function search() {
-  change({ q: query.value.trim() || undefined, subject: undefined, subjectType: undefined })
+function selectBucket(bucket?: string) {
+  change({ bucket })
 }
-function intent(event: Event) {
-  change({
-    intent: ((event.target as HTMLSelectElement).value || undefined) as AnalyticsFilters['intent'],
-  })
+function selectPeriod(event: Event) {
+  selectBucket((event.target as HTMLSelectElement).value || undefined)
 }
 async function remove(patch: Partial<AnalyticsFilters>) {
   change(patch)
   await nextTick()
-  clearButton.value?.focus()
+  filterForm.value?.focusClear()
 }
 function intentLabel(value: string) {
   return feedbackIntents.find((intent) => intent.value === value)?.label ?? value
@@ -152,6 +146,42 @@ function intentLabel(value: string) {
         </p>
       </div>
     </div>
+    <FeedbackAnalyticsFilters
+      ref="filterForm"
+      :filters="filters"
+      @change="applyFilters"
+      @clear="clear"
+    >
+      <div class="chips">
+        <button
+          v-if="filters.subject"
+          type="button"
+          class="chip"
+          :aria-label="`Remove ${subjectLabel(filters.subjectType)}: ${selectedSubject?.name ?? filters.subject}`"
+          @click="remove({ subject: undefined, subjectType: undefined, bucket: undefined })"
+        >
+          {{ subjectLabel(filters.subjectType) }}: {{ selectedSubject?.name ?? filters.subject }} ×
+        </button>
+        <button
+          v-if="filters.q"
+          type="button"
+          class="chip"
+          :aria-label="`Remove search: ${filters.q}`"
+          @click="remove({ q: undefined, bucket: undefined })"
+        >
+          Search: {{ filters.q }} ×
+        </button>
+        <button
+          v-if="filters.topicId"
+          type="button"
+          class="chip"
+          :aria-label="`Remove topic: ${getTopic(filters.topicId)?.name ?? filters.topicId}`"
+          @click="remove({ topicId: undefined, bucket: undefined })"
+        >
+          Topic: {{ getTopic(filters.topicId)?.name ?? filters.topicId }} ×
+        </button>
+      </div>
+    </FeedbackAnalyticsFilters>
     <Notice v-if="error" role="alert">
       {{ error }}
       <span v-if="data">Showing previously loaded figures; they may be out of date.</span>
@@ -168,38 +198,35 @@ function intentLabel(value: string) {
         <MetricSummary
           label="Feedback posts"
           :value="data.totals.posts"
-          note="Submitted in this period"
-          actionable
-          data-analytics-focus="metric:posts"
-          @select="clear()"
+          note="Matching current filters"
         />
         <MetricSummary
           label="Bug reports"
           :value="data.totals.bugs"
-          actionable
-          data-analytics-focus="metric:bugs"
-          @select="clear('broken')"
+          note="Matching current filters"
         />
       </div>
       <section class="trend panel" aria-labelledby="trend-heading">
         <div class="section-top">
           <div>
             <h2 id="trend-heading">{{ chartLabel }} over time</h2>
-            <p>By submission date. Select a bar to explore those posts.</p>
+            <p>
+              By submission date. Select a bar or use Results period below to explore those posts.
+            </p>
           </div>
           <div class="chart-controls">
             <div class="toggle chart-content" role="group" aria-label="Chart content">
               <Button
                 data-analytics-focus="chart:bugs"
                 :aria-pressed="!feedbackChart"
-                @click="change({ chart: 'bugs', bucket: undefined, intent: undefined })"
+                @click="change({ chart: 'bugs', bucket: undefined })"
               >
                 Bug Reports
               </Button>
               <Button
                 data-analytics-focus="chart:feedback"
                 :aria-pressed="feedbackChart"
-                @click="change({ chart: 'feedback', bucket: undefined, intent: undefined })"
+                @click="change({ chart: 'feedback', bucket: undefined })"
               >
                 All feedback
               </Button>
@@ -226,19 +253,18 @@ function intentLabel(value: string) {
           :label="`${chartLabel} by period`"
           :bars="bars"
           :selected="filters.bucket"
-          @select="
-            change({
-              bucket: $event,
-              intent: feedbackChart ? undefined : 'broken',
-              q: undefined,
-              subject: undefined,
-              subjectType: undefined,
-            })
-          "
+          @select="selectBucket"
         />
         <p class="chart-note">
-          Last {{ filters.days }} days, ending now. Feedback includes all post types, including bug
-          reports.
+          <template v-if="filters.from && filters.to">
+            {{ date(filters.from) }} – {{ date(filters.to) }} UTC.
+          </template>
+          <template v-else>Last {{ filters.days }} days, ending now.</template>
+          {{
+            feedbackChart
+              ? 'All feedback matching the filters.'
+              : 'Bug reports matching the filters.'
+          }}
           {{
             filters.period === 'month'
               ? 'Months cover only the dates within the selected range; edge months may be partial.'
@@ -250,78 +276,86 @@ function intentLabel(value: string) {
       </section>
     </template>
     <div class="workspace">
-      <section aria-labelledby="subjects-heading">
-        <h2 id="subjects-heading">Frequently named subjects</h2>
-        <p class="section-sub">Distinct posts naming each subject in their details.</p>
-        <div class="tabs" role="group" aria-label="Subject type">
-          <Button
-            v-for="item in tabs"
-            :key="item.key"
-            variant="tab"
-            :aria-pressed="tab === item.key"
-            @click="tab = item.key"
+      <div class="breakdowns">
+        <section aria-labelledby="topics-heading">
+          <h2 id="topics-heading">Feedback by topic</h2>
+          <p class="section-sub">
+            Each post belongs to one topic. Select a topic to filter the dashboard.
+          </p>
+          <div class="subject-head" aria-hidden="true">
+            <span>Topic</span>
+            <span>Posts</span>
+          </div>
+          <button
+            v-for="topic in data?.topics ?? []"
+            :key="topic.topicId"
+            type="button"
+            class="subject-row"
+            :data-analytics-focus="`topic:${topic.topicId}`"
+            :aria-label="`${getTopic(topic.topicId)?.name ?? topic.topicId}, ${topic.posts} posts`"
+            :aria-pressed="filters.topicId === topic.topicId"
+            @click="change({ topicId: topic.topicId, bucket: undefined })"
           >
-            {{ item.label }}
-          </Button>
-        </div>
-        <div class="subject-head" aria-hidden="true">
-          <span>Subject</span>
-          <span>Posts</span>
-        </div>
-        <button
-          v-for="subject in subjects"
-          :key="`${subject.type}:${subject.key}`"
-          type="button"
-          class="subject-row"
-          :data-analytics-focus="`subject:${subject.type}:${subject.key}`"
-          :aria-label="`${subject.name}, ${subjectLabel(subject.type)}, ${subject.posts} posts`"
-          :aria-pressed="filters.subjectType === subject.type && filters.subject === subject.key"
-          @click="selectSubject(subject.type, subject.key)"
-        >
-          <span>
-            <strong>{{ subject.name }}</strong>
-            <span class="subject-type">{{ subjectLabel(subject.type) }}</span>
-          </span>
-          <span class="num">{{ subject.posts }}</span>
-        </button>
-        <p v-if="data && !subjects.length" class="empty">No named subjects in this period.</p>
-        <details class="subject-help">
-          <summary>How are these counted?</summary>
-          <p>
-            Names come from the configured topic detail fields. Slash (/), hyphen (-), comma and
-            semicolon separate names. Whitespace alone never splits a name; case and extra spaces
-            are ignored. Each post counts once per subject; aliases are not merged. A post may name
-            several subjects, so these rows do not add up to the total.
-          </p>
-          <p>
-            Search feedback to also find mentions in titles, feedback and other details. Search
-            matches and named-subject counts are different measures.
-          </p>
-        </details>
-      </section>
+            <strong>{{ getTopic(topic.topicId)?.name ?? topic.topicId }}</strong>
+            <span class="num">{{ topic.posts }}</span>
+          </button>
+          <p v-if="data && !data.topics.length" class="empty">No topics match these filters.</p>
+        </section>
+        <section aria-labelledby="subjects-heading">
+          <h2 id="subjects-heading">Frequently named subjects</h2>
+          <p class="section-sub">Distinct matching posts naming each subject in their details.</p>
+          <div class="tabs" role="group" aria-label="Subject type">
+            <Button
+              v-for="item in tabs"
+              :key="item.key"
+              variant="tab"
+              :aria-pressed="tab === item.key"
+              @click="tab = item.key"
+            >
+              {{ item.label }}
+            </Button>
+          </div>
+          <div class="subject-head" aria-hidden="true">
+            <span>Subject</span>
+            <span>Posts</span>
+          </div>
+          <button
+            v-for="subject in subjects"
+            :key="`${subject.type}:${subject.key}`"
+            type="button"
+            class="subject-row"
+            :data-analytics-focus="`subject:${subject.type}:${subject.key}`"
+            :aria-label="`${subject.name}, ${subjectLabel(subject.type)}, ${subject.posts} posts`"
+            :aria-pressed="filters.subjectType === subject.type && filters.subject === subject.key"
+            @click="selectSubject(subject.type, subject.key)"
+          >
+            <span>
+              <strong>{{ subject.name }}</strong>
+              <span class="subject-type">{{ subjectLabel(subject.type) }}</span>
+            </span>
+            <span class="num">{{ subject.posts }}</span>
+          </button>
+          <p v-if="data && !subjects.length" class="empty">No named subjects in this period.</p>
+          <details class="subject-help">
+            <summary>How are these counted?</summary>
+            <p>
+              Names come from the configured topic detail fields. Slash (/), hyphen (-), comma and
+              semicolon separate names. Whitespace alone never splits a name; case and extra spaces
+              are ignored. Each post counts once per subject; aliases are not merged. A post may
+              name several subjects, so these rows do not add up to the total.
+            </p>
+            <p>
+              Search feedback to also find mentions in titles, feedback and other details. Search
+              matches and named-subject counts are different measures.
+            </p>
+          </details>
+        </section>
+      </div>
       <section aria-labelledby="explorer-heading">
         <div class="section-heading">
           <h2 id="explorer-heading" ref="resultsHeading" tabindex="-1">Explore feedback</h2>
-          <Button ref="clearButton" variant="quiet" @click="clear()">Clear filters</Button>
         </div>
-        <p class="section-sub">Follow a subject, or search across all kinds of feedback.</p>
-        <form class="search-form" @submit.prevent="search">
-          <label class="search-label" for="dashboard-search">
-            Search feedback
-            <input
-              id="dashboard-search"
-              v-model="query"
-              type="search"
-              placeholder="Search titles, feedback and details…"
-              maxlength="200"
-              aria-describedby="dashboard-search-help"
-            />
-          </label>
-          <Button type="submit" variant="primary">Search</Button>
-        </form>
-        <p id="dashboard-search-help" class="search-tip">
-          Searches titles, feedback and public details across all topics.
-        </p>
+        <p class="section-sub">Feedback matching the filters above.</p>
         <div class="result-toolbar">
           <span role="status">
             {{
@@ -333,42 +367,33 @@ function intentLabel(value: string) {
             }}
           </span>
           <label>
-            Feedback type
-            <select :value="filters.intent ?? ''" @change="intent">
-              <option value="">All feedback types</option>
-              <option v-for="item in feedbackIntents" :key="item.value" :value="item.value">
-                {{ item.label }}
+            <span id="statistics-results-period-label">Results period</span>
+            <select
+              aria-labelledby="statistics-results-period-label"
+              :value="filters.bucket ?? ''"
+              data-analytics-focus="results:period"
+              :disabled="!data"
+              @change="selectPeriod"
+            >
+              <option value="">Entire selected date range</option>
+              <option
+                v-for="bucket in data?.buckets ?? []"
+                :key="bucket.start"
+                :value="bucket.start"
+              >
+                {{ chartLabel }} · {{ range(bucket.start, bucket.end) }} ({{ bucket.count }})
               </option>
             </select>
           </label>
         </div>
-        <div class="chips">
+        <div v-if="filters.bucket" class="chips">
           <button
-            v-if="filters.subject"
-            type="button"
-            class="chip"
-            :aria-label="`Remove ${subjectLabel(filters.subjectType)}: ${selectedSubject?.name ?? filters.subject}`"
-            @click="remove({ subject: undefined, subjectType: undefined })"
-          >
-            {{ subjectLabel(filters.subjectType) }}:
-            {{ selectedSubject?.name ?? filters.subject }} ×
-          </button>
-          <button
-            v-if="filters.q"
-            type="button"
-            class="chip"
-            :aria-label="`Remove search: ${filters.q}`"
-            @click="remove({ q: undefined })"
-          >
-            Search: {{ filters.q }} ×
-          </button>
-          <button
-            v-if="filters.bucket"
             type="button"
             class="chip"
             aria-label="Remove selected period"
             @click="remove({ bucket: undefined })"
           >
+            {{ chartLabel }} ·
             {{ selectedBucket ? range(selectedBucket.start, selectedBucket.end) : filters.bucket }}
             ×
           </button>
@@ -495,6 +520,8 @@ h2 {
 }
 .toggle {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .toggle button[aria-pressed='true'] {
   background: var(--color-accent);
@@ -505,7 +532,6 @@ h2 {
   color: var(--color-on-action);
 }
 .chart-note,
-.search-tip,
 .subject-help {
   font-size: 12px;
   color: var(--color-text-muted);
@@ -518,8 +544,13 @@ h2 {
   margin-top: 30px;
   align-items: start;
 }
-.workspace > section {
+.workspace > section,
+.breakdowns {
   min-width: 0;
+}
+.breakdowns {
+  display: grid;
+  gap: 28px;
 }
 .tabs {
   display: flex;
@@ -580,25 +611,6 @@ h2 {
 .subject-help p {
   margin-top: 7px;
 }
-.search-form {
-  display: flex;
-  align-items: end;
-  gap: 8px;
-  margin-top: 15px;
-}
-.search-label {
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
-}
-.search-label input {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-}
-.search-tip {
-  margin: 7px 0 12px;
-}
 .result-toolbar {
   display: flex;
   align-items: center;
@@ -614,7 +626,7 @@ h2 {
 }
 .result-toolbar select {
   display: block;
-  max-width: 220px;
+  max-width: 300px;
   width: 100%;
   font-size: 14px;
   padding: 5px 8px;

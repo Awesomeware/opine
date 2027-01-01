@@ -60,6 +60,15 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 
 ## Public statistics
 
+- [x] Add shared search/topic/type/date filters above the chart, separate topic counts,
+      spaced chart controls, and an explicit results-period selector. Verified locally with
+      lint, formatting, both typechecks, 118 unit checks, 96 database tests, 93 application
+      browser checks (including restart), and 80 component checks. Independent review findings
+      on clearing drafts and early-year calendar buckets were fixed and covered. The first
+      unit run overlapped Storybook output replacement; a sequential rerun passed. Two initial
+      component label lookups failed; explicit accessible labels fixed them and the suite passed.
+- [ ] User review of the revised Statistics page locally; these changes are not deployed.
+
 - [x] Define dashboard subject groups in the [selected game package](community.md#dashboard-subject-groups), with shared delimiter parsing for counts and exploration.
 
 - [x] Implement the approved [dashboard target](design/README.md#feedback-dashboard-target): Statistics with configurable public or CM/admin-only access, exact named-subject counts, switchable UTC bug/feedback trends, URL-backed exploration and shared Storybook components. Domain behavior is documented in [feedback](feedback.md#feedback-dashboard).

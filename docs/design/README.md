@@ -70,10 +70,33 @@ Use deterministic stories for visual states and representative long content. Ver
 
 ## Feedback dashboard target
 
-The approved [interactive dashboard](dashboard-mockup.html) and [desktop preview](dashboard-mockup.png) are the canonical visual and interaction target for `/feedback/dashboard`. Keep its compact two-column overview of Feedback posts and Bug reports, full-width switchable bug/feedback trend, and two-column named-subject ranking / feedback explorer. Preserve the layout, readable separators and stacked narrow arrangement; apply the current copper/aquamarine palette instead of the artifact’s older charcoal/gold colors. The artifact uses illustrative data; the application uses actual stored posts.
+The [interactive dashboard](dashboard-mockup.html) and [desktop preview](dashboard-mockup.png)
+record the original visual direction for `/feedback/dashboard`. The following approved
+refinement supersedes their filter layout and explorer-only interactions. Use the current
+copper/aquamarine palette, readable separators and stacked narrow arrangement.
 
-The named-subject ranking shows Subject and Posts only, counting distinct feedback posts across all intents. Subject rows and chart bars filter the explorer; overview counts remain scoped only by the global date range. Search and exact named-subject matching are distinct. Production result titles link to existing feedback pages instead of the artifact’s preview dialog. Loading, error and empty states follow [dashboard domain rules](../feedback.md#feedback-dashboard). Reusable components must be the same components demonstrated in Storybook.
+The page reads **shared search and filters → two summary totals → full-width chart →
+breakdowns and matching feedback**. Search, topic, feedback type and date range apply to
+all figures together. Date choices are Last 7 days, Last 30 days (default) and Custom range
+with labelled From/To inputs. Keep the form visible during loads and errors. Apply filters
+submits drafts together; Clear filters restores the default scope. Totals are summaries,
+not reset actions.
 
-The public page is labelled **Statistics**. Remove the reporting selector; use the existing rolling 30-day default window and preserve legacy `days=7` links. Place **Bug Reports | All feedback** beside **Weekly | Monthly**, with warm primary color for the content selection and cool accent color for the period selection. Feedback includes all post intents. State the rolling window near the chart and label clipped buckets partial. This refinement supersedes the older controls in the mockup.
+Keep a separate **Feedback by topic** count list above **Frequently named subjects** in
+the breakdown column. Topic rows are mutually exclusive post counts; named-subject rows
+can overlap. Both select shared filters, and removable filters remain visible above.
+The other column shows Explore feedback and its paginated results.
+
+Place **Bug Reports | All feedback** beside **Weekly | Monthly**, with 8px spacing within
+each group and a larger separation between groups. Use warm primary color for content
+selection and cool accent for period selection. Groups wrap on narrow screens. Longer
+custom-range charts scroll inside their own region, preserving readable bars.
+
+Chart clicks remain a shortcut. A visible **Results period** dropdown also selects a
+bucket, and a removable chip spells out its dates and Bug reports/Feedback posts scope.
+Only this drilldown narrows the result list independently of the shared filters. Production
+result titles link to existing feedback pages. Loading, error and empty states follow
+[dashboard domain rules](../feedback.md#feedback-dashboard). Production components also
+supply the Storybook examples.
 
 Subject tabs and labels come from [dashboard group configuration](../community.md#dashboard-subject-groups). The mock’s game-specific labels illustrate the shipped configuration. Names split on `/`, `-`, comma and semicolon; whitespace alone preserves multi-word names.

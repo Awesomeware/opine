@@ -5,6 +5,7 @@ import { userRole } from '../../../auth/server/schema.ts'
 import { createMember } from '../../../auth/tests/fixtures.ts'
 import { feedbackPost } from '../../server/schema.ts'
 import type { FeedbackAnalytics } from '../../shared/analytics/contracts.ts'
+import { getTopic } from '../../shared/games/index.ts'
 import { classification, createFeedbackPost } from '../fixtures.ts'
 
 test.afterAll(closeDatabase)
@@ -147,7 +148,10 @@ test('public statistics drills into named subjects, broader search, periods and 
     await page
       .getByRole('searchbox', { name: 'Search feedback', exact: true })
       .fill('Journey Druid')
-    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
+    await expect(page.getByText('11 matching posts', { exact: true })).toBeVisible()
+    expect(new URL(page.url()).searchParams.get('subject')).toBe('journey druid')
+    await page.getByRole('button', { name: 'Remove class: Journey Druid', exact: true }).click()
     await expect(page.getByText('12 matching posts', { exact: true })).toBeVisible()
     expect(new URL(page.url()).searchParams.has('subject')).toBe(false)
     await expect(page.getByRole('link', { name: suggestion.title, exact: true })).toBeVisible()
@@ -167,8 +171,11 @@ test('public statistics drills into named subjects, broader search, periods and 
     await expect
       .poll(() => new URL(page.url()).searchParams.get('bucket'))
       .toBe(monday.toISOString().slice(0, 10))
-    expect(new URL(page.url()).searchParams.get('intent')).toBe('broken')
-    expect(new URL(page.url()).searchParams.has('q')).toBe(false)
+    expect(new URL(page.url()).searchParams.has('intent')).toBe(false)
+    expect(new URL(page.url()).searchParams.get('q')).toBe('Journey Druid')
+    await expect(page.getByLabel('Results period', { exact: true })).toHaveValue(
+      monday.toISOString().slice(0, 10),
+    )
     await expect(
       page.getByRole('link', { name: 'Named class report 1', exact: true }),
     ).toBeVisible()
@@ -220,7 +227,7 @@ test('public statistics drills into named subjects, broader search, periods and 
   }
 })
 
-test('member statistics defaults to thirty days and preserves legacy seven-day links without a selector', async ({
+test('member statistics defaults to thirty days and restores seven-day filters', async ({
   page,
 }) => {
   const member = await createMember({ seed: `${test.info().title}:member` })
@@ -238,7 +245,7 @@ test('member statistics defaults to thirty days and preserves legacy seven-day l
     })
     await page.context().addCookies([member.cookie])
     await page.goto('/feedback/dashboard?q=Rolling%20range')
-    await expect(page.getByLabel('Reporting period', { exact: true })).toHaveCount(0)
+    await expect(page.getByLabel('Date range', { exact: true })).toHaveValue('30')
     await expect(page.getByRole('link', { name: 'Statistics', exact: true })).toBeVisible()
     await expect(page.getByText('2 matching posts', { exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: recent.title, exact: true })).toBeVisible()
@@ -249,10 +256,102 @@ test('member statistics defaults to thirty days and preserves legacy seven-day l
     await expect(page.getByRole('link', { name: recent.title, exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: older.title, exact: true })).toHaveCount(0)
     await page.reload()
-    await expect(page.getByLabel('Reporting period', { exact: true })).toHaveCount(0)
+    await expect(page.getByLabel('Date range', { exact: true })).toHaveValue('7')
     await expect(page.getByText('1 matching posts', { exact: true })).toBeVisible()
     await page.goto('/feedback/dashboard?q=Rolling%20range')
     await expect(page.getByText('2 matching posts', { exact: true })).toBeVisible()
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
+    await member.cleanup()
+  }
+})
+
+test('shared filters scope totals, topics, trends and results with inclusive custom dates', async ({
+  page,
+}) => {
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const start = previousWeek()
+  const end = new Date(start.getTime() + 86_400_000 - 1)
+  const selectedDate = start.toISOString().slice(0, 10)
+  const topicName = getTopic('abilities')!.name
+  const searchTerm = 'Shared statistics journey'
+  try {
+    const first = await createFeedbackPost({
+      authorId: member.user.id,
+      title: `${searchTerm} start`,
+      createdAt: start,
+      classification: classification({ topicId: 'abilities', intent: 'broken' }),
+    })
+    const last = await createFeedbackPost({
+      authorId: member.user.id,
+      title: `${searchTerm} end`,
+      createdAt: end,
+      classification: classification({ topicId: 'abilities', intent: 'broken' }),
+    })
+    await createFeedbackPost({
+      authorId: member.user.id,
+      title: `${searchTerm} another intent`,
+      createdAt: start,
+      classification: classification({ topicId: 'abilities', intent: 'adjust' }),
+    })
+    await createFeedbackPost({
+      authorId: member.user.id,
+      title: `${searchTerm} another topic`,
+      createdAt: start,
+      classification: classification({ topicId: 'general', intent: 'broken' }),
+    })
+    await createFeedbackPost({
+      authorId: member.user.id,
+      title: `${searchTerm} outside dates`,
+      createdAt: new Date(start.getTime() - 1),
+      classification: classification({ topicId: 'abilities', intent: 'broken' }),
+    })
+    await page.goto('/feedback/dashboard')
+    await page.getByRole('searchbox', { name: 'Search feedback', exact: true }).fill(searchTerm)
+    const apply = page.getByRole('button', { name: 'Apply filters', exact: true })
+    await apply.click()
+    await expect(page.getByText('5 matching posts', { exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'Feedback by topic', exact: true }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: `${topicName}, 4 posts`, exact: true }).click()
+    await expect(page.getByLabel('Topic', { exact: true })).toHaveValue('abilities')
+    await expect(page.getByText('4 matching posts', { exact: true })).toBeVisible()
+    await page.getByLabel('Feedback type', { exact: true }).selectOption('broken')
+    await page.getByLabel('Date range', { exact: true }).selectOption('custom')
+    await page.getByLabel('From', { exact: true }).fill(selectedDate)
+    await page.getByLabel('To', { exact: true }).fill(selectedDate)
+    await apply.click()
+    await expect(page.getByText('2 matching posts', { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: first.title, exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: last.title, exact: true })).toBeVisible()
+    await expect(page.getByText('Feedback posts', { exact: true }).locator('..')).toContainText('2')
+    await expect(page.getByText('Bug reports', { exact: true }).locator('..')).toContainText('2')
+    await expect(
+      page.getByRole('button', { name: `${topicName}, 2 posts`, exact: true }),
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: /: 2 bug reports,/ })).toBeVisible()
+    await page.getByLabel('Results period', { exact: true }).selectOption(selectedDate)
+    await expect.poll(() => new URL(page.url()).searchParams.get('bucket')).toBe(selectedDate)
+    expect(new URL(page.url()).searchParams.get('intent')).toBe('broken')
+    expect(new URL(page.url()).searchParams.get('q')).toBe(searchTerm)
+    await page.reload()
+    await expect(page.getByLabel('Date range', { exact: true })).toHaveValue('custom')
+    await expect(page.getByLabel('From', { exact: true })).toHaveValue(selectedDate)
+    await expect(page.getByLabel('To', { exact: true })).toHaveValue(selectedDate)
+    await expect(page.getByLabel('Results period', { exact: true })).toHaveValue(selectedDate)
+    await expect(page.getByText('2 matching posts', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Remove selected period', exact: true }).click()
+    await expect(page.getByLabel('Results period', { exact: true })).toHaveValue('')
+    await page.goBack()
+    await expect(page.getByLabel('Results period', { exact: true })).toHaveValue(selectedDate)
+    await page.goBack()
+    await expect(page.getByLabel('Results period', { exact: true })).toHaveValue('')
+    await page.goBack()
+    await expect(page.getByLabel('Date range', { exact: true })).toHaveValue('30')
+    await expect(page.getByLabel('Feedback type', { exact: true })).toHaveValue('')
+    await expect(page.getByLabel('Topic', { exact: true })).toHaveValue('abilities')
+    await expect(page.getByText('4 matching posts', { exact: true })).toBeVisible()
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
     await member.cleanup()
@@ -285,6 +384,10 @@ test('public statistics preserves filters through failure and ignores a late sup
     )
     await page.goto('/feedback/dashboard?q=Dashboard%20recovery%20marker')
     await expect(page.getByRole('alert')).toBeVisible()
+    await expect(page.getByRole('searchbox', { name: 'Search feedback', exact: true })).toHaveValue(
+      'Dashboard recovery marker',
+    )
+    await expect(page.getByLabel('Date range', { exact: true })).toBeVisible()
     await page.unroute('**/api/feedback/analytics?**')
     await page.getByRole('button', { name: 'Retry', exact: true }).click()
     await expect(page.getByRole('link', { name: post.title, exact: true })).toBeVisible()
@@ -301,10 +404,10 @@ test('public statistics preserves filters through failure and ignores a late sup
     })
     const search = page.getByRole('searchbox', { name: 'Search feedback', exact: true })
     await search.fill('missing slow result')
-    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
     await started
     await search.fill('Dashboard recovery marker')
-    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
     await expect(page.getByRole('link', { name: post.title, exact: true })).toBeVisible()
     const lateResponse = page.waitForResponse(
       (response) => new URL(response.url()).searchParams.get('q') === 'missing slow result',

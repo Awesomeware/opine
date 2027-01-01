@@ -74,7 +74,15 @@ The walkthrough requires no curator, summary, duplicate merge, or Discord bot in
 
 ## Explore feedback trends
 
-As an anonymous visitor or signed-in member, open **Statistics**. Verify the default rolling 30-day window, total feedback and author-declared bug reports in a two-column overview, with no reporting-period selector. Switch between **Bug Reports | All feedback** and weekly/monthly trends, then activate a bar to list the corresponding posts. Feedback includes all intents, including bugs. Choose a zone, item, class or ability to list distinct matching posts across intents. Search a name such as Druid to find public prose and contextual mentions beyond explicitly named class fields. Follow a result to its feedback page and use Back to restore the applied filters.
+As an anonymous visitor or signed-in member, open **Statistics**. Verify that search, topic,
+feedback type and date controls precede totals and the chart. Apply a search and check that
+summary counts, topic/subject breakdowns, chart and results all describe matching posts.
+Use Last 7 days, the default Last 30 days, and a custom inclusive UTC date range. Select a
+topic row and then an explicitly named subject to narrow the dashboard; remove each filter
+from the shared form. Switch **Bug Reports | All feedback** and weekly/monthly grouping.
+Choose a bar or the **Results period** selector to narrow only the results; bug drilldowns
+say Bug reports. Follow a result and use Back/reload to restore all applied controls.
+Invalid custom dates stay visible with an error and can be corrected without losing input.
 
 Try a narrow viewport, keyboard selections, pagination, an empty search and a failed request followed by Retry. With the default `statisticsPublic: true`, anonymous and member accounts can read statistics. With `false`, verify navigation and direct page/API access are restricted to community managers or administrators; private review data and manager actions remain restricted. Reload and Back restore the chart selection. The [approved dashboard target](docs/design/README.md#feedback-dashboard-target) and [domain rules](docs/feedback.md#feedback-dashboard) define counting and filter behavior.
 

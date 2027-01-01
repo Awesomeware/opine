@@ -68,7 +68,6 @@ test('dashboard input rejects ambiguous, repeated, malformed and obsolete filter
       subjectType: 'class',
       subject,
     })),
-    { subjectType: 'zone', subject: 'PoH', q: 'PoH' },
     { intent: 'resolved' },
     { bucket: '2026-12-01' },
     { bucket: '2026-10-06' },
@@ -159,4 +158,94 @@ test('dashboard subjects accept choices from their configured subject group', ()
       assert.deepEqual(validateAnalyticsInput(input, now), { success: true, data: expected })
     }
   }
+})
+
+test('shared filters combine topic, named subject and text search', () => {
+  const topicId = selectedGame.topics[0]!.id
+  assert.deepEqual(
+    validateAnalyticsInput({ topicId, subjectType: 'zone', subject: 'PoH', q: 'crash' }),
+    {
+      success: true,
+      data: {
+        days: 30,
+        period: 'week',
+        page: 1,
+        topicId,
+        subjectType: 'zone',
+        subject: 'poh',
+        q: 'crash',
+      },
+    },
+  )
+  assert.equal(validateAnalyticsInput({ topicId: 'not-a-topic' }).success, false)
+})
+
+test('custom ranges require paired real dates, ordered within today and at most 366 inclusive days', () => {
+  const now = new Date('2028-03-01T12:00:00Z')
+  for (const dates of [
+    { from: '2028-02-29' },
+    { to: '2028-02-29' },
+    { from: '2027-02-29', to: '2027-03-01' },
+    { from: '2028-02-30', to: '2028-03-01' },
+    { from: '2028-2-01', to: '2028-03-01' },
+    { from: '2028-02-29', to: '2028-02-28' },
+    { from: '2028-03-01', to: '2028-03-02' },
+    { from: '2027-02-28', to: '2028-03-01' },
+    { from: '', to: '' },
+    { from: '0000-01-01', to: '0000-01-02' },
+  ]) {
+    assert.equal(validateAnalyticsInput(dates, now).success, false, JSON.stringify(dates))
+  }
+  for (const dates of [
+    { from: '2028-02-29', to: '2028-02-29' },
+    { from: '2027-03-02', to: '2028-03-01' },
+  ]) {
+    assert.deepEqual(validateAnalyticsInput(dates, now), {
+      success: true,
+      data: { days: 30, period: 'week', page: 1, ...dates },
+    })
+  }
+})
+
+test('custom ranges override rolling days and include leap day while clipping today to now', () => {
+  const now = new Date('2028-03-01T12:34:56.789Z')
+  const dates = { from: '2028-02-28', to: '2028-02-29' }
+  const result = analyticsPeriods(7, 'month', now, dates)
+  assert.deepEqual(result.range, {
+    start: '2028-02-28T00:00:00.000Z',
+    end: '2028-03-01T00:00:00.000Z',
+  })
+  assert.deepEqual(
+    result.buckets.map(({ start, end }) => ({ start, end })),
+    [{ start: '2028-02-28', end: '2028-03-01' }],
+  )
+  assert.equal(
+    analyticsPeriods(30, 'week', now, { ...dates, to: '2028-03-01' }).range.end,
+    now.toISOString(),
+  )
+  assert.equal(
+    validateAnalyticsInput({ ...dates, period: 'month', bucket: '2028-02-28' }, now).success,
+    true,
+  )
+  assert.equal(validateAnalyticsInput({ ...dates, bucket: '2028-02-21' }, now).success, false)
+})
+
+test('custom calendar buckets preserve years below 100 rather than treating them as twentieth-century dates', () => {
+  const now = new Date('2028-03-01T12:00:00Z')
+  const dates = { from: '0099-01-01', to: '0099-12-31' }
+  assert.equal(validateAnalyticsInput(dates, now).success, true)
+  const result = analyticsPeriods(30, 'month', now, dates)
+  const months = Array.from(
+    { length: 12 },
+    (_, index) => `0099-${String(index + 1).padStart(2, '0')}-01`,
+  )
+  assert.deepEqual(
+    result.buckets.map(({ start }) => start),
+    months,
+  )
+  assert.deepEqual(
+    result.buckets.map(({ end }) => end),
+    [...months.slice(1), '0100-01-01'],
+  )
+  assert.ok(result.buckets.every(({ partial }) => !partial))
 })

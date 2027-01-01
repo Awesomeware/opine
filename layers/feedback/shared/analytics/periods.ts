@@ -5,29 +5,36 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10)
 const shortDate = (date: Date) =>
   date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
-/** Rolling instants bound the query; calendar bucket dates are clipped by that same range. */
+/** Exact range instants bound the query; custom UTC dates include their entire final day. */
 export function analyticsPeriods(
   days: AnalyticsFilters['days'],
   period: AnalyticsFilters['period'],
   now = new Date(),
+  dates: Pick<AnalyticsFilters, 'from' | 'to'> = {},
 ) {
-  const start = new Date(now.getTime() - days * day)
+  const start = dates.from
+    ? new Date(`${dates.from}T00:00:00.000Z`)
+    : new Date(now.getTime() - days * day)
+  const rangeEnd = dates.to
+    ? new Date(Math.min(Date.parse(`${dates.to}T00:00:00.000Z`) + day, now.getTime()))
+    : now
   const buckets: AnalyticsBucket[] = []
   let cursor = start
-  while (cursor < now) {
-    const calendarStart = new Date(
-      Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), cursor.getUTCDate()),
-    )
+  while (cursor < rangeEnd) {
+    const calendarStart = new Date(cursor)
+    calendarStart.setUTCHours(0, 0, 0, 0)
     if (period === 'week') {
       calendarStart.setUTCDate(calendarStart.getUTCDate() - ((calendarStart.getUTCDay() + 6) % 7))
     } else {
       calendarStart.setUTCDate(1)
     }
-    const naturalEnd =
-      period === 'week'
-        ? new Date(calendarStart.getTime() + 7 * day)
-        : new Date(Date.UTC(calendarStart.getUTCFullYear(), calendarStart.getUTCMonth() + 1, 1))
-    const end = naturalEnd > now ? now : naturalEnd
+    const naturalEnd = new Date(calendarStart)
+    if (period === 'week') {
+      naturalEnd.setUTCDate(naturalEnd.getUTCDate() + 7)
+    } else {
+      naturalEnd.setUTCMonth(naturalEnd.getUTCMonth() + 1)
+    }
+    const end = naturalEnd > rangeEnd ? rangeEnd : naturalEnd
     // Date-only bucket bounds encompass their days; SQL also applies exact range instants.
     const endDay = new Date(Math.ceil(end.getTime() / day) * day)
     buckets.push({
@@ -39,5 +46,5 @@ export function analyticsPeriods(
     })
     cursor = end
   }
-  return { range: { start: start.toISOString(), end: now.toISOString() }, buckets }
+  return { range: { start: start.toISOString(), end: rangeEnd.toISOString() }, buckets }
 }

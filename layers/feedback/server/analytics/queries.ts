@@ -63,7 +63,7 @@ export async function getFeedbackAnalytics(
   filters: AnalyticsFilters,
   now = new Date(),
 ): Promise<FeedbackAnalytics> {
-  const { range, buckets } = analyticsPeriods(filters.days, filters.period, now)
+  const { range, buckets } = analyticsPeriods(filters.days, filters.period, now, filters)
   const bucket = filters.bucket
     ? buckets.find((entry) => entry.start === filters.bucket)
     : undefined
@@ -75,29 +75,37 @@ export async function getFeedbackAnalytics(
   }
   const rangeStart = new Date(range.start)
   const rangeEnd = new Date(range.end)
-  const scoped = sql`with scoped as (
-    select id, classification, created_at from ${feedbackPost}
-    where archived_at is null and classification->>'gameId' = ${selectedGame.id}
-      and created_at >= ${rangeStart.toISOString()}::timestamptz
-      and created_at < ${rangeEnd.toISOString()}::timestamptz
-  ), subjects as (
-    select distinct p.id, s.type, s.key, s.name, p.classification->>'intent' = 'broken' as bug
-    from scoped p cross join lateral ${subjectRows(sql`p.classification`)} s
-  )`
-  const predicate = and(
+  const sharedPredicate = and(
     isNull(feedbackPost.archivedAt),
     matchesGame(),
     gte(feedbackPost.createdAt, rangeStart),
     lt(feedbackPost.createdAt, rangeEnd),
     matchesSearch(filters.q),
     filters.intent ? eq(sql`${feedbackPost.classification}->>'intent'`, filters.intent) : undefined,
+    filters.topicId
+      ? eq(sql`${feedbackPost.classification}->>'topicId'`, filters.topicId)
+      : undefined,
     filters.subject && filters.subjectType
       ? sql`exists (select 1 from ${subjectRows(sql`${feedbackPost.classification}`)} s
           where s.type = ${filters.subjectType} and s.key = ${filters.subject})`
       : undefined,
+  )
+  const predicate = and(
+    sharedPredicate,
+    bucket && filters.chart !== 'feedback'
+      ? eq(sql`${feedbackPost.classification}->>'intent'`, 'broken')
+      : undefined,
     bucket ? gte(feedbackPost.createdAt, new Date(`${bucket.start}T00:00:00.000Z`)) : undefined,
     bucket ? lt(feedbackPost.createdAt, new Date(`${bucket.end}T00:00:00.000Z`)) : undefined,
   )
+
+  const scoped = sql`with scoped as (
+    select id, classification, created_at from ${feedbackPost}
+    where ${sharedPredicate}
+  ), subjects as (
+    select distinct p.id, s.type, s.key, s.name, p.classification->>'intent' = 'broken' as bug
+    from scoped p cross join lateral ${subjectRows(sql`p.classification`)} s
+  )`
 
   // Overview, drilldown count and page must describe the same database snapshot.
   return getDatabase().transaction(
@@ -111,6 +119,9 @@ export async function getFeedbackAnalytics(
       select type, key, min(name) as name, count(distinct id)::int as posts,
         count(distinct id) filter (where bug)::int as bugs
       from subjects group by type, key order by posts desc, key, type`)
+      const topics = await db.execute<FeedbackAnalytics['topics'][number]>(sql`${scoped}
+      select classification->>'topicId' as "topicId", count(*)::int as posts
+      from scoped group by classification->>'topicId' order by posts desc, "topicId"`)
       const counts = await db.execute<{ start: string; count: number }>(sql`${scoped}
       select to_char(greatest(
         date_trunc(${filters.period}, created_at at time zone 'UTC'),
@@ -141,6 +152,7 @@ export async function getFeedbackAnalytics(
         range,
         totals: totals.rows[0]!,
         subjects: subjects.rows,
+        topics: topics.rows,
         buckets: buckets.map((entry) => ({ ...entry, count: countsByStart.get(entry.start) ?? 0 })),
         results: {
           total,

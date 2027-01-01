@@ -121,7 +121,7 @@ test('named subjects use explicit fields, normalized distinct posts and the same
   assert.equal(broad.results.total, 4)
   const suggestions = await getFeedbackAnalytics({ ...filters, q: 'Druid', intent: 'suggest' }, now)
   assert.equal(suggestions.results.total, 2)
-  assert.deepEqual(suggestions.totals, result.totals)
+  assert.deepEqual(suggestions.totals, { posts: 2, bugs: 0, named: 1 })
   assert.ok(result.results.posts.some((post) => post.id === ability.id && post.lockedAt))
   const output = JSON.stringify(result)
   for (const privateKey of [
@@ -330,7 +330,6 @@ test('feedback and bug charts match their drilldowns and exclude nonpublic or ou
               period,
               chart,
               bucket: bucket.start,
-              ...(chart === 'bugs' ? { intent: 'broken' as const } : {}),
             },
             now,
           )
@@ -388,4 +387,105 @@ test('edits update historical membership; literal search includes visible non-su
     bugs: 0,
     named: 0,
   })
+})
+
+test('search, topic, intent and subject constrain every overview and preserve bucket-only drilldowns', async () => {
+  const now = new Date('2026-12-05T12:00:00Z')
+  const make = await fixtures(new Date('2026-11-15T12:00:00Z'))
+  const selected = {
+    ...filters,
+    q: 'crash',
+    topicId: 'abilities',
+    subjectType: 'class',
+    subject: 'druid',
+  }
+  const details = { classes: 'Druid', names: ['Alpha', 'Beta'] }
+  const bug = await make(
+    { topicId: 'abilities', intent: 'broken', details },
+    { title: 'Crash in combat' },
+  )
+  await make(
+    { topicId: 'abilities', intent: 'suggest', details },
+    { title: 'Prevent crash', createdAt: new Date('2026-12-01T12:00:00Z') },
+  )
+  await make({ topicId: 'abilities', intent: 'broken', details }, { title: 'Unrelated title' })
+  await make({ topicId: 'items', intent: 'broken', details }, { title: 'Crash in inventory' })
+  await make(
+    { topicId: 'abilities', intent: 'broken', details: { classes: 'Warrior' } },
+    { title: 'Crash in combat' },
+  )
+  const summary = await getFeedbackAnalytics(selected, now)
+  assert.deepEqual(summary.totals, { posts: 2, bugs: 1, named: 2 })
+  assert.deepEqual(summary.topics, [{ topicId: 'abilities', posts: 2 }])
+  assert.equal(summary.subjects.find((subject) => subject.key === 'druid')?.posts, 2)
+  assert.equal(summary.results.total, 2)
+  assert.equal(
+    summary.buckets.reduce((total, bucket) => total + bucket.count, 0),
+    1,
+  )
+  const bucket = summary.buckets.find((entry) => entry.count === 1)!
+  const narrowed = await getFeedbackAnalytics({ ...selected, bucket: bucket.start }, now)
+  assert.deepEqual(narrowed.totals, summary.totals)
+  assert.deepEqual(narrowed.subjects, summary.subjects)
+  assert.deepEqual(narrowed.topics, summary.topics)
+  assert.deepEqual(narrowed.buckets, summary.buckets)
+  assert.deepEqual(
+    narrowed.results.posts.map((post) => post.id),
+    [bug.id],
+  )
+  const suggestions = await getFeedbackAnalytics(
+    { ...selected, intent: 'suggest', chart: 'feedback' },
+    now,
+  )
+  assert.deepEqual(suggestions.totals, { posts: 1, bugs: 0, named: 1 })
+  assert.equal(suggestions.results.total, 1)
+  assert.equal(
+    suggestions.buckets.reduce((total, entry) => total + entry.count, 0),
+    1,
+  )
+  const conflicting = await getFeedbackAnalytics(
+    { ...selected, intent: 'suggest', bucket: bucket.start },
+    now,
+  )
+  assert.deepEqual(conflicting.totals, suggestions.totals)
+  assert.equal(conflicting.results.total, 0)
+})
+
+test('topic counts rank each matching post once with stable topic ties', async () => {
+  const now = new Date('2026-12-05T12:00:00Z')
+  const make = await fixtures(new Date('2026-11-15T12:00:00Z'))
+  for (const topicId of ['items', 'abilities', 'items', 'encounters']) {
+    await make({ topicId, details: { names: ['Alpha', 'Beta'] } })
+  }
+  const summary = await getFeedbackAnalytics(filters, now)
+  assert.deepEqual(summary.topics, [
+    { topicId: 'items', posts: 2 },
+    { topicId: 'abilities', posts: 1 },
+    { topicId: 'encounters', posts: 1 },
+  ])
+})
+
+test('custom UTC dates include the final day and exclude its following midnight', async () => {
+  const now = new Date('2028-03-01T12:00:00Z')
+  const make = await fixtures(new Date('2028-02-29T12:00:00Z'))
+  for (const date of [
+    '2028-02-27T23:59:59.999Z',
+    '2028-02-28T00:00:00Z',
+    '2028-02-29T23:59:59.999Z',
+    '2028-03-01T00:00:00Z',
+    '2028-03-01T12:00:00Z',
+  ]) {
+    await make({ intent: 'broken' }, { createdAt: new Date(date) })
+  }
+  const dates = { from: '2028-02-28', to: '2028-02-29' }
+  const summary = await getFeedbackAnalytics({ ...filters, ...dates }, now)
+  assert.deepEqual(summary.totals, { posts: 2, bugs: 2, named: 0 })
+  assert.equal(summary.results.total, 2)
+  assert.equal(
+    summary.buckets.reduce((total, entry) => total + entry.count, 0),
+    2,
+  )
+  const today = await getFeedbackAnalytics({ ...filters, ...dates, to: '2028-03-01' }, now)
+  assert.equal(today.range.end, now.toISOString())
+  assert.equal(today.results.total, 3)
 })

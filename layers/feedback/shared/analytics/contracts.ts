@@ -5,6 +5,9 @@ export { subjectTypes } from './subject-config.ts'
 export type SubjectType = string
 export type AnalyticsFilters = {
   days: 7 | 30
+  from?: string
+  to?: string
+  topicId?: string
   period: 'week' | 'month'
   chart?: 'bugs' | 'feedback'
   subjectType?: SubjectType
@@ -32,6 +35,7 @@ export type FeedbackAnalytics = {
   range: { start: string; end: string }
   totals: { posts: number; bugs: number; named: number }
   subjects: AnalyticsSubject[]
+  topics: { topicId: string; posts: number }[]
   buckets: AnalyticsBucket[]
   results: { posts: FeedbackPostSummary[]; total: number; page: number; pageSize: number }
 }
