@@ -16,6 +16,35 @@ The app is at `http://localhost:3000`. Both combined run commands refuse to take
 
 Run commands do not apply migrations or seed data. For a fresh database, run `pnpm db:up` and `pnpm db:migrate` first; `pnpm db:seed` adds optional example content. Repeat `db:migrate` after adding or pulling migrations. See [Creating and undoing migrations](migrations.md).
 
+## Dependency maintenance
+
+Use the pinned Node and pnpm versions and commit both dependency manifests and the
+lockfile. Prefer stable parent-package updates and compatible transitive refreshes
+before overrides. Keep Better Auth and its Drizzle adapter aligned, and keep
+Storybook and its Vue/Vite adapter aligned. Run the checks in [Testing](testing.md)
+after updating the graph, including the deployment-image smoke test when build
+or server dependencies change.
+
+The scoped overrides in [pnpm-workspace.yaml](../pnpm-workspace.yaml) bridge current
+upstream constraints:
+
+- Drizzle Kit 0.31.11 and its deprecated core-utils loader use esbuild 0.28.2.
+  Recheck configuration loading and schema generation when changing these pins.
+- NFT 1.11.23 uses glob 15.0.21 through its asynchronous `glob()` API. Check the
+  production build and packaged server after changing this override.
+- Archiver 8 uses readdir-glob 4.0.1, preserving its event API while updating
+  minimatch. Check archive generation when changing this override.
+
+The release-age exceptions are restricted to the three reviewed matcher releases;
+they do not disable the policy for other dependencies. Remove overrides and
+exceptions when compatible upstream constraints make them unnecessary.
+
+As of 2027-01-01, `pnpm audit` still reports advisories for tar 7.5.24 through
+NFT → `@mapbox/node-pre-gyp` 2.0.3. That parent requires tar 7's extraction streams
+and creation callbacks, which tar 8 removes. Do not force tar 8 without adapting
+and testing those parent APIs. Revisit this limitation when the parent releases a
+compatible update; a passing application suite does not clear these advisories.
+
 ## Run in Zed
 
 Open the repository root in Zed. Use the command palette's **task: spawn** action and choose **Opine: run (database + app)**. The checked-in [.zed/tasks.json](../.zed/tasks.json) also provides database start/stop and explicit migration tasks. Task output appears in Zed's terminal.

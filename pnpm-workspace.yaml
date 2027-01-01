@@ -4,3 +4,17 @@ allowBuilds:
   esbuild: true
   protobufjs: false
   ssh2: false
+
+minimumReleaseAgeExclude:
+  - '@isaacs/nonrecursive-glob-match@1.1.15'
+  - glob@15.0.21
+  - minimatch@11.0.33
+
+overrides:
+  # Stable Drizzle Kit still pulls older esbuild releases through its config loaders.
+  'drizzle-kit@0.31.11>esbuild': 0.28.2
+  '@esbuild-kit/core-utils@3.3.2>esbuild': 0.28.2
+  # NFT uses glob(), not the streaming APIs removed in glob 15.
+  '@vercel/nft@1.11.23>glob': 15.0.21
+  # Readdir-glob 4 preserves Archiver's event API and upgrades its vulnerable matcher.
+  'archiver@8.0.0>readdir-glob': 4.0.1

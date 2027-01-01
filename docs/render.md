@@ -258,3 +258,30 @@ cookie access blocked, with no browser runtime errors. Health, readiness, rules
 and public feedback reads passed; anonymous review remained denied with 401.
 No production data was changed. Cookie-consent work remains deferred; these
 checks do not establish legal compliance or a fresh Discord sign-in journey.
+
+### Reviewed seed replacement — 2027-01-01
+
+With revision `1132f7b` still live, an explicitly authorized operator transaction
+permanently deleted the 23 original seed posts and their five example responses,
+then inserted the updated 31-post sample. The sample retains 14 original selections,
+excludes nine and adds 17; retained selections keep their public links. It includes
+one fictional official response and one locked post. The user explicitly declined
+a backup for this operation; none was created or requested.
+
+Preflight confirmed the exact original seed IDs and titles, with no other posts,
+comments, follows, reactions, private review rows or notifications present. A
+throwaway PostgreSQL rehearsal verified target-mismatch refusal, full rollback,
+dependent-row deletion and preservation of unrelated fixture data. Independent
+script review and a production rollback-only rehearsal passed before commit.
+The transaction locked participating tables, rechecked expected affected counts,
+and verified existing accounts, roles, sessions, restrictions and event history
+remained unchanged. No application deployment or migration was performed, and the
+local seed command's production guard remains intact.
+
+Public HTTPS verification matched all 31 full post bodies, titles, classifications,
+author names and original dates against the reviewed sample, with all nine excluded
+seed IDs absent. Health, readiness, rules and feedback returned 200; anonymous
+review returned 401 and the configured public analytics returned 200. The first
+HTTP check used an outdated private-analytics expectation; correcting it to the
+existing public-statistics configuration made the full check pass. These checks
+verify the production data and API, not a fresh Discord sign-in or browser journey.
