@@ -74,6 +74,39 @@ Use the [verification workflow](.agents/skills/opine-verify/SKILL.md) when valid
 - Prefer a small, deliberate suite covering plausible edge cases and failure conditions over a large catalog of repetitive or speculative cases. Test count is not a quality metric; every test should justify its reading and maintenance cost.
 - Seed generated test data deterministically so runs are reproducible. When a generator is useful across multiple test files, place it in shared test utilities rather than duplicating it. Keep generator state isolated per test so results do not depend on execution order.
 
+### Keep test expectations locally explainable
+
+Establish behavior-relevant inputs and expected outcomes inside the test. Avoid unexplained literals whose meaning depends on fixtures generated elsewhere. Shared helpers may handle setup mechanics, but the test should explicitly supply the values that determine its assertions. A reader should understand why an outcome is expected without inspecting another function or file.
+
+**BAD:** The assertion depends on knowing what shared setup creates.
+
+```ts
+beforeEach(async () => {
+  await seedPosts({ count: 25 })
+})
+
+test('retrieves all posts', async () => {
+  const posts = await retrieveAllPosts()
+
+  assert.equal(posts.length, 25)
+})
+```
+
+**GOOD:** The test visibly connects its input to the expected outcome.
+
+```ts
+test('retrieves all posts', async () => {
+  const expectedPostCount = 20
+  await seedPosts({ count: expectedPostCount })
+
+  const posts = await retrieveAllPosts()
+
+  assert.equal(posts.length, expectedPostCount)
+})
+```
+
+Shared setup remains appropriate for incidental infrastructure, such as opening an isolated database. Data that determines the expected result belongs in the test's visible setup. Simply replacing `25` with a constant defined elsewhere does not fix the problem: the relationship between setup and expectation must be clear within the test.
+
 ### Test behavior, not catalog contents
 
 Tests should protect functional contracts, not freeze configurable or domain-specific data. Do not hard-code particular options, labels, counts, or ordering unless those values define required behavior. Changing valid catalog contents should not require test changes. Test shared mechanisms with small synthetic fixtures.
