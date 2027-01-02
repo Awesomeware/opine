@@ -65,7 +65,7 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
       Verification: lint, formatting, both typechecks, production build, 99 application/restart
       browser checks and 77 component checks. The first browser run exposed a date-draft
       overwrite during URL confirmation; preserving newer drafts fixed it and the full rerun passed.
-      Not deployed.
+      Deployed at `3b87348`; see [hosted verification](render.md#community-feedback-search-and-coherent-filter-chips--2027-01-02).
 
 - [x] Move Search feedback to the public feed with All time/7/30/custom date filters,
       native topic/type dropdowns, automatically applied removable chips and Clear filters. Statistics now has read-only breakdowns,
@@ -76,7 +76,7 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
       no actionable issues. The native-dropdown/automatic-chip correction passed lint,
       formatting, both typechecks, a production build, 97 application/restart browser
       checks and 77 component checks. Initial browser runs exposed URL-wait and frozen-clock
-      test synchronization issues; those were corrected and the full rerun passed. Not deployed.
+      test synchronization issues; those were corrected and the full rerun passed. Deployed at `3b87348`; see [hosted verification](render.md#community-feedback-search-and-coherent-filter-chips--2027-01-02).
 
 - [x] Add shared search/topic/type/date filters above the chart, separate topic counts,
       spaced chart controls, and an explicit results-period selector. Verified locally with
@@ -85,7 +85,8 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
       on clearing drafts and early-year calendar buckets were fixed and covered. The first
       unit run overlapped Storybook output replacement; a sequential rerun passed. Two initial
       component label lookups failed; explicit accessible labels fixed them and the suite passed.
-- [ ] User review of the revised Statistics page locally; these changes are not deployed.
+- [x] Deploy the revised Statistics and Community feedback pages, including automatic filters,
+      matching chip styling and no-op activation of already-selected post chips.
 
 - [x] Define dashboard subject groups in the [selected game package](community.md#dashboard-subject-groups), with shared delimiter parsing for counts and exploration.
 

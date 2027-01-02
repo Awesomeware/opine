@@ -285,3 +285,24 @@ review returned 401 and the configured public analytics returned 200. The first
 HTTP check used an outdated private-analytics expectation; correcting it to the
 existing public-statistics configuration made the full check pass. These checks
 verify the production data and API, not a fresh Discord sign-in or browser journey.
+
+### Community feedback search and coherent filter chips — 2027-01-02
+
+Revision `3b87348` passed [CI run 53297007596](https://github.com/Awesomeware/opine/actions/runs/53297007596)
+and deployed through the existing checks-pass pipeline. SSH confirmed the running
+`RENDER_GIT_COMMIT` matched that revision. The previously live revision was `58499bb`;
+no migrations, schema or dependency changes were pending, so maintenance was unnecessary.
+The user declined a backup; none was created, and no operator data changes were performed.
+
+Public HTTPS checks passed for health, readiness, community configuration, the feed and
+Statistics pages, combined text/topic/type/custom-date filters, invalid-date rejection,
+monthly All feedback and Bug Reports bucket totals, and anonymous denial on review.
+All 31 public posts remained present. CI passed lint, formatting, application/story types,
+unit and integration tests, application/restart browser journeys, component checks, and
+the deployment-image smoke test. Local browser checks also verified matching chip styles,
+unchanged hover appearance in light/dark modes, keyboard removal and no navigation or
+API request when selecting an already-applied post chip.
+
+Render CLI authentication had expired and the browser automation host was unavailable;
+production verification used SSH and public HTTP. This release does not claim a fresh
+production browser, Discord sign-in or authenticated write journey.
