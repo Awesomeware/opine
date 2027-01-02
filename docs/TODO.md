@@ -1,6 +1,5 @@
 # Implementation checklist
 
-
 ## Local Discord feedback sample
 
 - [x] Add an additive local [reviewed-sample seed command](development.md#seed-the-reviewed-discord-sample-locally), preserving full OP text and reviewed classifications.
