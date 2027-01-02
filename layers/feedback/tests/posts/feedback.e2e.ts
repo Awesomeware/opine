@@ -394,11 +394,30 @@ test('post chips add filters by keyboard while preserving the current search and
     await expect
       .poll(() => Object.fromEntries(new URL(page.url()).searchParams))
       .toEqual(expectedFilters)
+    const requests: string[] = []
+    page.on('request', (request) => {
+      if (
+        request.isNavigationRequest() ||
+        new URL(request.url()).pathname === '/api/feedback/posts'
+      ) {
+        requests.push(request.url())
+      }
+    })
+    const documentHandle = await page.evaluateHandle(() => document)
     for (const link of [topicLink, intentLink]) {
       const target = new URL((await link.getAttribute('href'))!, page.url())
       expect(Object.fromEntries(target.searchParams)).toEqual(expectedFilters)
       await link.click()
+      await link.focus()
+      await link.press('Enter')
     }
+    // Let navigation/network tasks run before asserting this really was a no-op.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+    expect(await documentHandle.evaluate((original) => original === document)).toBe(true)
+    expect(requests).toEqual([])
+    await documentHandle.dispose()
     await expect
       .poll(() => Object.fromEntries(new URL(page.url()).searchParams))
       .toEqual(expectedFilters)

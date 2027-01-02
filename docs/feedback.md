@@ -167,7 +167,8 @@ immediately as a removable chip; the native dropdown resets for another selectio
 and omits already-selected options. Values within a dimension combine with OR.
 Post topic and feedback-type chips link to Community feedback with that filter added.
 On the feed they preserve the other applied filters and do not duplicate selected values;
-on a post detail page they open the feed with the chosen filter.
+on a post detail page they open the feed with the chosen filter. Activating an already-selected
+post chip does nothing: it neither navigates nor reloads results.
 Date changes apply when valid. Text search applies after a 300ms typing pause or
 immediately on Enter. There is no Apply button. Clear resets search, topics, types
 and dates. Removing a chip immediately updates the URL and results. Applied filters

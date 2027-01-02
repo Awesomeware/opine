@@ -209,6 +209,8 @@ async function loadMore() {
                     compact
                     :topic-href="postFilterHref('topics', post.classification.topicId)"
                     :intent-href="postFilterHref('intents', post.classification.intent)"
+                    :topic-selected="query.topics.includes(post.classification.topicId)"
+                    :intent-selected="query.intents.includes(post.classification.intent)"
                   />
                 </template>
                 <template #title>

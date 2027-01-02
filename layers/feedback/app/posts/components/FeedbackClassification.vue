@@ -10,6 +10,8 @@ const props = defineProps<{
   compact?: boolean
   topicHref?: string
   intentHref?: string
+  topicSelected?: boolean
+  intentSelected?: boolean
 }>()
 const primary = computed(() => getTopic(props.classification.topicId))
 const intent = computed(() =>
@@ -34,6 +36,11 @@ const fields = computed(() => {
 function fieldLabel(key: string, label: string) {
   return props.compact ? (shortLabels[props.classification.topicId]?.[key] ?? label) : label
 }
+function preventSelectedNavigation(event: MouseEvent, selected?: boolean) {
+  if (selected) {
+    event.preventDefault()
+  }
+}
 function display(value: string | string[] | undefined) {
   return Array.isArray(value) ? value.join(', ') : value
 }
@@ -45,6 +52,7 @@ function display(value: string | string[] | undefined) {
         v-if="primary"
         :as="topicHref ? 'a' : 'span'"
         :href="topicHref"
+        @click="preventSelectedNavigation($event, topicSelected)"
         :aria-label="topicHref ? `Filter by topic: ${primary.name}` : undefined"
         shape="pill"
         :icon="primary.icon"
@@ -55,6 +63,7 @@ function display(value: string | string[] | undefined) {
         v-if="intent"
         :as="intentHref ? 'a' : 'span'"
         :href="intentHref"
+        @click="preventSelectedNavigation($event, intentSelected)"
         :aria-label="intentHref ? `Filter by feedback type: ${intent.label}` : undefined"
         shape="pill"
       >
