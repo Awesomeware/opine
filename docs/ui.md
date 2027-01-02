@@ -235,6 +235,21 @@ Keep form input in memory for the current mount. Do not generate request keys or
 
 Vue templates use Oxfmt's whitespace-insensitive layout so nested elements remain readable. `FeedbackText.vue` is deliberately excluded: its adjacent link/text segments must preserve the user's exact whitespace. The component test checks the full text content to protect this exception. Review rendered spacing when changing templates with inline text.
 
+### Client-side navigation and refreshes
+
+Use `NuxtLink` or Nuxt/Vue router navigation for internal destinations. Prefer Vue reactive
+state and Nuxt data fetching to update the affected components in place. Reserve full-document
+navigation for flows that require it, such as leaving the application or an authentication handoff.
+Do not key a whole page by `route.fullPath` merely to refresh query-dependent data; use stable
+component identities and watch the relevant normalized state instead.
+
+Separate initial loading from background refreshes. Where existing results remain useful, keep
+them mounted while fetching replacements, with a local busy indicator and explicit refresh errors.
+Preserve focus and unaffected UI state. Cancel or ignore superseded reads, prevent stale pagination
+from appending to a newer result set, and avoid requests for unchanged selections. Verify rapid
+changes as well as a single successful update; framework request deduplication alone does not
+establish that the latest selection takes effect promptly.
+
 ### Shareable page state
 
 Use URL query arguments for applied filters, tabs, sorting, drill-down targets and pagination.

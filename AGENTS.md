@@ -63,6 +63,11 @@ Use the [verification workflow](.agents/skills/opine-verify/SKILL.md) when valid
 - Keep write use cases linear, with an explicit transaction callback and ordinary operations in execution order. Avoid wrappers with separate authorization/mutation callbacks or empty hooks. In server code, prefer direct named operations over injected behavior; callbacks such as transactions, event handlers, and collection operations remain appropriate.
 - Follow the architecture and UI guides for file placement, API contracts, composable lifetimes, confirmed mutation results, and independent read/write/refresh errors. Keep related code together; extract only for concrete reuse or clarity.
 
+### Navigation and reactive updates
+
+- Prefer Nuxt/Vue client-side navigation and reactive updates: use `NuxtLink` or router navigation for internal links, and update the affected data/components without reloading the document or remounting the whole page. Keep existing content visible during background refreshes where appropriate, with local loading/error feedback. See [client-side updates](docs/ui.md#client-side-navigation-and-refreshes).
+- Encode applied filters, tabs, sorting and other shareable view state in URL query parameters so copied links and Back/Forward restore the same view. Keep ephemeral drafts local, preserve unrelated query state, and make unchanged selections no-ops. Follow [shareable page state](docs/ui.md#shareable-page-state).
+
 ### Test design
 
 - Test our own business logic and functions. Assume external libraries and frameworks work; exercise them as needed, but assert our behavior rather than their internals or guarantees. Do not test migration history. Applying migrations to prepare an isolated test database is setup, not a test.
