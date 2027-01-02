@@ -22,15 +22,10 @@ Storybook uses `@storybook/vue3-vite`. This is sufficient for ordinary Vue prese
 
 ### Feedback list scrolling
 
-The public feed heading and search/filter panel stay visible while scrolling the
-list. The heading scrolls beneath the normal site navigation as it leaves view;
-the filter panel sticks below the measured heading height. On narrow screens the
-existing filter disclosure remains available, and expanded filters use at most
-half the viewport with internal scrolling. When filters sit above the results,
-the results have their own keyboard-focusable scrolling region in the remaining
-viewport space, so posts stay below the controls rather than passing behind them.
-Short desktop viewports also scroll
-the panel internally so Apply filters stays reachable. Sticky surfaces have opaque
+The public feed uses the full-width Search feedback panel above results. On layouts
+with sufficient viewport space, the heading and measured filter panel stay visible and
+results scroll below them. Short/narrow layouts allow normal document scrolling so the
+expanded date controls and filter options remain reachable. Sticky surfaces have opaque
 backgrounds, and result scroll targets leave room for the visible controls.
 
 ### Feedback list metadata
@@ -156,9 +151,9 @@ Buttons, status badges, and notices now use `Button`, `Badge`, and `Notice` in t
 
 The [approved visual direction](design/README.md) now drives the shared theme, application shell, feedback list, and discussion. `Brand` owns the SVG wordmark; `Icon` provides the small decorative symbols used by actions and contribution types. `Button` supports primary, quiet, and underline-style filter variants; filter buttons retain `aria-pressed` rather than claiming tab semantics. `FeedbackResponseIndicator` presents the public Official response link without exposing internal review state.
 
-`FilterToolbar` is a native form shared by the public feed and manager queue. Its default slot holds `.field` wrappers (`.field--wide` for search), with `actions` and optional `help` slots. It owns padding and responsive layout, prevents native navigation, and emits `submit`; callers own control labels, values and applying filters. `FeedbackReviewFilters` supplies the domain-specific label filters and sorting controls without API or authentication dependencies. Both have interactive stories.
+`FilterToolbar` is a native form used by the manager queue and shared filter stories. Its default slot holds `.field` wrappers (`.field--wide` for search), with `actions` and optional `help` slots. It owns padding and responsive layout, prevents native navigation, and emits `submit`; callers own control labels, values and applying filters. `FeedbackReviewFilters` supplies the domain-specific label filters and sorting controls without API or authentication dependencies. Both have interactive stories.
 
-The public feed and header share a 1440px desktop shell. At 1100px and wider, the feed places filters in a 280px left sidebar; below that they sit above results, with a collapsible Filters button on phones. Feed descriptions remain bounded to 85ch. `FilterToolbar` supports this sidebar layout, and `MultiSelectFilter` supports inline checkbox groups without popovers. Manager filters keep their compact presentation.
+The public feed and header share a 1440px desktop shell. The feed's full-width filter panel uses a responsive grid for search, date range, topics and feedback types, plus Apply/Clear actions. `MultiSelectFilter` preserves multiple topic/type selections. Manager filters keep their compact presentation.
 
 `MultiSelectFilter` supplies the compact topic and intent filters in both lists. `FeedbackDiscoveryFilters` composes those controls with text search for public and manager lists. A native disclosure contains labeled checkboxes, a selection count, matching help and a clear action. Escape and clearing close it and restore focus to its summary; moving focus or clicking outside dismisses it. Selection remains a draft until the enclosing toolbar is applied; an empty selection means all topics, and multiple selections match any selected topic. Topic options come from the selected game package. Stories cover multiple, empty and unknown selections.
 
@@ -288,7 +283,7 @@ than during typing, so one option's name can be a prefix of another's.
 
 ## Analytics presentation
 
-The feedback dashboard separates its Nuxt route/request container from its storyable presentation. Generic metric summaries and accessible period bar charts belong to `layers/ui/` and use the same components in production and Storybook. Chart bars expose period labels and counts as native buttons; color and height alone never convey the data. Selected states, keyboard focus, zero values and narrow layouts remain readable. The [approved dashboard target](design/README.md#feedback-dashboard-target) defines layout; [domain rules](feedback.md#feedback-dashboard) define filters and counting.
+The feedback dashboard separates its Nuxt route/request container from its storyable presentation. Generic metric summaries and accessible period bar charts belong to `layers/ui/` and use the same components in production and Storybook. Statistics renders chart bars as noninteractive labelled figures; color and height alone never convey the data. The generic chart retains an optional interactive mode for other consumers. Chart switches and subject-category tabs retain keyboard focus; zero values and narrow layouts remain readable. The [approved dashboard target](design/README.md#feedback-dashboard-target) defines layout; [domain rules](feedback.md#feedback-dashboard) define filters and counting.
 
 ### Participation spaces
 

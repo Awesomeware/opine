@@ -158,6 +158,14 @@ populated labelled fields. Public and manager lists accept comma-separated topic
 slugs in `topics`, intent keys in `intents`, and literal case-insensitive text in
 `q`. Each multi-selection uses OR; dimensions combine with AND before pagination.
 Text search includes public contextual values and escapes SQL wildcard characters.
+Community feedback also accepts `days=7` or `days=30`, or paired `from`/`to`
+UTC dates; omitting dates means All time. Custom ranges include both dates, last
+at most 366 days and cannot end after today. Presets roll back from now. The
+exclusive custom upper bound is midnight after `to`. These filters apply to
+creation time before cursor pagination. Apply submits drafts together; Clear
+resets search, topics, types and dates. Applied filters live in the URL, while
+drafts stay local. The manager queue retains its existing filters without dates.
+
 Names may change without changing stable topic slugs. Old UUID filter links must
 be reselected; there is no legacy-link bridge or unclassified-post state.
 
@@ -274,32 +282,25 @@ Feedback mutation bodies are capped at 128 KiB before full buffering, including 
 
 **Statistics** at `/feedback/dashboard` and its analytics endpoint are public by default, including to anonymous visitors. Setting [`statisticsPublic`](community.md#configuration-files) to `false` restricts the navigation, page and API to community managers or administrators. Requests validate filters before any required session and role checks. Projections contain public post data only; private review labels, comments-since-response counts and manager actions retain their existing authorization.
 
-The [dashboard target](design/README.md#feedback-dashboard-target) places shared search, topic,
-feedback-type and date controls before the totals and chart. Applying these filters scopes
-all overview counts, topic and subject rankings, chart buckets and matching posts together.
-Search and exact named-subject filters can combine. Filter drafts apply together with
-**Apply filters**; applied values persist in the URL. **Clear filters** restores the default
-30-day window and removes search/topic/type/subject/bucket filters, preserving chart and
-weekly/monthly display choices.
+The [dashboard target](design/README.md#feedback-dashboard-target) shows two summary
+counts, a full-width chart and read-only topic/subject breakdowns. Search and exploration
+belong to Community feedback; Statistics has no search form, result list or drilldowns.
+The window remains the last 30 days, ending now. Legacy exploration query parameters on
+the page are ignored so hidden filters cannot alter the displayed figures.
 
-The default window is the last 30 days; **Last 7 days**, **Last 30 days** and **Custom range**
-are visible choices. Presets roll backward from the current instant. Custom `from` and `to`
-are inclusive UTC calendar dates, ordered, at most 366 days and no later than today. The
-exclusive upper bound is midnight after `to`, clipped to now for today. Invalid drafts stay
-visible with a focused error; they do not issue a request.
+The overview shows Feedback posts and Bug reports. **Bug Reports | All feedback** switches
+the chart between broken-intent posts and all posts; **Weekly | Monthly** chooses bucket
+size. The page defaults to **All feedback / Monthly**. These two choices persist in its
+URL and browser history. The groups have separate, spaced buttons and wrap on narrow
+screens. Weekly buckets run Monday–Sunday in UTC; monthly buckets follow calendar months.
+Both are clipped to the rolling window and labelled partial. These are counts of submitted
+posts, not confirmed defects, unique players or sentiment estimates. Bars expose readable
+counts and descriptions without being clickable or keyboard stops.
 
-The overview shows non-actionable Feedback posts and Bug reports summaries for the shared
-filters. **Bug Reports | All feedback** switches the chart between broken-intent posts and
-all matching posts; **Weekly | Monthly** only chooses bucket size. Each group has separate,
-spaced buttons and wraps on narrow screens. Weekly buckets run Monday–Sunday in UTC;
-monthly buckets follow calendar months. Both are clipped to the selected date range and
-labelled partial. Long charts scroll within the chart, not the page. These are counts of
-submitted posts, not confirmed defects, unique players or sentiment estimates.
-
-**Feedback by topic** is a separate ranking of distinct posts per primary topic, sorted by
-count then topic ID. Each post belongs to exactly one topic. Selecting a topic filters the
-whole dashboard while preserving the other shared filters; the topic can always be removed
-from the shared form. Topic labels come from the selected game package.
+**Feedback by topic** ranks distinct posts per primary topic, sorted by count then topic ID.
+Each post belongs to exactly one topic. Topic labels come from the selected game package.
+Topic and named-subject rows are plain table rows, without links or filter actions.
+Subject-category tabs change which rows are displayed, not the scope of the statistics.
 
 Named-subject categories, labels and source mappings belong to the selected game package. The same validated definitions drive server queries, URL validation and dashboard tabs. Sources identify topic IDs and fields; topic names do not affect grouping. See [configuration instructions](community.md#dashboard-subject-groups). The default mappings are:
 
@@ -312,33 +313,29 @@ Named-subject categories, labels and source mappings belong to the selected game
 
 Names are trimmed, internal whitespace collapsed and case ignored within each type. Exact catalog options remain atomic, including hyphenated zone names. Otherwise slash (`/`), ASCII hyphen (`-`), comma (`,`) and semicolon (`;`) separate names in configured sources, including individual entries in name arrays. Empty pieces are ignored. Whitespace alone never separates names: `Harm Touch` and `Shadow Knight` remain whole names. A post counts once per normalized subject, even with repeated names. Subject rows may overlap and cannot be summed into a post total. Display text preserves a stored spelling; no alias inference joins PoH and Plane of Hate. The default configuration does not classify mixed crafting/economy names as items. Changing subject mappings changes the current analytics projection. Changes to the meaning of stored fields require a migration; there is no alias inference; the selected game supplies canonical choice options. Coverage counts posts with at least one supported named subject.
 
-Broad search is a literal, case-insensitive search over titles, descriptions and public
-contextual values. It excludes comments and private notes. It can find class mentions in
-ability feedback without claiming those posts explicitly named a class field. Selecting a
-named subject preserves text, topic and intent, and clears the results bucket. Named-subject
-rows may overlap; topic rows do not.
+Use Community feedback for literal, case-insensitive search over titles, descriptions
+and public contextual values. It excludes comments and private notes. Search matches and
+explicit named-subject counts remain different measures.
 
-Chart bars and the labelled **Results period** selector narrow only the matching result
-list to a bucket. They retain all shared filters. A bug-chart bucket additionally restricts
-results to broken intent without changing the global feedback type; its selector option and
-removable chip explicitly say Bug reports. Choosing Entire selected date range or removing
-the period chip removes both bucket restrictions. A non-bug global intent with the bug chart
-has zero bug counts and zero bucket results. Changing shared filters, chart content or
-weekly/monthly grouping clears the selected bucket and resets pagination. Result titles
-open existing feedback pages.
-
+The analytics API retains its existing filtering/result contract for compatibility;
+the Statistics page requests only its fixed window and chart display choices.
 The GET `/api/feedback/analytics` contract accepts `days` (7 or 30, default 30), optional
 paired `from`/`to` dates (overriding the rolling window), optional selected-game `topicId`,
 `period` (`week` or `month`), optional `chart` (`bugs`, the default, or `feedback`), a paired
 `subjectType` (configured group ID) and `subject`, optional `q` and `intent`, `bucket`
 (returned clipped start date), and positive `page`. Exact-subject input must normalize to
 one distinct name; multiple delimited names are rejected. Responses include ranked
-`topics` with `topicId` and `posts`. Filters persist in the URL and browser history. Pages
+`topics` with `topicId` and `posts`. API result pages
 contain ten newest-first public summaries with a stable ID tie-breaker; oversized pages
-clamp to the final page. Expired bucket links show a validation error with Clear filters
-recovery. Range bounds are exact UTC ISO timestamps. Bucket bounds are exclusive UTC dates
+clamp to the final page. Invalid or expired API bucket filters return a validation error. Range bounds are exact UTC ISO timestamps. Bucket bounds are exclusive UTC dates
 encompassing their days; all bucket queries also apply the exact global range bounds.
 
 Overview, topic and subject rankings, chart and matching results are computed on demand in a single repeatable-read, read-only snapshot. All exclude archived posts, include locked posts and use creation time. Edits can change historical counts because this is a projection of current content, not an immutable event-time report. No private metrics, subject catalog, cache, database migration or business event is introduced.
 
-Filter controls remain mounted during loading and errors. Loading preserves the layout. Changed filters clear previous results so counts cannot describe the wrong selection. Same-filter refresh failures may retain data only with a stale indication; Retry preserves filters. Authorization failures clear loaded figures. In restricted mode, account changes unmount the previous account’s view. Late responses and responses after unmount cannot replace current results. Empty results offer Clear filters, zero trends retain labelled zero buckets, and all chart/subject selections are keyboard-operable with visible focus and announced results.
+Chart controls remain mounted during loading and errors, preserving keyboard focus.
+Changed chart selections clear previous figures so counts cannot describe the wrong
+selection. Same-selection refresh failures may retain data only with a stale indication;
+Retry preserves the selection. Authorization failures clear loaded figures. In restricted
+mode, account changes unmount the previous account’s view. Late responses and responses
+after unmount cannot replace current results. Empty states remain readable, with labelled
+zero buckets.

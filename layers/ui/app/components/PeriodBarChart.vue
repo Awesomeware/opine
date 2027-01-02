@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-const props = defineProps<{
-  label: string
-  bars: { key: string; label: string; value: number; description: string }[]
-  selected?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    label: string
+    bars: { key: string; label: string; value: number; description: string }[]
+    selected?: string
+    interactive?: boolean
+  }>(),
+  { interactive: true },
+)
 defineEmits<{ select: [key: string] }>()
 const maximum = computed(() =>
   Math.max(2, 2 * Math.ceil(Math.max(0, ...props.bars.map((bar) => bar.value)) / 2)),
@@ -18,22 +22,24 @@ const maximum = computed(() =>
       <span>0</span>
     </div>
     <div class="bars">
-      <button
+      <component
+        :is="interactive ? 'button' : 'div'"
         v-for="bar in bars"
         :key="bar.key"
-        type="button"
+        :type="interactive ? 'button' : undefined"
+        :role="interactive ? undefined : 'img'"
         class="bar-button"
         :data-chart-key="bar.key"
         :aria-label="bar.description"
-        :aria-pressed="selected === bar.key"
-        @click="$emit('select', bar.key)"
+        :aria-pressed="interactive ? selected === bar.key : undefined"
+        @click="interactive && $emit('select', bar.key)"
       >
         <span class="plot">
           <span class="bar-value">{{ bar.value }}</span>
           <span class="bar" :style="{ height: `${(bar.value / maximum) * 100}px` }" />
         </span>
         <span class="bar-label">{{ bar.label }}</span>
-      </button>
+      </component>
     </div>
   </div>
 </template>
@@ -85,7 +91,7 @@ const maximum = computed(() =>
   border: 0;
   padding: 0;
   min-width: 0;
-  cursor: pointer;
+  cursor: default;
   font: inherit;
 }
 .plot {
@@ -102,7 +108,10 @@ const maximum = computed(() =>
   min-height: 2px;
   border-radius: 2px 2px 0 0;
 }
-.bar-button:hover .bar,
+button.bar-button {
+  cursor: pointer;
+}
+button.bar-button:hover .bar,
 .bar-button[aria-pressed='true'] .bar {
   background: var(--color-text);
 }

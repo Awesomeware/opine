@@ -64,7 +64,7 @@ for (const role of ['community-manager', 'administrator'] as const) {
       await page.getByRole('link', { name: 'Statistics', exact: true }).click()
       await expect(page).toHaveURL('/feedback/dashboard')
       await expect(page.getByRole('heading', { name: 'Statistics', exact: true })).toBeVisible()
-      await expect(page.getByRole('link', { name: post.title, exact: true })).toBeVisible()
+      await expect(page.getByRole('group', { name: 'Feedback posts by period' })).toBeVisible()
 
       if (role === 'community-manager') {
         await getDatabase().delete(userRole).where(eq(userRole.userId, member.user.id))
@@ -72,7 +72,7 @@ for (const role of ['community-manager', 'administrator'] as const) {
         await page.reload()
         await expect(page.getByText(/community-manager.*administrator/i)).toBeVisible()
         await expect(page.getByRole('link', { name: 'Statistics', exact: true })).toHaveCount(0)
-        await expect(page.getByRole('link', { name: post.title, exact: true })).toHaveCount(0)
+        await expect(page.getByRole('group', { name: 'Feedback posts by period' })).toHaveCount(0)
         await expect(
           page.getByRole('searchbox', { name: 'Search feedback', exact: true }),
         ).toHaveCount(0)

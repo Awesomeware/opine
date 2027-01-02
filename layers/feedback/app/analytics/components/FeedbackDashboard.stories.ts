@@ -59,7 +59,7 @@ const data: FeedbackAnalytics = {
     ],
   },
 }
-const defaults: AnalyticsFilters = { days: 30, period: 'week', page: 1 }
+const defaults: AnalyticsFilters = { days: 30, period: 'month', chart: 'feedback', page: 1 }
 const meta = {
   title: 'Feedback/Dashboard',
   component: FeedbackDashboard,

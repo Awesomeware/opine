@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, ilike, isNull, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, lt, inArray, ilike, isNull, or, sql } from 'drizzle-orm'
+import { feedbackDateBounds } from '../../shared/posts/date-filter.ts'
 import { getDatabase } from '../../../../server/db/index.ts'
 import { user } from '../../../auth/server/schema.ts'
 import { cursorCondition, defaultPageSize, paginateRows } from '../../../../server/pagination.ts'
@@ -64,9 +65,13 @@ export async function listPosts({
   topics,
   intents,
   cursor,
+  days,
+  from,
+  to,
   limit = defaultPageSize,
   includeCountMetadata = true,
 }: Partial<ListPostsInput> & { includeCountMetadata?: boolean } = {}) {
+  const dates = feedbackDateBounds({ days, from, to })
   const rows = await getDatabase()
     .select({
       ...postSummaryFields,
@@ -82,6 +87,8 @@ export async function listPosts({
         matchesSearch(q),
         matchesTopics(topics),
         matchesIntents(intents),
+        dates ? gte(feedbackPost.createdAt, dates.start) : undefined,
+        dates ? lt(feedbackPost.createdAt, dates.end) : undefined,
         cursorCondition(feedbackPost, cursor, 'desc'),
       ),
     )

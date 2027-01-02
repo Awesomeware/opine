@@ -1,3 +1,4 @@
+import { parseFeedbackDates, type FeedbackDateFilter } from '../../shared/posts/date-filter.ts'
 import { getTopic, topics as gameTopics } from '../../shared/games/index.ts'
 import { feedbackIntents } from '../../shared/posts/classification.ts'
 import {
@@ -11,7 +12,7 @@ import { parsePaginationInput, type PageCursor } from '../../../../server/pagina
 import { parseReviewCursor } from '../review/queue-cursor.ts'
 import { reviewQueues, reviewSorts } from '../../shared/review/private-contracts.ts'
 
-export type ListPostsInput = {
+export type ListPostsInput = FeedbackDateFilter & {
   q?: string
   topics?: string[]
   intents?: string[]
@@ -77,12 +78,13 @@ function parseBoolean(value: unknown, message: string) {
 export function parseListInput(query: unknown): ListPostsInput {
   checkQueryFields(
     query,
-    ['q', 'topics', 'intents', 'cursor', 'limit'],
+    ['q', 'topics', 'intents', 'days', 'from', 'to', 'cursor', 'limit'],
     'Invalid feedback filters.',
   )
-  const { q, topics, intents, ...pagination } = query
+  const { q, topics, intents, days, from, to, ...pagination } = query
 
   return {
+    ...parseFeedbackDates({ days, from, to }),
     q: parseSearch(q),
     topics: 'topics' in query ? parseTopics(topics) : undefined,
     intents: 'intents' in query ? parseIntents(intents) : undefined,

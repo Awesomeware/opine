@@ -74,17 +74,22 @@ The walkthrough requires no curator, summary, duplicate merge, or Discord bot in
 
 ## Explore feedback trends
 
-As an anonymous visitor or signed-in member, open **Statistics**. Verify that search, topic,
-feedback type and date controls precede totals and the chart. Apply a search and check that
-summary counts, topic/subject breakdowns, chart and results all describe matching posts.
-Use Last 7 days, the default Last 30 days, and a custom inclusive UTC date range. Select a
-topic row and then an explicitly named subject to narrow the dashboard; remove each filter
-from the shared form. Switch **Bug Reports | All feedback** and weekly/monthly grouping.
-Choose a bar or the **Results period** selector to narrow only the results; bug drilldowns
-say Bug reports. Follow a result and use Back/reload to restore all applied controls.
-Invalid custom dates stay visible with an error and can be corrected without losing input.
+Open **Community feedback** and use Search feedback with topic/type and date controls.
+Verify All time initially, 7/30-day presets and inclusive custom UTC ranges. Apply, clear,
+reload and Back/Forward restore the relevant controls and results. Invalid dates retain
+drafts with a useful error. Pagination preserves filters and avoids duplicate posts.
 
-Try a narrow viewport, keyboard selections, pagination, an empty search and a failed request followed by Retry. With the default `statisticsPublic: true`, anonymous and member accounts can read statistics. With `false`, verify navigation and direct page/API access are restricted to community managers or administrators; private review data and manager actions remain restricted. Reload and Back restore the chart selection. The [approved dashboard target](docs/design/README.md#feedback-dashboard-target) and [domain rules](docs/feedback.md#feedback-dashboard) define counting and filter behavior.
+Open **Statistics**. All feedback / Monthly is initially selected. Switch to Bug Reports
+and Weekly with the keyboard; reload and Back restore those display choices. Topic and
+subject counts are read-only, chart bars are not actions, and there is no search panel or
+Explore feedback section. Subject tabs still switch the displayed category. Legacy search
+or drilldown URL parameters do not silently filter Statistics. Check narrow layouts,
+empty data and a failed request followed by Retry.
+
+With `statisticsPublic: true`, anonymous and member accounts can read statistics. With
+`false`, navigation and direct page/API access require a community manager or administrator;
+public Community feedback search remains available. Private review data and manager actions
+retain their authorization. See the [domain rules](docs/feedback.md#feedback-dashboard).
 
 ## Moderate individual contributions
 

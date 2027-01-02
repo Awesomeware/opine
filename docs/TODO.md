@@ -60,6 +60,14 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 
 ## Public statistics
 
+- [x] Move Search feedback to the public feed with All time/7/30/custom date filters,
+      multiple topic/type choices and Apply/Clear. Statistics now has read-only breakdowns,
+      no explorer/search, and All feedback / Monthly chart defaults. Verified with lint,
+      formatting, both typechecks, 122 unit, 97 integration, 95 application/restart browser
+      and 77 component checks. Two initial browser assertions were corrected for dropdown
+      visibility and the route announcer; the full rerun passed. Independent review found
+      no actionable issues. Not deployed.
+
 - [x] Add shared search/topic/type/date filters above the chart, separate topic counts,
       spaced chart controls, and an explicit results-period selector. Verified locally with
       lint, formatting, both typechecks, 118 unit checks, 96 database tests, 93 application
@@ -71,7 +79,7 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 
 - [x] Define dashboard subject groups in the [selected game package](community.md#dashboard-subject-groups), with shared delimiter parsing for counts and exploration.
 
-- [x] Implement the approved [dashboard target](design/README.md#feedback-dashboard-target): Statistics with configurable public or CM/admin-only access, exact named-subject counts, switchable UTC bug/feedback trends, URL-backed exploration and shared Storybook components. Domain behavior is documented in [feedback](feedback.md#feedback-dashboard).
+- [x] Implement the approved [dashboard target](design/README.md#feedback-dashboard-target): Statistics with configurable public or CM/admin-only access, exact named-subject counts, switchable UTC bug/feedback trends, URL-backed chart choices and shared Storybook components. Domain behavior is documented in [feedback](feedback.md#feedback-dashboard).
 
 ## Game packages — deployed
 

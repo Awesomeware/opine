@@ -116,7 +116,9 @@ test('public browsing combines filters, loads more, and handles empty and missin
     }
     await createFeedbackPost({ authorId: member.user.id, title: 'Feedback about another topic' })
     await page.goto(`/feedback?topics=${encodeURIComponent(topic.id)}`)
+    await page.locator('summary[aria-label^="Topics:"]').click()
     await expect(page.getByRole('checkbox', { name: topic.name, exact: true })).toBeChecked()
+    await page.locator('summary[aria-label^="Topics:"]').click()
     await expect(page.locator('article.post-row')).toHaveCount(20)
     const more = page.getByRole('button', { name: 'Load more feedback' })
     await more.focus()
@@ -141,7 +143,6 @@ test('public browsing combines filters, loads more, and handles empty and missin
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
-    await page.getByRole('button', { name: /^Filters/ }).click()
     await page.getByLabel('Search feedback').fill('no matching experience')
     await page.getByRole('button', { name: 'Apply filters' }).click()
     await expect(page.getByRole('heading', { name: 'No feedback found' })).toBeVisible()
@@ -327,6 +328,7 @@ test('public topic filters match either topic and survive history, reload and cl
     await expect(rows).toHaveCount(2)
     const firstOption = page.getByLabel(first.name, { exact: true })
     const secondOption = page.getByLabel(second.name, { exact: true })
+    await page.locator('summary[aria-label^="Topics:"]').click()
     await secondOption.focus()
     await secondOption.press('Space')
     expectSearchPreserved()
@@ -352,6 +354,7 @@ test('public topic filters match either topic and survive history, reload and cl
     await expect(rows).toHaveCount(3)
     await expect(firstOption).toBeChecked()
     await expect(secondOption).toBeChecked()
+    await page.locator('summary[aria-label^="Topics:"]').click()
     await page.getByRole('button', { name: 'Clear topics', exact: true }).click()
     await expect(firstOption).not.toBeChecked()
     await expect(secondOption).not.toBeChecked()
@@ -424,102 +427,128 @@ test('public resource links reject internal UUIDs', async ({ page, request }) =>
   }
 })
 
-test('feed uses a desktop sidebar and preserves filters through the mobile disclosure', async ({
+test('feed keeps its full-width search panel above results at every width', async ({
   page,
 }, testInfo) => {
-  await page.setViewportSize({ width: 1920, height: 1080 })
   await page.goto('/feedback')
   const filters = page.getByRole('search', { name: 'Filter feedback' })
   const results = page.getByRole('region', { name: 'Feedback results' })
-  await expect(filters).toBeVisible()
-  const sidebarBox = await filters.boundingBox()
-  const resultsBox = await results.boundingBox()
-  expect(resultsBox!.x).toBeGreaterThan(sidebarBox!.x + sidebarBox!.width)
-  await page.screenshot({ path: testInfo.outputPath('feed-desktop.png'), fullPage: true })
-
-  await page.setViewportSize({ width: 390, height: 844 })
-  const toggle = page.getByRole('button', { name: /^Filters/ })
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  await expect(filters).not.toBeVisible()
-  await toggle.focus()
-  await toggle.press('Enter')
-  await expect(filters).toBeVisible()
-  const search = page.getByLabel('Search feedback')
+  const search = page.getByRole('searchbox', { name: 'Search feedback' })
   await search.fill('remember this draft')
-  await toggle.click()
-  await expect(filters).not.toBeVisible()
-  await toggle.press('Space')
-  await expect(search).toHaveValue('remember this draft')
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  for (const width of [1920, 900, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(filters).toBeVisible()
+    await expect(search).toHaveValue('remember this draft')
+    const filterBox = (await filters.boundingBox())!
+    const resultBox = (await results.boundingBox())!
+    expect(resultBox.y).toBeGreaterThan(filterBox.y + filterBox.height)
+    expect(Math.abs(resultBox.width - filterBox.width)).toBeLessThan(2)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    await page.getByRole('button', { name: 'Apply filters', exact: true }).focus()
+    await expect(page.getByRole('button', { name: 'Apply filters', exact: true })).toBeInViewport()
+  }
   await page.screenshot({ path: testInfo.outputPath('feed-mobile-filters.png'), fullPage: true })
-
-  await page.setViewportSize({ width: 900, height: 1000 })
-  await expect(filters).toBeVisible()
-  expect((await results.boundingBox())!.y).toBeGreaterThan((await filters.boundingBox())!.y)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(900)
 })
 
-test('feed heading and filters follow list scrolling across desktop and narrow layouts', async ({
+test('feed date search applies drafts, restores history and clears to all time', async ({
   page,
+  request,
 }) => {
   const member = await createMember({ seed: `${test.info().title}:member` })
+  const prefix = 'Date search fixture'
   try {
-    for (let index = 0; index < 25; index++) {
-      await createFeedbackPost({ authorId: member.user.id, title: `Sticky browsing ${index}` })
+    for (const [label, createdAt] of [
+      ['inside', '2025-03-10T23:59:59.999Z'],
+      ['outside', '2025-03-11T00:00:00.000Z'],
+    ] as const) {
+      await createFeedbackPost({
+        authorId: member.user.id,
+        title: `${prefix} ${label}`,
+        createdAt: new Date(createdAt),
+      })
     }
-    for (const viewport of [
-      { width: 1440, height: 900 },
-      { width: 900, height: 900 },
-      { width: 390, height: 844 },
-    ]) {
-      await page.setViewportSize(viewport)
-      await page.goto('/feedback?q=Sticky%20browsing')
-      await expect(page.locator('article.post-row')).toHaveCount(20)
-      if (viewport.width < 650) await page.getByRole('button', { name: /^Filters/ }).click()
-      if (viewport.width >= 1100) {
-        await page.evaluate(() => window.scrollTo(0, 1000))
-      } else {
-        await page.locator('.page-heading').evaluate((element) => element.scrollIntoView())
-        const results = page.getByRole('region', { name: 'Feedback results' })
-        const before = await results.boundingBox()
-        await results.hover()
-        await page.mouse.wheel(0, 1000)
-        await expect.poll(() => results.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
-        expect((await results.boundingBox())!.y).toBe(before!.y)
-        const panel = await page
-          .getByRole('complementary', { name: 'Feedback filters' })
-          .boundingBox()
-        expect(before!.y).toBeGreaterThan(panel!.y + panel!.height)
-        expect(before!.y + before!.height).toBeLessThanOrEqual(viewport.height)
-        await results.focus()
-        await page.keyboard.press('End')
-        await expect(page.getByRole('button', { name: 'Load more feedback' })).toBeInViewport()
-      }
-      const heading = page.getByRole('heading', { name: 'Community feedback', exact: true })
-      const panel = page.getByRole('complementary', { name: 'Feedback filters' })
-      await expect(heading).toBeInViewport()
-      await expect(page.getByLabel('Search feedback')).toBeInViewport()
-      const headingBox = await heading.boundingBox()
-      const panelBox = await panel.boundingBox()
-      expect(headingBox!.y).toBeGreaterThanOrEqual(0)
-      expect(headingBox!.y).toBeLessThan(30)
-      expect(panelBox!.y).toBeGreaterThan(headingBox!.y + headingBox!.height)
-      expect(panelBox!.y + panelBox!.height).toBeLessThanOrEqual(viewport.height)
-      const apply = page.getByRole('button', { name: 'Apply filters', exact: true })
-      await apply.focus()
-      await expect(apply).toBeInViewport()
-      await expect(apply).toBeFocused()
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width)
-    }
-    await page.setViewportSize({ width: 1440, height: 500 })
+    await page.goto(`/feedback?${new URLSearchParams({ q: prefix })}`)
+    const rows = page.locator('article.post-row')
+    const range = page.getByRole('combobox', { name: 'Date range' })
     const apply = page.getByRole('button', { name: 'Apply filters', exact: true })
+    await expect(range).toHaveValue('all')
+    await expect(rows).toHaveCount(2)
+    await range.selectOption('custom')
+    await page.getByLabel('From', { exact: true }).fill('2025-03-10')
+    await page.getByLabel('To', { exact: true }).fill('2025-03-10')
+    await expect(rows).toHaveCount(2)
     await apply.focus()
-    await expect(apply).toBeInViewport()
+    await apply.press('Enter')
+    await expect(rows).toHaveCount(1)
+    await expect(rows).toContainText(`${prefix} inside`)
+    await page.reload()
+    await expect(range).toHaveValue('custom')
+    await expect(page.getByLabel('From', { exact: true })).toHaveValue('2025-03-10')
+    await range.selectOption('7')
+    await apply.click()
+    await expect(page.getByRole('heading', { name: 'No feedback found' })).toBeVisible()
+    expect(new URL(page.url()).searchParams.get('days')).toBe('7')
+    await page.goBack()
+    await expect(rows).toHaveCount(1)
+    await expect(range).toHaveValue('custom')
+    await page.goForward()
+    await expect(range).toHaveValue('7')
+    await page.getByRole('button', { name: 'Clear filters', exact: true }).click()
+    await expect(page).toHaveURL(/\/feedback$/)
+    await expect(range).toHaveValue('all')
+    await expect(page.getByRole('searchbox', { name: 'Search feedback' })).toHaveValue('')
+    await expect(page.getByRole('link', { name: `${prefix} outside`, exact: true })).toBeVisible()
+
+    await range.selectOption('custom')
+    await page.getByLabel('From', { exact: true }).fill('2025-03-11')
+    await page.getByLabel('To', { exact: true }).fill('2025-03-10')
+    await apply.click()
+    await expect(page.getByRole('alert')).toBeFocused()
+    await expect(page.getByRole('alert')).toContainText('ordered date range')
+    await expect(page).toHaveURL(/\/feedback$/)
+    expect((await request.get('/api/feedback/posts?from=2025-03-11&to=2025-03-10')).status()).toBe(
+      400,
+    )
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
+    await member.cleanup()
+  }
+})
+
+test('wide feed keeps search controls visible while scrolling results', async ({ page }) => {
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const prefix = 'Scrolling search fixture'
+  try {
+    for (let index = 0; index < 21; index++) {
+      await createFeedbackPost({ authorId: member.user.id, title: `${prefix} ${index}` })
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/feedback?${new URLSearchParams({ q: prefix })}`)
+    await expect(page.locator('article.post-row')).toHaveCount(20)
+    const results = page.getByRole('region', { name: 'Feedback results' })
+    await results.scrollIntoViewIfNeeded()
+    await results.focus()
+    await results.press('End')
+    await expect.poll(() => results.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+    await expect(page.getByRole('button', { name: 'Load more feedback' })).toBeInViewport()
+    await expect(page.getByRole('searchbox', { name: 'Search feedback' })).toBeInViewport()
     await expect(
       page.getByRole('heading', { name: 'Community feedback', exact: true }),
     ).toBeInViewport()
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
     await member.cleanup()
+  }
+})
+
+test('invalid date URLs explain recovery without widening the feed', async ({ page }) => {
+  for (const query of ['days=7&days=30', 'from=2025-02-30&to=2025-03-01']) {
+    await page.goto(`/feedback?${query}`)
+    await expect(page.getByRole('alert')).toContainText('Use Clear filters')
+    await expect(page.locator('article.post-row')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Clear filters', exact: true }).click()
+    await expect(page).toHaveURL(/\/feedback$/)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByRole('combobox', { name: 'Date range' })).toHaveValue('all')
   }
 })

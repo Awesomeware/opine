@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import Notice from '../../../../ui/app/components/Notice.vue'
 import { nextTick, onMounted, onBeforeUnmount } from 'vue'
-import FeedbackDiscoveryFilters from '../../posts/components/FeedbackDiscoveryFilters.vue'
+import FeedbackSearchFilters from '../../posts/components/FeedbackSearchFilters.vue'
+import { parseFeedbackDates } from '../../../shared/posts/date-filter'
 import { filterValues } from '../../utils/filter-values'
-import FilterToolbar from '../../../../ui/app/components/FilterToolbar.vue'
 import FeedbackPostRow from '../../posts/components/FeedbackPostRow.vue'
 import { useRequestScope } from '../../composables/useRequestScope'
 import type { FeedbackPage, FeedbackPostSummary } from '../../../shared/posts/contracts'
 
 useHead({ title: 'Community feedback · Opine' })
 
-const filtersExpanded = ref(false)
 const heading = ref<HTMLElement | null>(null)
 const filterPanel = ref<HTMLElement | null>(null)
 const headingHeight = ref(0)
@@ -18,7 +17,6 @@ const filterHeight = ref(0)
 let layoutObserver: ResizeObserver | undefined
 
 onMounted(() => {
-  // Measure wrapped headings and expanded filters rather than assuming a fixed height.
   layoutObserver = new ResizeObserver(() => {
     headingHeight.value = heading.value?.getBoundingClientRect().height ?? 0
     filterHeight.value = filterPanel.value?.getBoundingClientRect().height ?? 0
@@ -27,27 +25,34 @@ onMounted(() => {
   if (filterPanel.value) layoutObserver.observe(filterPanel.value)
 })
 onBeforeUnmount(() => layoutObserver?.disconnect())
+
 const route = useRoute()
+const routeDates = computed(() => ({
+  days: route.query.days,
+  from: route.query.from,
+  to: route.query.to,
+}))
+const dateError = computed(() => {
+  try {
+    parseFeedbackDates(routeDates.value)
+    return ''
+  } catch (cause) {
+    return cause instanceof Error ? cause.message : 'Check the date filters.'
+  }
+})
 const query = computed(() => ({
   q: typeof route.query.q === 'string' ? route.query.q : '',
   topics: filterValues(route.query.topics),
   intents: filterValues(route.query.intents),
-  limit: 20,
+  days: typeof route.query.days === 'string' ? route.query.days : undefined,
+  from: typeof route.query.from === 'string' ? route.query.from : undefined,
+  to: typeof route.query.to === 'string' ? route.query.to : undefined,
 }))
-
-// Draft filter controls become active only when applied to the URL.
-const filters = reactive({
-  q: query.value.q,
-  topics: [...query.value.topics],
-  intents: [...query.value.intents],
-})
-
-watch(query, (value) =>
-  Object.assign(filters, value, { topics: [...value.topics], intents: [...value.intents] }),
-)
 
 const apiQuery = computed(() => ({
   ...query.value,
+  ...routeDates.value,
+  limit: 20,
   topics: query.value.topics.join(',') || undefined,
   intents: query.value.intents.join(',') || undefined,
 }))
@@ -82,13 +87,23 @@ watch(query, () => {
 
 const posts = computed(() => [...(data.value?.posts ?? []), ...extraPosts.value])
 
-async function applyFilters() {
+async function applyFilters(filters: {
+  q: string
+  topics: string[]
+  intents: string[]
+  days?: string
+  from?: string
+  to?: string
+}) {
   await navigateTo({
     path: '/feedback',
     query: {
       ...(filters.q.trim() ? { q: filters.q.trim() } : {}),
       ...(filters.topics.length ? { topics: filters.topics.join(',') } : {}),
       ...(filters.intents.length ? { intents: filters.intents.join(',') } : {}),
+      ...(filters.days ? { days: filters.days } : {}),
+      ...(filters.from ? { from: filters.from } : {}),
+      ...(filters.to ? { to: filters.to } : {}),
     },
   })
 }
@@ -150,42 +165,19 @@ async function loadMore() {
       <NuxtLink class="ui-button ui-button-primary" to="/feedback/new">Share feedback</NuxtLink>
     </div>
     <div class="feed-layout">
-      <aside ref="filterPanel" class="feed-filters" aria-label="Feedback filters">
-        <Button
-          class="filter-toggle"
-          :aria-expanded="filtersExpanded"
-          aria-controls="feed-filter-panel"
-          @click="filtersExpanded = !filtersExpanded"
-        >
-          Filters{{
-            filters.topics.length + filters.intents.length
-              ? ` (${filters.topics.length + filters.intents.length})`
-              : ''
-          }}
-        </Button>
-        <div id="feed-filter-panel" :class="{ 'filters-collapsed': !filtersExpanded }">
-          <FilterToolbar
-            class="filters"
-            sidebar
-            role="search"
-            aria-label="Filter feedback"
-            @submit="applyFilters"
-          >
-            <FeedbackDiscoveryFilters
-              v-model:search="filters.q"
-              v-model:topics="filters.topics"
-              v-model:intents="filters.intents"
-              inline
-            />
-            <template #actions>
-              <Button type="submit" variant="primary">Apply filters</Button>
-            </template>
-          </FilterToolbar>
-        </div>
-      </aside>
+      <div ref="filterPanel" class="feed-filters">
+        <FeedbackSearchFilters
+          :filters="query"
+          @change="applyFilters"
+          @clear="navigateTo('/feedback')"
+        />
+      </div>
       <section class="feed-results" aria-label="Feedback results" tabindex="0">
         <p class="list-caption">Newest feedback first</p>
-        <p v-if="pending" role="status">Loading feedback…</p>
+        <Notice v-if="dateError" role="alert">
+          {{ dateError }} Use Clear filters to reset the search.
+        </Notice>
+        <p v-else-if="pending" role="status">Loading feedback…</p>
         <Notice v-else-if="error" as="div" role="alert">
           <p>Unable to load feedback. Please try again.</p>
           <Button type="button" @click="refresh()">Retry</Button>
@@ -240,61 +232,23 @@ h1 {
   flex-direction: column;
   gap: 28px;
 }
-.feed-filters {
-  position: sticky;
-  top: calc(var(--feed-heading-height) + 12px);
-  z-index: 2;
-  max-height: min(50dvh, calc(100dvh - var(--feed-heading-height) - 24px));
-  overflow-y: auto;
-  background: var(--color-background);
-  border-radius: var(--radius-panel);
-}
-.feed-results {
-  --feed-scroll-offset: 8px;
-
-  max-height: calc(100dvh - var(--feed-heading-height) - var(--feed-filter-height) - 52px);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-}
-.feedback-list > li,
-.feed-results :deep(a),
-.load-more {
-  scroll-margin-top: var(--feed-scroll-offset);
-}
 .feed-filters,
 .feed-results {
   min-width: 0;
 }
-.filter-toggle {
-  display: none;
-}
-@media (min-width: 1100px) {
-  .feed-layout {
-    display: grid;
-    grid-template-columns: 280px minmax(0, 1fr);
-    gap: 36px;
-    align-items: start;
-  }
+@media (min-width: 800px) and (min-height: 750px) {
   .feed-filters {
-    max-height: calc(100dvh - var(--feed-heading-height) - 24px);
+    position: sticky;
+    top: calc(var(--feed-heading-height) + 12px);
+    z-index: 2;
   }
   .feed-results {
-    --feed-scroll-offset: calc(var(--feed-heading-height) + 24px);
-
-    max-height: none;
-    overflow: visible;
-    overscroll-behavior-y: auto;
-  }
-}
-@media (max-width: 650px) {
-  .filter-toggle {
-    display: inline-flex;
-  }
-  #feed-filter-panel {
-    margin-top: 12px;
-  }
-  .filters-collapsed {
-    display: none;
+    max-height: max(
+      240px,
+      calc(100dvh - var(--feed-heading-height) - var(--feed-filter-height) - 52px)
+    );
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
   }
 }
 .list-caption {

@@ -18,6 +18,7 @@ import {
 import { FeedbackWriteError } from '../common/errors.ts'
 import { createPost } from './creation.ts'
 import { editPost } from './editing.ts'
+import { parseListInput } from '../common/list-input.ts'
 import { getPost, listPosts } from './queries.ts'
 import { getParticipationCounts } from '../discussion/counts.ts'
 
@@ -501,4 +502,34 @@ test('post reads can omit participation metadata', async () => {
     )
     assert.deepEqual({ id: result.id, counts }, expected)
   }
+})
+
+test('public feed date boundaries filter before cursor pagination and keep all-time browsing', async () => {
+  const member = await createMember({ seed: 'feed-date-boundaries:member' })
+  const instants = [
+    '2025-03-09T23:59:59.999Z',
+    '2025-03-10T00:00:00.000Z',
+    '2025-03-10T23:59:59.999Z',
+    '2025-03-11T00:00:00.000Z',
+  ]
+  const posts = []
+  for (const instant of instants) {
+    posts.push(await createFeedbackPost({ authorId: member.user.id, createdAt: new Date(instant) }))
+  }
+  const dates = { from: '2025-03-10', to: '2025-03-10', limit: 1 }
+  const first = await listPosts(dates)
+  assert.deepEqual(
+    first.posts.map((post) => post.id),
+    [posts[2]!.id],
+  )
+  assert.ok(first.nextCursor)
+  const second = await listPosts(
+    parseListInput({ from: dates.from, to: dates.to, limit: '1', cursor: first.nextCursor }),
+  )
+  assert.deepEqual(
+    second.posts.map((post) => post.id),
+    [posts[1]!.id],
+  )
+  assert.equal(second.nextCursor, null)
+  assert.equal((await listPosts()).posts.length, instants.length)
 })

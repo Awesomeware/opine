@@ -1,20 +1,19 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { getFeedbackAnalytics } from '../api/analytics'
-import {
-  defaultAnalyticsFilters,
-  type AnalyticsFilters,
-  type FeedbackAnalytics,
-} from '../../../shared/analytics/contracts'
-import { validateAnalyticsInput } from '../../../shared/analytics/input'
+import { type AnalyticsFilters, type FeedbackAnalytics } from '../../../shared/analytics/contracts'
 import { useRequestScope } from '../../composables/useRequestScope'
 import { feedbackFailure } from '../../api/errors'
 
 export function useFeedbackAnalytics() {
   const route = useRoute()
-  const parsed = computed(() => validateAnalyticsInput(route.query))
-  const filters = computed(() =>
-    parsed.value.success ? parsed.value.data : { ...defaultAnalyticsFilters },
-  )
+  // Statistics has display controls only. Old exploration links must not apply
+  // invisible search, subject, date or result filters to these figures.
+  const filters = computed<AnalyticsFilters>(() => ({
+    days: 30,
+    page: 1,
+    period: route.query.period === 'week' ? 'week' : 'month',
+    chart: route.query.chart === 'bugs' ? 'bugs' : 'feedback',
+  }))
   const data = ref<FeedbackAnalytics | null>(null)
   const loading = ref(false)
   const error = ref('')
@@ -23,16 +22,9 @@ export function useFeedbackAnalytics() {
   async function load() {
     const isCurrent = scope.startRequest()
     error.value = ''
-    if (!parsed.value.success) {
-      data.value = null
-      loading.value = false
-      error.value =
-        'These statistics filters are invalid or the selected period has expired. Clear filters to continue.'
-      return
-    }
     loading.value = true
     try {
-      const result = await getFeedbackAnalytics(parsed.value.data)
+      const result = await getFeedbackAnalytics(filters.value)
       if (isCurrent()) data.value = result
     } catch (failure) {
       if (!isCurrent()) return
@@ -42,7 +34,7 @@ export function useFeedbackAnalytics() {
         status === 401 || status === 403
           ? 'Statistics access requires a current community-manager or administrator session.'
           : status === 400
-            ? 'These statistics filters are invalid or the selected period has expired. Clear filters to continue.'
+            ? 'Unable to load this statistics period. Please retry.'
             : 'Unable to load statistics. Please retry.'
     } finally {
       if (isCurrent()) loading.value = false
@@ -50,7 +42,10 @@ export function useFeedbackAnalytics() {
   }
 
   async function change(next: AnalyticsFilters) {
-    await navigateTo({ path: '/feedback/dashboard', query: { ...next } })
+    await navigateTo({
+      path: '/feedback/dashboard',
+      query: { period: next.period, chart: next.chart ?? 'feedback' },
+    })
   }
 
   watch(

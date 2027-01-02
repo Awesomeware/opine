@@ -70,7 +70,14 @@ The [restoration evidence](deployment.md#restoration-evidence) also records a su
   Pure table stories cover dense rows, long identities, sorting, private-note disclosures, empty
   states and narrow layouts in light/dark palettes.
 
-- Dashboard analytics uses the existing feedback integration and application browser suites. Coverage checks shared search/topic/intent/subject filters across all counts, topic ranking, inclusive custom UTC ranges, preset and custom-date URL restoration, exact named-subject and bug/feedback-bucket drilldowns, whitespace/case normalization, class combinations, UTC boundaries, pagination, edits and archive exclusion, public-only projections, public anonymous/member access, configured CM/admin-only access and role revocation, URL history, retry and superseded responses. Storybook uses the production metric/chart/dashboard components and covers empty/error states, keyboard focus through loading, invalid date drafts, clearing unapplied drafts, explicit period selection, control order/spacing and narrow layouts.
+- Analytics API coverage retains shared search/topic/intent/subject filters, inclusive UTC
+  ranges, counting, exact-subject/bucket filtering, pagination and public-only projections.
+  Statistics browser checks cover All feedback/Monthly defaults, chart URL history,
+  ignored legacy exploration parameters, display-only rows/bars, subject tabs, retry and
+  superseded responses, public and configured restricted access, and role revocation.
+  Component checks cover keyboard focus through loading and narrow layouts. Feed checks
+  exercise applied search/topic/type/date filters, invalid dates, Apply/Clear, URL restoration,
+  date filtering before cursor pagination, and archived-post exclusion.
 
 - Topic classification is covered within the existing feedback integration and application browser suites: package selection, required topic/intent, rejection of unknown games/topics/fields and retired template metadata, atomic edits, ephemeral forms, lost replies, and persistence after restart.
 

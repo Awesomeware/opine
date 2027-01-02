@@ -13,9 +13,5 @@ const { data, filters, loading, error, load, change } = useFeedbackAnalytics()
     :error="error"
     @change="change"
     @retry="load"
-  >
-    <template #post-link="{ post }">
-      <NuxtLink class="post-title" :to="`/feedback/${post.publicId}`">{{ post.title }}</NuxtLink>
-    </template>
-  </FeedbackDashboard>
+  />
 </template>

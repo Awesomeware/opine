@@ -190,3 +190,11 @@ test('query validators reject non-object inputs at the framework boundary', () =
     }
   }
 })
+
+test('feed accepts date filters separately from pagination and review rejects them', () => {
+  assert.equal(parseListInput({ days: '7', limit: '1' }).days, 7)
+  const { from, to, limit } = parseListInput({ from: '2025-03-01', to: '2025-03-02', limit: '2' })
+  assert.deepEqual({ from, to, limit }, { from: '2025-03-01', to: '2025-03-02', limit: 2 })
+  assert.throws(() => parseListInput({ from: '2025-03-01' }), /valid start and end dates/)
+  assert.throws(() => parseReviewInput({ days: '7' }), /Invalid review filters/)
+})

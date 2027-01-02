@@ -75,28 +75,18 @@ record the original visual direction for `/feedback/dashboard`. The following ap
 refinement supersedes their filter layout and explorer-only interactions. Use the current
 copper/aquamarine palette, readable separators and stacked narrow arrangement.
 
-The page reads **shared search and filters → two summary totals → full-width chart →
-breakdowns and matching feedback**. Search, topic, feedback type and date range apply to
-all figures together. Date choices are Last 7 days, Last 30 days (default) and Custom range
-with labelled From/To inputs. Keep the form visible during loads and errors. Apply filters
-submits drafts together; Clear filters restores the default scope. Totals are summaries,
-not reset actions.
-
-Keep a separate **Feedback by topic** count list above **Frequently named subjects** in
-the breakdown column. Topic rows are mutually exclusive post counts; named-subject rows
-can overlap. Both select shared filters, and removable filters remain visible above.
-The other column shows Explore feedback and its paginated results.
+The page reads **two summary totals → full-width chart → read-only breakdowns**.
+Community feedback owns the full-width Search feedback panel and date/topic/type controls;
+Statistics contains no search or Explore feedback section. On wide screens, topic and
+named-subject tables sit beside each other; they stack on narrow screens. Rows are plain
+text and counts, with no hover action, links or filter selection.
 
 Place **Bug Reports | All feedback** beside **Weekly | Monthly**, with 8px spacing within
-each group and a larger separation between groups. Use warm primary color for content
-selection and cool accent for period selection. Groups wrap on narrow screens. Longer
-custom-range charts scroll inside their own region, preserving readable bars.
-
-Chart clicks remain a shortcut. A visible **Results period** dropdown also selects a
-bucket, and a removable chip spells out its dates and Bug reports/Feedback posts scope.
-Only this drilldown narrows the result list independently of the shared filters. Production
-result titles link to existing feedback pages. Loading, error and empty states follow
-[dashboard domain rules](../feedback.md#feedback-dashboard). Production components also
-supply the Storybook examples.
+each group and a larger separation between groups. Default to All feedback / Monthly.
+Use warm primary color for content selection and cool accent for period selection. Groups
+wrap on narrow screens. Bars show counts and accessible descriptions without click actions.
+Keep chart controls mounted while loading so keyboard focus is retained. The rolling
+30-day window and partial bucket labels remain visible. Loading, error and empty states
+follow [dashboard domain rules](../feedback.md#feedback-dashboard).
 
 Subject tabs and labels come from [dashboard group configuration](../community.md#dashboard-subject-groups). The mock’s game-specific labels illustrate the shipped configuration. Names split on `/`, `-`, comma and semicolon; whitespace alone preserves multi-word names.
