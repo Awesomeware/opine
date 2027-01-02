@@ -1,7 +1,7 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    as?: 'span' | 'strong' | 'a'
+    as?: 'span' | 'strong' | 'a' | 'button'
     tone?: 'neutral' | 'review' | 'planned' | 'complete'
     shape?: 'rounded' | 'pill'
     icon?: string | null
@@ -35,7 +35,11 @@ withDefaults(
 a.ui-badge {
   text-decoration: none;
 }
-a.ui-badge:hover {
+button.ui-badge {
+  cursor: pointer;
+}
+a.ui-badge:hover,
+button.ui-badge:hover {
   color: var(--color-accent);
   border-color: var(--color-accent);
 }

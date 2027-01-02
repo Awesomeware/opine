@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import Button from '../../../../ui/app/components/Button.vue'
+import Badge from '../../../../ui/app/components/Badge.vue'
 import { getTopic, topics } from '../../../shared/games'
 import { feedbackIntents } from '../../../shared/posts/classification'
 import { parseFeedbackDates } from '../../../shared/posts/date-filter'
@@ -238,7 +239,9 @@ function apply() {
       Dates use UTC. Custom ranges include both dates, up to 366 days, ending no later than today.
     </p>
     <div class="chips" aria-label="Applied filters">
-      <button
+      <Badge
+        as="button"
+        shape="pill"
         v-if="filters.q"
         type="button"
         class="chip"
@@ -246,18 +249,23 @@ function apply() {
         @click="remove({ q: '' })"
       >
         Search: {{ filters.q }} ×
-      </button>
-      <button
+      </Badge>
+      <Badge
+        as="button"
+        shape="pill"
         v-for="topic in filters.topics"
         :key="`topic:${topic}`"
+        :icon="getTopic(topic)?.icon"
         type="button"
         class="chip"
         :aria-label="`Remove topic: ${getTopic(topic)?.name ?? topic}`"
         @click="remove({ topics: filters.topics.filter((value) => value !== topic) })"
       >
-        Topic: {{ getTopic(topic)?.name ?? topic }} ×
-      </button>
-      <button
+        {{ getTopic(topic)?.name ?? topic }} ×
+      </Badge>
+      <Badge
+        as="button"
+        shape="pill"
         v-for="type in filters.intents"
         :key="`type:${type}`"
         type="button"
@@ -265,9 +273,11 @@ function apply() {
         :aria-label="`Remove feedback type: ${intentLabel(type)}`"
         @click="remove({ intents: filters.intents.filter((value) => value !== type) })"
       >
-        Type: {{ intentLabel(type) }} ×
-      </button>
-      <button
+        {{ intentLabel(type) }} ×
+      </Badge>
+      <Badge
+        as="button"
+        shape="pill"
         v-if="filters.days || (filters.from && filters.to)"
         type="button"
         class="chip"
@@ -275,7 +285,7 @@ function apply() {
         @click="remove({ days: undefined, from: undefined, to: undefined })"
       >
         {{ filters.days ? `Last ${filters.days} days` : `${filters.from} – ${filters.to}` }} ×
-      </button>
+      </Badge>
     </div>
   </form>
 </template>
@@ -288,14 +298,7 @@ function apply() {
   margin-top: 10px;
 }
 .chip {
-  padding: 3px 9px;
-  border: 1px solid var(--color-accent);
-  background: var(--color-selected-background);
-  color: var(--color-accent);
-  border-radius: 3px;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
+  white-space: normal;
   overflow-wrap: anywhere;
   max-width: 100%;
 }
