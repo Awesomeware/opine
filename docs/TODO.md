@@ -67,7 +67,8 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
       checks and 77 component checks. The first run exposed Nuxt watcher serialization
       and an ambiguous status locator; direct refresh cancellation and a scoped locator
       corrected those failures. Independent review also caught selected-link event ordering;
-      capture-phase handling now passes a duplicate-URL regression. Not yet deployed.
+      capture-phase handling now passes a duplicate-URL regression. Deployed at `1fade1a`;
+      see [hosted verification](render.md#smooth-feedback-filtering--2027-01-02).
 
 - [x] Make public post topic/type chips link to the filtered community feed, preserving
       existing feed filters without duplicates. Keyboard and detail-link journeys passed.

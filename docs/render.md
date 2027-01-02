@@ -306,3 +306,21 @@ API request when selecting an already-applied post chip.
 Render CLI authentication had expired and the browser automation host was unavailable;
 production verification used SSH and public HTTP. This release does not claim a fresh
 production browser, Discord sign-in or authenticated write journey.
+
+### Smooth feedback filtering — 2027-01-02
+
+Revision `1fade1a` passed [CI run 53301615026](https://github.com/Awesomeware/opine/actions/runs/53301615026)
+and deployed through the existing checks-pass pipeline. SSH confirmed the running
+`RENDER_GIT_COMMIT` matched that revision. The previously live revision was `3b87348`;
+no migrations, schema or dependency changes were pending. No operator data changes
+or backups were performed.
+
+Public HTTPS health, readiness, feed and Statistics checks passed. All 31 public posts
+remained present, and anonymous review access returned 401. A signed-out production
+browser verified client-side chip navigation, immediate filter chips, retained row and
+document identity during a deliberately delayed read, selected-chip no-op behavior,
+and browser Back without runtime errors. An earlier browser attempt ran before Render
+switched revisions and timed out waiting for the new update indicator; the same check
+passed after the target revision was confirmed live. CI passed the full application,
+component, database and deployment-image checks. No fresh Discord sign-in or
+authenticated write journey was performed.
