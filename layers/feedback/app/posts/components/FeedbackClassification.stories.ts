@@ -16,3 +16,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 export const Full: Story = {}
 export const Compact: Story = { args: { compact: true } }
+
+export const FilterLinks: Story = {
+  args: { topicHref: '/feedback?topics=abilities', intentHref: '/feedback?intents=adjust' },
+}

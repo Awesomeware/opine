@@ -22,6 +22,7 @@ const intent = ref('')
 const selectedTopics = ref<string[]>([])
 const selectedIntents = ref<string[]>([])
 let searchTimer: ReturnType<typeof setTimeout> | undefined
+let submittedFilters: string | undefined
 const dateRange = ref('all')
 const from = ref('')
 const to = ref('')
@@ -43,7 +44,17 @@ function resetDrafts(filters: typeof props.filters) {
   to.value = filters.to ?? today
   error.value = ''
 }
-watch(() => props.filters, resetDrafts, { immediate: true })
+watch(
+  () => props.filters,
+  (filters) => {
+    // Our URL update confirms the submission; newer local edits must survive it.
+    if (JSON.stringify(filters) !== submittedFilters) {
+      resetDrafts(filters)
+    }
+    submittedFilters = undefined
+  },
+  { immediate: true },
+)
 
 function clear() {
   resetDrafts({ q: '', topics: [], intents: [] })
@@ -107,12 +118,14 @@ function apply() {
     return
   }
   error.value = ''
-  emit('change', {
+  const filters = {
     q: query.value.trim(),
     topics: [...selectedTopics.value],
     intents: [...selectedIntents.value],
     ...dates,
-  })
+  }
+  submittedFilters = JSON.stringify(filters)
+  emit('change', filters)
 }
 </script>
 

@@ -4,6 +4,7 @@ import { nextTick, onMounted, onBeforeUnmount } from 'vue'
 import FeedbackSearchFilters from '../../posts/components/FeedbackSearchFilters.vue'
 import { parseFeedbackDates } from '../../../shared/posts/date-filter'
 import { filterValues } from '../../utils/filter-values'
+import FeedbackClassification from '../../posts/components/FeedbackClassification.vue'
 import FeedbackPostRow from '../../posts/components/FeedbackPostRow.vue'
 import { useRequestScope } from '../../composables/useRequestScope'
 import type { FeedbackPage, FeedbackPostSummary } from '../../../shared/posts/contracts'
@@ -27,6 +28,7 @@ onMounted(() => {
 onBeforeUnmount(() => layoutObserver?.disconnect())
 
 const route = useRoute()
+const router = useRouter()
 const routeDates = computed(() => ({
   days: route.query.days,
   from: route.query.from,
@@ -106,6 +108,16 @@ async function applyFilters(filters: {
       ...(filters.to ? { to: filters.to } : {}),
     },
   })
+}
+
+function postFilterHref(dimension: 'topics' | 'intents', value: string) {
+  return router.resolve({
+    path: '/feedback',
+    query: {
+      ...route.query,
+      [dimension]: [...new Set([...query.value[dimension], value])].join(','),
+    },
+  }).href
 }
 
 async function loadMore() {
@@ -191,6 +203,14 @@ async function loadMore() {
           <ol v-else ref="items" class="feedback-list">
             <li v-for="post in posts" :key="post.id" tabindex="-1">
               <FeedbackPostRow :post="post">
+                <template #classification>
+                  <FeedbackClassification
+                    :classification="post.classification"
+                    compact
+                    :topic-href="postFilterHref('topics', post.classification.topicId)"
+                    :intent-href="postFilterHref('intents', post.classification.intent)"
+                  />
+                </template>
                 <template #title>
                   <NuxtLink :to="`/feedback/${post.publicId}`">{{ post.title }}</NuxtLink>
                 </template>

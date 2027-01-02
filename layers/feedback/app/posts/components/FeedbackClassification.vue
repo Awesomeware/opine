@@ -8,6 +8,8 @@ import { getTopic } from '../../../shared/games'
 const props = defineProps<{
   classification: FeedbackClassification
   compact?: boolean
+  topicHref?: string
+  intentHref?: string
 }>()
 const primary = computed(() => getTopic(props.classification.topicId))
 const intent = computed(() =>
@@ -39,8 +41,25 @@ function display(value: string | string[] | undefined) {
 <template>
   <div class="classification">
     <div class="labels">
-      <Badge v-if="primary" shape="pill" :icon="primary.icon">{{ primary.name }}</Badge>
-      <Badge v-if="intent" shape="pill">{{ intent.label }}</Badge>
+      <Badge
+        v-if="primary"
+        :as="topicHref ? 'a' : 'span'"
+        :href="topicHref"
+        :aria-label="topicHref ? `Filter by topic: ${primary.name}` : undefined"
+        shape="pill"
+        :icon="primary.icon"
+      >
+        {{ primary.name }}
+      </Badge>
+      <Badge
+        v-if="intent"
+        :as="intentHref ? 'a' : 'span'"
+        :href="intentHref"
+        :aria-label="intentHref ? `Filter by feedback type: ${intent.label}` : undefined"
+        shape="pill"
+      >
+        {{ intent.label }}
+      </Badge>
     </div>
     <dl v-if="fields.length" :class="{ compact }" aria-label="Feedback context">
       <div v-for="field in fields" :key="field.key">

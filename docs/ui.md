@@ -31,7 +31,9 @@ backgrounds, and result scroll targets leave room for the visible controls.
 ### Feedback list metadata
 
 Feedback rows show title, rounded topic/intent badges, labelled optional fields,
-then the excerpt, author/date and participation counts. Optional fields retain
+then the excerpt, author/date and participation counts. On the public feed and post
+details, topic/intent badges are keyboard-accessible filter links. Feed links add to
+existing filters without duplicates; detail links open the filtered feed. Optional fields retain
 chip padding without visible borders. Populated Class/build and Zone fields come
 first; the remaining fields keep their game-package order. Long values wrap, and
 empty fields take no space. Full post details retain their longer field labels.

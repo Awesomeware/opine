@@ -1,4 +1,4 @@
-import { getTopic } from '../../shared/games/index.ts'
+import { getTopic, topics } from '../../shared/games/index.ts'
 import { feedbackIntents } from '../../shared/posts/classification.ts'
 import { expect, test } from '@playwright/test'
 import { eq } from 'drizzle-orm'
@@ -353,6 +353,94 @@ test('search and additive dropdowns automatically create removable chips', async
   await page.getByRole('button', { name: 'Remove search: Immediate search', exact: true }).click()
   await expect(search).toHaveValue('')
   await expect.poll(() => new URL(page.url()).searchParams.has('q')).toBe(false)
+})
+
+test('post chips add filters by keyboard while preserving the current search and dates', async ({
+  page,
+}) => {
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const topic = topics[0]!
+  const intent = feedbackIntents[0]!
+  const title = 'Clickable post chip fixture'
+  const dates = { from: '2025-03-10', to: '2025-03-12' }
+  try {
+    await createFeedbackPost({
+      authorId: member.user.id,
+      title,
+      classification: classification({ topicId: topic.id, intent: intent.value }),
+      createdAt: new Date('2025-03-11T12:00:00Z'),
+    })
+    await page.goto(`/feedback?${new URLSearchParams({ q: title, ...dates })}`)
+    const row = page.locator('article.post-row').filter({ hasText: title })
+    const topicLink = row.getByRole('link', {
+      name: `Filter by topic: ${topic.name}`,
+      exact: true,
+    })
+    await topicLink.focus()
+    await topicLink.press('Enter')
+    await expect(
+      page.getByRole('button', { name: `Remove topic: ${topic.name}`, exact: true }),
+    ).toBeVisible()
+    const intentLink = row.getByRole('link', {
+      name: `Filter by feedback type: ${intent.label}`,
+      exact: true,
+    })
+    await intentLink.focus()
+    await intentLink.press('Enter')
+    await expect(
+      page.getByRole('button', { name: `Remove feedback type: ${intent.label}`, exact: true }),
+    ).toBeVisible()
+    const expectedFilters = { q: title, ...dates, topics: topic.id, intents: intent.value }
+    await expect
+      .poll(() => Object.fromEntries(new URL(page.url()).searchParams))
+      .toEqual(expectedFilters)
+    for (const link of [topicLink, intentLink]) {
+      const target = new URL((await link.getAttribute('href'))!, page.url())
+      expect(Object.fromEntries(target.searchParams)).toEqual(expectedFilters)
+      await link.click()
+    }
+    await expect
+      .poll(() => Object.fromEntries(new URL(page.url()).searchParams))
+      .toEqual(expectedFilters)
+    await expect(row).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: `Remove topic: ${topic.name}`, exact: true }),
+    ).toHaveCount(1)
+    await expect(
+      page.getByRole('button', { name: `Remove feedback type: ${intent.label}`, exact: true }),
+    ).toHaveCount(1)
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
+    await member.cleanup()
+  }
+})
+
+test('detail topic and feedback-type chips open the filtered community feed', async ({ page }) => {
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const topic = topics[0]!
+  const intent = feedbackIntents[0]!
+  try {
+    const post = await createFeedbackPost({
+      authorId: member.user.id,
+      title: 'Detail chip navigation fixture',
+      classification: classification({ topicId: topic.id, intent: intent.value }),
+    })
+    for (const filter of [
+      { name: `Filter by topic: ${topic.name}`, key: 'topics', value: topic.id },
+      { name: `Filter by feedback type: ${intent.label}`, key: 'intents', value: intent.value },
+    ]) {
+      await page.goto(`/feedback/${post.publicId}`)
+      await page.getByRole('link', { name: filter.name, exact: true }).click()
+      await expect.poll(() => new URL(page.url()).pathname).toBe('/feedback')
+      await expect
+        .poll(() => Object.fromEntries(new URL(page.url()).searchParams))
+        .toEqual({ [filter.key]: filter.value })
+      await expect(page.getByRole('link', { name: post.title, exact: true })).toBeVisible()
+    }
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
+    await member.cleanup()
+  }
 })
 
 test('removing a topic preserves text entered before the search debounce finishes', async ({

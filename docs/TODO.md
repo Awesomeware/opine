@@ -60,6 +60,13 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 
 ## Public statistics
 
+- [x] Make public post topic/type chips link to the filtered community feed, preserving
+      existing feed filters without duplicates. Keyboard and detail-link journeys passed.
+      Verification: lint, formatting, both typechecks, production build, 99 application/restart
+      browser checks and 77 component checks. The first browser run exposed a date-draft
+      overwrite during URL confirmation; preserving newer drafts fixed it and the full rerun passed.
+      Not deployed.
+
 - [x] Move Search feedback to the public feed with All time/7/30/custom date filters,
       native topic/type dropdowns, automatically applied removable chips and Clear filters. Statistics now has read-only breakdowns,
       no explorer/search, and All feedback / Monthly chart defaults. Verified with lint,

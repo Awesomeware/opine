@@ -1,7 +1,7 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    as?: 'span' | 'strong'
+    as?: 'span' | 'strong' | 'a'
     tone?: 'neutral' | 'review' | 'planned' | 'complete'
     shape?: 'rounded' | 'pill'
     icon?: string | null
@@ -31,6 +31,13 @@ withDefaults(
   font-size: 0.8rem;
   font-weight: var(--font-weight-semibold);
   white-space: nowrap;
+}
+a.ui-badge {
+  text-decoration: none;
+}
+a.ui-badge:hover {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
 }
 .pill {
   padding: 4px 10px;

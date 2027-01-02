@@ -120,7 +120,11 @@ async function copyLink() {
         <article class="proposal-article">
           <h1>{{ post.title }}</h1>
           <p v-if="post.lockedAt" role="status">Locked · Contributions and changes are paused.</p>
-          <FeedbackClassification :classification="post.classification" />
+          <FeedbackClassification
+            :classification="post.classification"
+            :topic-href="`/feedback?topics=${encodeURIComponent(post.classification.topicId)}`"
+            :intent-href="`/feedback?intents=${encodeURIComponent(post.classification.intent)}`"
+          />
           <p class="byline">
             <strong>{{ post.author.name }}</strong>
             <span aria-hidden="true">·</span>
