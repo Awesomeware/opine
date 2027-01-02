@@ -38,11 +38,6 @@ a.ui-badge {
 button.ui-badge {
   cursor: pointer;
 }
-a.ui-badge:hover,
-button.ui-badge:hover {
-  color: var(--color-accent);
-  border-color: var(--color-accent);
-}
 .pill {
   padding: 4px 10px;
   border-color: var(--color-border);
