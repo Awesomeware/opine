@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NuxtLink } from '#components'
 import Notice from '../../../../ui/app/components/Notice.vue'
 import FeedbackDiscussion from '../../discussion/components/FeedbackDiscussion.vue'
 import FeedbackOutcome from '../../review/components/FeedbackOutcome.vue'
@@ -122,6 +123,7 @@ async function copyLink() {
           <p v-if="post.lockedAt" role="status">Locked · Contributions and changes are paused.</p>
           <FeedbackClassification
             :classification="post.classification"
+            :link-component="NuxtLink"
             :topic-href="`/feedback?topics=${encodeURIComponent(post.classification.topicId)}`"
             :intent-href="`/feedback?intents=${encodeURIComponent(post.classification.intent)}`"
           />

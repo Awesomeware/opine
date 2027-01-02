@@ -428,7 +428,201 @@ test('post chips add filters by keyboard while preserving the current search and
     await expect(
       page.getByRole('button', { name: `Remove feedback type: ${intent.label}`, exact: true }),
     ).toHaveCount(1)
+
+    // Already-selected chips must also preserve noncanonical shared URLs.
+    await page.goto(
+      `/feedback?${new URLSearchParams({
+        ...expectedFilters,
+        topics: `${topic.id},${topic.id}`,
+        intents: `${intent.value},${intent.value}`,
+      })}`,
+    )
+    await expect(row).toBeVisible()
+    const originalUrl = page.url()
+    const repeatedDocument = await page.evaluateHandle(() => document)
+    requests.length = 0
+    for (const link of [topicLink, intentLink]) {
+      await link.click()
+      await link.press('Enter')
+    }
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+    expect(page.url()).toBe(originalUrl)
+    expect(await repeatedDocument.evaluate((original) => original === document)).toBe(true)
+    expect(requests).toEqual([])
+    await repeatedDocument.dispose()
   } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
+    await member.cleanup()
+  }
+})
+
+test('filter navigation keeps the document and existing rows while updating', async ({ page }) => {
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const topic = topics[0]!
+  const title = 'Retained feedback while filtering'
+  const initial = Promise.withResolvers<void>()
+  const update = Promise.withResolvers<void>()
+  try {
+    await createFeedbackPost({
+      authorId: member.user.id,
+      title,
+      classification: classification({ topicId: topic.id }),
+    })
+    await page.route('**/api/feedback/posts?**', async (route) => {
+      const response = await route.fetch()
+      const filtered = new URL(route.request().url()).searchParams.has('topics')
+      await (filtered ? update.promise : initial.promise)
+      await route.fulfill({ response })
+    })
+    await page.goto(`/feedback?q=${encodeURIComponent(title)}`)
+    await expect(
+      page.getByRole('region', { name: 'Feedback results' }).getByRole('status'),
+    ).toHaveText('Loading feedback…')
+    initial.resolve()
+    const row = page.locator('article.post-row').filter({ hasText: title })
+    await expect(row).toBeVisible()
+    const originalRow = await row.elementHandle()
+    const originalDocument = await page.evaluateHandle(() => document)
+    await row.getByRole('link', { name: `Filter by topic: ${topic.name}`, exact: true }).click()
+    await expect(
+      page.getByRole('button', { name: `Remove topic: ${topic.name}`, exact: true }),
+    ).toBeVisible()
+    const results = page.getByRole('region', { name: 'Feedback results' })
+    await expect(results).toHaveAttribute('aria-busy', 'true')
+    await expect(results.getByRole('status')).toHaveText('Updating results…')
+    await expect(row).toBeVisible()
+    expect(await originalDocument.evaluate((original) => original === document)).toBe(true)
+    expect(await originalRow!.evaluate((original) => original.isConnected)).toBe(true)
+    update.resolve()
+    await expect(results).toHaveAttribute('aria-busy', 'false')
+    expect(await originalRow!.evaluate((original) => original.isConnected)).toBe(true)
+    await page.goBack()
+    await expect(
+      page.getByRole('button', { name: `Remove topic: ${topic.name}`, exact: true }),
+    ).toHaveCount(0)
+    await expect(row).toBeVisible()
+    expect(await originalDocument.evaluate((original) => original === document)).toBe(true)
+  } finally {
+    initial.resolve()
+    update.resolve()
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
+    await member.cleanup()
+  }
+})
+
+test('failed filter updates keep previous results and retry the selected filters', async ({
+  page,
+}) => {
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const intent = feedbackIntents[0]!
+  const title = 'Retained feedback after failed filtering'
+  try {
+    await createFeedbackPost({
+      authorId: member.user.id,
+      title,
+      classification: classification({ intent: intent.value }),
+    })
+    await page.goto(`/feedback?q=${encodeURIComponent(title)}`)
+    const row = page.locator('article.post-row').filter({ hasText: title })
+    await expect(row).toBeVisible()
+    const originalDocument = await page.evaluateHandle(() => document)
+    const originalRow = await row.elementHandle()
+    await page.route('**/api/feedback/posts?**', (route) =>
+      route.fulfill({ status: 503, json: {} }),
+    )
+    await row
+      .getByRole('link', { name: `Filter by feedback type: ${intent.label}`, exact: true })
+      .click()
+    await expect(page.getByRole('alert')).toContainText(
+      'Unable to update feedback. Previous results are still shown; the selected filters have not loaded.',
+    )
+    await expect(
+      page.getByRole('button', { name: `Remove feedback type: ${intent.label}`, exact: true }),
+    ).toBeVisible()
+    await expect(row).toBeVisible()
+    expect(await originalDocument.evaluate((original) => original === document)).toBe(true)
+    expect(await originalRow!.evaluate((original) => original.isConnected)).toBe(true)
+    await page.unroute('**/api/feedback/posts?**')
+    const retried = page.waitForRequest((request) => {
+      const url = new URL(request.url())
+      return (
+        url.pathname === '/api/feedback/posts' && url.searchParams.get('intents') === intent.value
+      )
+    })
+    await page.getByRole('button', { name: 'Retry', exact: true }).click()
+    await retried
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(row).toBeVisible()
+  } finally {
+    await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
+    await member.cleanup()
+  }
+})
+
+test('new filters discard delayed search and pagination results', async ({ page }) => {
+  const member = await createMember({ seed: `${test.info().title}:member` })
+  const oldQuery = 'Old pagination fixture'
+  const slowQuery = 'Slow search fixture'
+  const latestQuery = 'Latest search fixture'
+  const pagination = Promise.withResolvers<void>()
+  const paginationStarted = Promise.withResolvers<void>()
+  const paginationFinished = Promise.withResolvers<void>()
+  const slow = Promise.withResolvers<void>()
+  const slowStarted = Promise.withResolvers<void>()
+  const slowFinished = Promise.withResolvers<void>()
+  try {
+    for (let index = 0; index < 21; index++) {
+      await createFeedbackPost({ authorId: member.user.id, title: `${oldQuery} ${index}` })
+    }
+    for (const title of [slowQuery, latestQuery]) {
+      await createFeedbackPost({ authorId: member.user.id, title })
+    }
+    await page.goto(`/feedback?q=${encodeURIComponent(oldQuery)}`)
+    await expect(page.locator('article.post-row')).toHaveCount(20)
+    await page.route('**/api/feedback/posts?**', async (route) => {
+      const query = new URL(route.request().url()).searchParams
+      const response = await route.fetch()
+      if (query.has('cursor')) {
+        paginationStarted.resolve()
+        await pagination.promise
+        await route.fulfill({ response })
+        paginationFinished.resolve()
+      } else if (query.get('q') === slowQuery) {
+        slowStarted.resolve()
+        await slow.promise
+        await route.fulfill({ response })
+        slowFinished.resolve()
+      } else {
+        await route.fulfill({ response })
+      }
+    })
+    await page.getByRole('button', { name: 'Load more feedback', exact: true }).click()
+    await paginationStarted.promise
+    const search = page.getByLabel('Search feedback', { exact: true })
+    await search.fill(slowQuery)
+    await search.press('Enter')
+    await slowStarted.promise
+    const more = page.getByRole('button', { name: 'Load more feedback', exact: true })
+    await expect(more).toBeDisabled()
+    pagination.resolve()
+    await paginationFinished.promise
+    await expect(page.locator('article.post-row')).toHaveCount(20)
+    await search.fill(latestQuery)
+    await search.press('Enter')
+    await expect(page.getByRole('link', { name: latestQuery, exact: true })).toBeVisible()
+    slow.resolve()
+    await slowFinished.promise
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+    await expect(page.locator('article.post-row')).toHaveCount(1)
+    await expect(page.getByRole('link', { name: latestQuery, exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: slowQuery, exact: true })).toHaveCount(0)
+  } finally {
+    pagination.resolve()
+    slow.resolve()
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
     await member.cleanup()
   }

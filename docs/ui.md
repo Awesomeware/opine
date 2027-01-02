@@ -36,7 +36,11 @@ details, topic/intent badges are keyboard-accessible filter links. Feed links ad
 existing filters without duplicates; detail links open the filtered feed. Applied search
 filters reuse the same pill badge styles, labels and topic icons, with a removal mark.
 Interactive badges keep their appearance on hover, using the pointer cursor; keyboard focus
-retains its visible outline. Optional fields retain
+retains its visible outline. Application containers supply `NuxtLink` as the badge
+link component; standalone classification stories retain ordinary anchors. Filter
+changes keep the search panel and existing rows mounted, using a local busy indicator
+instead of replacing the list. Retained rows after errors are explicitly described as
+previous results, with Retry; stale pagination remains disabled. Optional fields retain
 chip padding without visible borders. Populated Class/build and Zone fields come
 first; the remaining fields keep their game-package order. Long values wrap, and
 empty fields take no space. Full post details retain their longer field labels.

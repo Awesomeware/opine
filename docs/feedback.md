@@ -168,7 +168,13 @@ and omits already-selected options. Values within a dimension combine with OR.
 Post topic and feedback-type chips link to Community feedback with that filter added.
 On the feed they preserve the other applied filters and do not duplicate selected values;
 on a post detail page they open the feed with the chosen filter. Activating an already-selected
-post chip does nothing: it neither navigates nor reloads results.
+post chip does nothing: it neither navigates nor reloads results. Filter changes use
+client-side routing: the URL and chips update immediately, while the last successful
+results remain visible and marked busy until the new query finishes. Older requests
+cannot replace newer results. Load more is disabled while results are stale or a
+refresh has failed, and old pagination responses are discarded. Failed refreshes
+retain previous results with an explicit stale-results message and Retry; only an
+initial load uses a full loading placeholder.
 Date changes apply when valid. Text search applies after a 300ms typing pause or
 immediately on Enter. There is no Apply button. Clear resets search, topics, types
 and dates. Removing a chip immediately updates the URL and results. Applied filters

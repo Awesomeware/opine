@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import type { Component } from 'vue'
+
 withDefaults(
   defineProps<{
-    as?: 'span' | 'strong' | 'a' | 'button'
+    as?: 'span' | 'strong' | 'a' | 'button' | Component
     tone?: 'neutral' | 'review' | 'planned' | 'complete'
     shape?: 'rounded' | 'pill'
     icon?: string | null

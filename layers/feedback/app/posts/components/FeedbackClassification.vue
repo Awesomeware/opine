@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type Component } from 'vue'
 import Badge from '../../../../ui/app/components/Badge.vue'
 import { feedbackIntents } from '../../../shared/posts/classification'
 import type { FeedbackClassification } from '../../../shared/posts/classification'
@@ -8,6 +8,7 @@ import { getTopic } from '../../../shared/games'
 const props = defineProps<{
   classification: FeedbackClassification
   compact?: boolean
+  linkComponent?: Component
   topicHref?: string
   intentHref?: string
   topicSelected?: boolean
@@ -50,9 +51,9 @@ function display(value: string | string[] | undefined) {
     <div class="labels">
       <Badge
         v-if="primary"
-        :as="topicHref ? 'a' : 'span'"
+        :as="topicHref ? (linkComponent ?? 'a') : 'span'"
         :href="topicHref"
-        @click="preventSelectedNavigation($event, topicSelected)"
+        @click.capture="preventSelectedNavigation($event, topicSelected)"
         :aria-label="topicHref ? `Filter by topic: ${primary.name}` : undefined"
         shape="pill"
         :icon="primary.icon"
@@ -61,9 +62,9 @@ function display(value: string | string[] | undefined) {
       </Badge>
       <Badge
         v-if="intent"
-        :as="intentHref ? 'a' : 'span'"
+        :as="intentHref ? (linkComponent ?? 'a') : 'span'"
         :href="intentHref"
-        @click="preventSelectedNavigation($event, intentSelected)"
+        @click.capture="preventSelectedNavigation($event, intentSelected)"
         :aria-label="intentHref ? `Filter by feedback type: ${intent.label}` : undefined"
         shape="pill"
       >

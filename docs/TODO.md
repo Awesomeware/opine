@@ -60,6 +60,15 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 
 ## Public statistics
 
+- [x] Keep community-feed filter changes within the SPA and retain successful results
+      while refreshing. Preserve selected-chip no-ops, show retryable refresh failures,
+      cancel superseded searches and discard stale pagination. Verified locally with
+      lint, formatting, both typechecks, production build, 102 application/restart browser
+      checks and 77 component checks. The first run exposed Nuxt watcher serialization
+      and an ambiguous status locator; direct refresh cancellation and a scoped locator
+      corrected those failures. Independent review also caught selected-link event ordering;
+      capture-phase handling now passes a duplicate-URL regression. Not yet deployed.
+
 - [x] Make public post topic/type chips link to the filtered community feed, preserving
       existing feed filters without duplicates. Keyboard and detail-link journeys passed.
       Verification: lint, formatting, both typechecks, production build, 99 application/restart

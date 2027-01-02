@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NuxtLink } from '#components'
 import Notice from '../../../../ui/app/components/Notice.vue'
 import { nextTick, onMounted, onBeforeUnmount } from 'vue'
 import FeedbackSearchFilters from '../../posts/components/FeedbackSearchFilters.vue'
@@ -59,8 +60,21 @@ const apiQuery = computed(() => ({
   intents: query.value.intents.join(',') || undefined,
 }))
 const { data, pending, error, refresh } = useFetch<FeedbackPage>('/api/feedback/posts', {
+  key: 'community-feedback-feed',
   query: apiQuery,
+  lazy: true,
+  watch: false,
+  dedupe: 'cancel',
+  retry: 0,
 })
+
+const requestKey = computed(() => JSON.stringify(apiQuery.value))
+const displayedPage = shallowRef<FeedbackPage>()
+const displayedQuery = ref('')
+const resultsStale = computed(() => displayedQuery.value !== requestKey.value)
+const updating = computed(
+  () => pending.value || (resultsStale.value && !error.value && !dateError.value),
+)
 
 const pagination = useRequestScope()
 const extraPosts = ref<FeedbackPostSummary[]>([])
@@ -72,6 +86,10 @@ const moreError = ref('')
 watch(
   data,
   (value) => {
+    // Failed refreshes clear useFetch data; keep the last successful result on screen.
+    if (!value) return
+    displayedPage.value = value
+    displayedQuery.value = requestKey.value
     pagination.startRequest()
     loadingMore.value = false
     moreError.value = ''
@@ -81,13 +99,20 @@ watch(
   { immediate: true },
 )
 
-watch(query, () => {
-  pagination.startRequest()
-  loadingMore.value = false
-  moreError.value = ''
-})
+watch(
+  requestKey,
+  () => {
+    pagination.startRequest()
+    loadingMore.value = false
+    moreError.value = ''
+    // Nuxt's automatic fetch watcher queues changes behind an active request.
+    // Refresh directly so a new query cancels it immediately.
+    void refresh()
+  },
+  { flush: 'sync' },
+)
 
-const posts = computed(() => [...(data.value?.posts ?? []), ...extraPosts.value])
+const posts = computed(() => [...(displayedPage.value?.posts ?? []), ...extraPosts.value])
 
 async function applyFilters(filters: {
   q: string
@@ -121,7 +146,14 @@ function postFilterHref(dimension: 'topics' | 'intents', value: string) {
 }
 
 async function loadMore() {
-  if (!nextCursor.value || loadingMore.value) {
+  if (
+    !nextCursor.value ||
+    loadingMore.value ||
+    updating.value ||
+    resultsStale.value ||
+    error.value ||
+    dateError.value
+  ) {
     return
   }
 
@@ -184,17 +216,30 @@ async function loadMore() {
           @clear="navigateTo('/feedback')"
         />
       </div>
-      <section class="feed-results" aria-label="Feedback results" tabindex="0">
+      <section
+        class="feed-results"
+        aria-label="Feedback results"
+        :aria-busy="updating"
+        tabindex="0"
+      >
         <p class="list-caption">Newest feedback first</p>
         <Notice v-if="dateError" role="alert">
           {{ dateError }} Use Clear filters to reset the search.
         </Notice>
-        <p v-else-if="pending" role="status">Loading feedback…</p>
+        <p v-else-if="updating" role="status">
+          {{ displayedPage ? 'Updating results…' : 'Loading feedback…' }}
+        </p>
         <Notice v-else-if="error" as="div" role="alert">
-          <p>Unable to load feedback. Please try again.</p>
+          <p>
+            {{
+              displayedPage
+                ? 'Unable to update feedback. Previous results are still shown; the selected filters have not loaded.'
+                : 'Unable to load feedback. Please try again.'
+            }}
+          </p>
           <Button type="button" @click="refresh()">Retry</Button>
         </Notice>
-        <template v-else>
+        <template v-if="displayedPage">
           <div v-if="!posts.length" class="panel empty-state">
             <h2>No feedback found</h2>
             <p>Try another search or share your own feedback.</p>
@@ -206,6 +251,7 @@ async function loadMore() {
                 <template #classification>
                   <FeedbackClassification
                     :classification="post.classification"
+                    :link-component="NuxtLink"
                     compact
                     :topic-href="postFilterHref('topics', post.classification.topicId)"
                     :intent-href="postFilterHref('intents', post.classification.intent)"
@@ -221,7 +267,12 @@ async function loadMore() {
           </ol>
           <Notice v-if="moreError" role="alert">{{ moreError }}</Notice>
           <div v-if="nextCursor" class="load-more">
-            <Button type="button" :busy="loadingMore" @click="loadMore">
+            <Button
+              type="button"
+              :busy="loadingMore"
+              :disabled="updating || resultsStale || !!error || !!dateError"
+              @click="loadMore"
+            >
               {{ loadingMore ? 'Loading…' : 'Load more feedback' }}
             </Button>
           </div>
