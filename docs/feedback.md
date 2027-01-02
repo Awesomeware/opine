@@ -162,9 +162,14 @@ Community feedback also accepts `days=7` or `days=30`, or paired `from`/`to`
 UTC dates; omitting dates means All time. Custom ranges include both dates, last
 at most 366 days and cannot end after today. Presets roll back from now. The
 exclusive custom upper bound is midnight after `to`. These filters apply to
-creation time before cursor pagination. Apply submits drafts together; Clear
-resets search, topics, types and dates. Applied filters live in the URL, while
-drafts stay local. The manager queue retains its existing filters without dates.
+creation time before cursor pagination. Selecting a topic or feedback type adds it
+immediately as a removable chip; the native dropdown resets for another selection
+and omits already-selected options. Values within a dimension combine with OR.
+Date changes apply when valid. Text search applies after a 300ms typing pause or
+immediately on Enter. There is no Apply button. Clear resets search, topics, types
+and dates. Removing a chip immediately updates the URL and results. Applied filters
+live in the URL, while unfinished/invalid input stays local. Older multi-value
+links retain one removable chip per value. The manager queue retains its existing filters without dates.
 
 Names may change without changing stable topic slugs. Old UUID filter links must
 be reselected; there is no legacy-link bridge or unclassified-post state.

@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import Button from '../../../../ui/app/components/Button.vue'
-import { topics } from '../../../shared/games'
+import { getTopic, topics } from '../../../shared/games'
 import { feedbackIntents } from '../../../shared/posts/classification'
-import MultiSelectFilter from '../../../../ui/app/components/MultiSelectFilter.vue'
 import { parseFeedbackDates } from '../../../shared/posts/date-filter'
 
 const props = defineProps<{
@@ -18,19 +17,25 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ change: [filters: typeof props.filters]; clear: [] }>()
 const query = ref('')
+const topicId = ref('')
+const intent = ref('')
 const selectedTopics = ref<string[]>([])
 const selectedIntents = ref<string[]>([])
+let searchTimer: ReturnType<typeof setTimeout> | undefined
 const dateRange = ref('all')
 const from = ref('')
 const to = ref('')
 const error = ref('')
-const errorElement = ref<HTMLElement | null>(null)
+const clearButton = ref<InstanceType<typeof Button> | null>(null)
 const today = new Date().toISOString().slice(0, 10)
 const earliestDefault = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10)
 const custom = computed(() => dateRange.value === 'custom')
 
 function resetDrafts(filters: typeof props.filters) {
+  clearTimeout(searchTimer)
   query.value = filters.q
+  topicId.value = ''
+  intent.value = ''
   selectedTopics.value = [...filters.topics]
   selectedIntents.value = [...filters.intents]
   dateRange.value = filters.from || filters.to ? 'custom' : (filters.days ?? 'all')
@@ -45,7 +50,48 @@ function clear() {
   emit('clear')
 }
 
-async function apply() {
+function intentLabel(value: string) {
+  return feedbackIntents.find((item) => item.value === value)?.label ?? value
+}
+
+async function remove(patch: Partial<typeof props.filters>) {
+  resetDrafts({
+    q: query.value,
+    topics: selectedTopics.value,
+    intents: selectedIntents.value,
+    days: !custom.value && dateRange.value !== 'all' ? dateRange.value : undefined,
+    from: custom.value ? from.value : undefined,
+    to: custom.value ? to.value : undefined,
+    ...patch,
+  })
+  apply()
+  await nextTick()
+  clearButton.value?.focus()
+}
+
+function scheduleSearch() {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(apply, 300)
+}
+onBeforeUnmount(() => clearTimeout(searchTimer))
+
+function addTopic() {
+  if (topicId.value && !selectedTopics.value.includes(topicId.value)) {
+    selectedTopics.value.push(topicId.value)
+  }
+  topicId.value = ''
+  apply()
+}
+function addIntent() {
+  if (intent.value && !selectedIntents.value.includes(intent.value)) {
+    selectedIntents.value.push(intent.value)
+  }
+  intent.value = ''
+  apply()
+}
+
+function apply() {
+  clearTimeout(searchTimer)
   const dates = {
     days: !custom.value && dateRange.value !== 'all' ? dateRange.value : undefined,
     from: custom.value ? from.value : undefined,
@@ -58,8 +104,6 @@ async function apply() {
     }
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Check your filters.'
-    await nextTick()
-    errorElement.value?.focus()
     return
   }
   error.value = ''
@@ -80,7 +124,7 @@ async function apply() {
     novalidate
     @submit.prevent="apply"
   >
-    <div v-if="error" id="feedback-filter-error" ref="errorElement" role="alert" tabindex="-1">
+    <div v-if="error" id="feedback-filter-error" role="alert" tabindex="-1">
       {{ error }}
     </div>
     <div class="filter-grid">
@@ -89,6 +133,8 @@ async function apply() {
         <input
           id="feedback-search"
           v-model="query"
+          @input="scheduleSearch"
+          @keydown.enter.prevent="apply"
           type="search"
           placeholder="Search titles, feedback and details…"
           maxlength="200"
@@ -99,6 +145,7 @@ async function apply() {
         <span id="feedback-range-label">Date range</span>
         <select
           v-model="dateRange"
+          @change="apply"
           aria-labelledby="feedback-range-label"
           aria-describedby="feedback-date-help"
         >
@@ -108,27 +155,40 @@ async function apply() {
           <option value="custom">Custom range</option>
         </select>
       </label>
-      <MultiSelectFilter
-        v-model="selectedTopics"
-        label="Topics"
-        empty-label="All topics"
-        clear-label="Clear topics"
-        help="Matches any selected topic"
-        :options="topics.map((topic) => ({ value: topic.id, label: topic.name }))"
-      />
-      <MultiSelectFilter
-        v-model="selectedIntents"
-        label="Feedback type"
-        empty-label="All feedback types"
-        clear-label="Clear feedback types"
-        help="Matches any selected feedback type"
-        :options="feedbackIntents.map(({ value, label }) => ({ value, label }))"
-      />
+      <label>
+        <span id="feedback-topic-label">Topic</span>
+        <select v-model="topicId" aria-labelledby="feedback-topic-label" @change="addTopic">
+          <option value="">{{ selectedTopics.length ? 'Add topic…' : 'All topics' }}</option>
+          <option
+            v-for="topic in topics.filter((item) => !selectedTopics.includes(item.id))"
+            :key="topic.id"
+            :value="topic.id"
+          >
+            {{ topic.name }}
+          </option>
+        </select>
+      </label>
+      <label>
+        <span id="feedback-type-label">Feedback type</span>
+        <select v-model="intent" aria-labelledby="feedback-type-label" @change="addIntent">
+          <option value="">
+            {{ selectedIntents.length ? 'Add feedback type…' : 'All feedback types' }}
+          </option>
+          <option
+            v-for="item in feedbackIntents.filter((item) => !selectedIntents.includes(item.value))"
+            :key="item.value"
+            :value="item.value"
+          >
+            {{ item.label }}
+          </option>
+        </select>
+      </label>
       <div v-if="custom" class="custom-dates">
         <label>
           From
           <input
             v-model="from"
+            @change="apply"
             type="date"
             :max="to || today"
             required
@@ -142,6 +202,7 @@ async function apply() {
           To
           <input
             v-model="to"
+            @change="apply"
             type="date"
             :min="from"
             :max="today"
@@ -154,8 +215,7 @@ async function apply() {
         </label>
       </div>
       <div class="filter-actions">
-        <Button type="submit" variant="primary">Apply filters</Button>
-        <Button variant="quiet" @click="clear">Clear filters</Button>
+        <Button ref="clearButton" variant="quiet" @click="clear">Clear filters</Button>
       </div>
     </div>
     <p id="feedback-search-help">
@@ -164,10 +224,68 @@ async function apply() {
     <p id="feedback-date-help">
       Dates use UTC. Custom ranges include both dates, up to 366 days, ending no later than today.
     </p>
+    <div class="chips" aria-label="Applied filters">
+      <button
+        v-if="filters.q"
+        type="button"
+        class="chip"
+        :aria-label="`Remove search: ${filters.q}`"
+        @click="remove({ q: '' })"
+      >
+        Search: {{ filters.q }} ×
+      </button>
+      <button
+        v-for="topic in filters.topics"
+        :key="`topic:${topic}`"
+        type="button"
+        class="chip"
+        :aria-label="`Remove topic: ${getTopic(topic)?.name ?? topic}`"
+        @click="remove({ topics: filters.topics.filter((value) => value !== topic) })"
+      >
+        Topic: {{ getTopic(topic)?.name ?? topic }} ×
+      </button>
+      <button
+        v-for="type in filters.intents"
+        :key="`type:${type}`"
+        type="button"
+        class="chip"
+        :aria-label="`Remove feedback type: ${intentLabel(type)}`"
+        @click="remove({ intents: filters.intents.filter((value) => value !== type) })"
+      >
+        Type: {{ intentLabel(type) }} ×
+      </button>
+      <button
+        v-if="filters.days || (filters.from && filters.to)"
+        type="button"
+        class="chip"
+        aria-label="Remove date range"
+        @click="remove({ days: undefined, from: undefined, to: undefined })"
+      >
+        {{ filters.days ? `Last ${filters.days} days` : `${filters.from} – ${filters.to}` }} ×
+      </button>
+    </div>
   </form>
 </template>
 
 <style scoped>
+.chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.chip {
+  padding: 3px 9px;
+  border: 1px solid var(--color-accent);
+  background: var(--color-selected-background);
+  color: var(--color-accent);
+  border-radius: 3px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
 .filters {
   padding: 18px 20px;
   background: var(--color-surface);

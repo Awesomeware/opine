@@ -76,7 +76,7 @@ The [restoration evidence](deployment.md#restoration-evidence) also records a su
   ignored legacy exploration parameters, display-only rows/bars, subject tabs, retry and
   superseded responses, public and configured restricted access, and role revocation.
   Component checks cover keyboard focus through loading and narrow layouts. Feed checks
-  exercise applied search/topic/type/date filters, invalid dates, Apply/Clear, URL restoration,
+  exercise applied search/topic/type/date filters, invalid dates, automatic application/chip removal/Clear, URL restoration,
   date filtering before cursor pagination, and archived-post exclusion.
 
 - Topic classification is covered within the existing feedback integration and application browser suites: package selection, required topic/intent, rejection of unknown games/topics/fields and retired template metadata, atomic edits, ephemeral forms, lost replies, and persistence after restart.

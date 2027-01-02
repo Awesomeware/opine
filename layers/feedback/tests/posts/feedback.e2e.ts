@@ -1,4 +1,5 @@
 import { getTopic } from '../../shared/games/index.ts'
+import { feedbackIntents } from '../../shared/posts/classification.ts'
 import { expect, test } from '@playwright/test'
 import { eq } from 'drizzle-orm'
 import { closeDatabase, getDatabase } from '../../../../server/db/index.ts'
@@ -116,9 +117,10 @@ test('public browsing combines filters, loads more, and handles empty and missin
     }
     await createFeedbackPost({ authorId: member.user.id, title: 'Feedback about another topic' })
     await page.goto(`/feedback?topics=${encodeURIComponent(topic.id)}`)
-    await page.locator('summary[aria-label^="Topics:"]').click()
-    await expect(page.getByRole('checkbox', { name: topic.name, exact: true })).toBeChecked()
-    await page.locator('summary[aria-label^="Topics:"]').click()
+    await expect(page.getByRole('combobox', { name: 'Topic', exact: true })).toHaveValue('')
+    await expect(
+      page.getByRole('button', { name: `Remove topic: ${topic.name}`, exact: true }),
+    ).toBeVisible()
     await expect(page.locator('article.post-row')).toHaveCount(20)
     const more = page.getByRole('button', { name: 'Load more feedback' })
     await more.focus()
@@ -132,7 +134,6 @@ test('public browsing combines filters, loads more, and handles empty and missin
     await expect(page.locator('ol.feedback-list > li').nth(40)).toBeFocused()
     await expect(more).toHaveCount(0)
     await page.getByLabel('Search feedback').fill('Combat clarity 22')
-    await page.getByRole('button', { name: 'Apply filters' }).click()
     await expect(page.locator('article.post-row')).toHaveCount(1)
     await expect(page.getByRole('link', { name: 'Combat clarity 22', exact: true })).toBeVisible()
     await page.screenshot({
@@ -144,7 +145,6 @@ test('public browsing combines filters, loads more, and handles empty and missin
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
     await page.getByLabel('Search feedback').fill('no matching experience')
-    await page.getByRole('button', { name: 'Apply filters' }).click()
     await expect(page.getByRole('heading', { name: 'No feedback found' })).toBeVisible()
     await page.goto('/feedback/missingPost1')
     await expect(page.getByRole('heading', { name: 'Feedback not found' })).toBeVisible()
@@ -296,75 +296,148 @@ test('unsaved forms clear on reload or navigation without storing browser drafts
   }
 })
 
-test('public topic filters match either topic and survive history, reload and clearing', async ({
+test('search and additive dropdowns automatically create removable chips', async ({ page }) => {
+  const first = getTopic('abilities')!
+  const second = getTopic('items')!
+  const experience = feedbackIntents.find((item) => item.value === 'experience')!
+  const broken = feedbackIntents.find((item) => item.value === 'broken')!
+  const query = 'Applied chip search'
+  await page.goto('/feedback')
+  const search = page.getByRole('searchbox', { name: 'Search feedback' })
+  const topicSelect = page.getByRole('combobox', { name: 'Topic', exact: true })
+  const typeSelect = page.getByRole('combobox', { name: 'Feedback type', exact: true })
+  await expect(page.getByRole('button', { name: 'Apply filters', exact: true })).toHaveCount(0)
+  await search.fill(query)
+  await expect(
+    page.getByRole('button', { name: `Remove search: ${query}`, exact: true }),
+  ).toBeVisible()
+  for (const topic of [first, second]) {
+    await topicSelect.selectOption(topic.id)
+    await expect(
+      page.getByRole('button', { name: `Remove topic: ${topic.name}`, exact: true }),
+    ).toBeVisible()
+    await expect(topicSelect).toHaveValue('')
+    await expect(topicSelect.getByRole('option', { name: topic.name, exact: true })).toHaveCount(0)
+  }
+  for (const type of [experience, broken]) {
+    await typeSelect.selectOption(type.value)
+    await expect(
+      page.getByRole('button', { name: `Remove feedback type: ${type.label}`, exact: true }),
+    ).toBeVisible()
+    await expect(typeSelect).toHaveValue('')
+    await expect(typeSelect.getByRole('option', { name: type.label, exact: true })).toHaveCount(0)
+  }
+  const topicChip = page.getByRole('button', { name: `Remove topic: ${first.name}`, exact: true })
+  await topicChip.focus()
+  await topicChip.press('Enter')
+  await expect(topicChip).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Clear filters', exact: true })).toBeFocused()
+  await expect(topicSelect.getByRole('option', { name: first.name, exact: true })).toHaveCount(1)
+  expect(new URL(page.url()).searchParams.get('q')).toBe(query)
+  expect(new URL(page.url()).searchParams.get('topics')).toBe(second.id)
+  expect(new URL(page.url()).searchParams.get('intents')).toBe(
+    `${experience.value},${broken.value}`,
+  )
+  await page
+    .getByRole('button', { name: `Remove feedback type: ${experience.label}`, exact: true })
+    .click()
+  await expect(typeSelect.getByRole('option', { name: experience.label, exact: true })).toHaveCount(
+    1,
+  )
+  await expect.poll(() => new URL(page.url()).searchParams.get('intents')).toBe(broken.value)
+  await search.fill('Immediate search')
+  await search.press('Enter')
+  await expect(
+    page.getByRole('button', { name: 'Remove search: Immediate search', exact: true }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Remove search: Immediate search', exact: true }).click()
+  await expect(search).toHaveValue('')
+  await expect.poll(() => new URL(page.url()).searchParams.has('q')).toBe(false)
+})
+
+test('removing a topic preserves text entered before the search debounce finishes', async ({
+  page,
+}) => {
+  const topic = getTopic('abilities')!
+  const originalQuery = 'Original search'
+  const pendingQuery = 'Pending search'
+  await page.goto(`/feedback?${new URLSearchParams({ q: originalQuery, topics: topic.id })}`)
+  const topicChip = page.getByRole('button', { name: `Remove topic: ${topic.name}`, exact: true })
+  await expect(topicChip).toBeVisible()
+  await page.clock.install()
+  await page.clock.pauseAt(new Date())
+  const search = page.getByRole('searchbox', { name: 'Search feedback' })
+  await search.fill(pendingQuery)
+  expect(new URL(page.url()).searchParams.get('q')).toBe(originalQuery)
+  await topicChip.click()
+  await page.clock.resume()
+  await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe(pendingQuery)
+  await expect.poll(() => new URL(page.url()).searchParams.has('topics')).toBe(false)
+  await expect(search).toHaveValue(pendingQuery)
+  await expect(
+    page.getByRole('button', { name: `Remove search: ${pendingQuery}`, exact: true }),
+  ).toBeVisible()
+})
+
+test('multi-filter links retain each selection through chip removal and history', async ({
   page,
 }) => {
   const member = await createMember({ seed: `${test.info().title}:member` })
-  const prefix = 'Topic-filter fixture'
-  const title = (value: string) => `${prefix} ${value}`
-  const expectSearchPreserved = () => expect(new URL(page.url()).searchParams.get('q')).toBe(prefix)
+  const prefix = 'Linked-filter fixture'
   const first = getTopic('abilities')!
   const second = getTopic('items')!
+  const experience = feedbackIntents.find((item) => item.value === 'experience')!
+  const broken = feedbackIntents.find((item) => item.value === 'broken')!
   try {
-    await createFeedbackPost({
-      authorId: member.user.id,
-      title: title('First topic only'),
-      classification: classification({ topicId: first.id }),
-    })
-    await createFeedbackPost({
-      authorId: member.user.id,
-      title: title('Second topic only'),
-      classification: classification({ topicId: second.id }),
-    })
-    await createFeedbackPost({
-      authorId: member.user.id,
-      title: title('Another first-topic post'),
-      classification: classification({ topicId: first.id }),
-    })
-    await createFeedbackPost({ authorId: member.user.id, title: title('Neither selected topic') })
-    await page.goto(`/feedback?${new URLSearchParams({ topics: first.id, q: prefix })}`)
+    for (const [topic, intent] of [
+      [first, experience],
+      [second, broken],
+    ] as const) {
+      await createFeedbackPost({
+        authorId: member.user.id,
+        title: `${prefix} ${topic.id}`,
+        classification: classification({ topicId: topic.id, intent: intent.value }),
+      })
+    }
+    await page.goto(
+      `/feedback?${new URLSearchParams({
+        topics: `${first.id},${second.id}`,
+        intents: `${experience.value},${broken.value}`,
+        q: prefix,
+      })}`,
+    )
     const rows = page.locator('article.post-row')
-    expectSearchPreserved()
+    const topicSelect = page.getByRole('combobox', { name: 'Topic', exact: true })
+    const typeSelect = page.getByRole('combobox', { name: 'Feedback type', exact: true })
+    const firstChip = page.getByRole('button', { name: `Remove topic: ${first.name}`, exact: true })
+    const experienceChip = page.getByRole('button', {
+      name: `Remove feedback type: ${experience.label}`,
+      exact: true,
+    })
     await expect(rows).toHaveCount(2)
-    const firstOption = page.getByLabel(first.name, { exact: true })
-    const secondOption = page.getByLabel(second.name, { exact: true })
-    await page.locator('summary[aria-label^="Topics:"]').click()
-    await secondOption.focus()
-    await secondOption.press('Space')
-    expectSearchPreserved()
-    await expect(rows).toHaveCount(2)
-    await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
-    expectSearchPreserved()
-    await expect(rows).toHaveCount(3)
-    await expect(
-      page.getByRole('link', { name: title('Another first-topic post'), exact: true }),
-    ).toHaveCount(1)
-    expect(new URL(page.url()).searchParams.getAll('topics')).toEqual([`${first.id},${second.id}`])
+    await expect(topicSelect).toHaveValue('')
+    await expect(typeSelect).toHaveValue('')
+    await expect(firstChip).toBeVisible()
+    await expect(experienceChip).toBeVisible()
+    await firstChip.click()
+    await expect(rows).toHaveCount(1)
+    await expect(rows).toContainText(`${prefix} ${second.id}`)
+    await expect(topicSelect).toHaveValue('')
     await page.goBack()
-    expectSearchPreserved()
     await expect(rows).toHaveCount(2)
-    await expect(firstOption).toBeChecked()
-    await expect(secondOption).not.toBeChecked()
+    await expect(firstChip).toBeVisible()
     await page.goForward()
-    expectSearchPreserved()
-    await expect(rows).toHaveCount(3)
-    await expect(secondOption).toBeChecked()
+    await expect(rows).toHaveCount(1)
+    await expect(firstChip).toHaveCount(0)
     await page.reload()
-    expectSearchPreserved()
-    await expect(rows).toHaveCount(3)
-    await expect(firstOption).toBeChecked()
-    await expect(secondOption).toBeChecked()
-    await page.locator('summary[aria-label^="Topics:"]').click()
-    await page.getByRole('button', { name: 'Clear topics', exact: true }).click()
-    await expect(firstOption).not.toBeChecked()
-    await expect(secondOption).not.toBeChecked()
-    await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
-    await expect(
-      page.getByRole('link', { name: title('Neither selected topic'), exact: true }),
-    ).toBeVisible()
-    expectSearchPreserved()
-    await expect(rows).toHaveCount(4)
-    expect(new URL(page.url()).searchParams.has('topics')).toBe(false)
+    await expect(topicSelect).toHaveValue('')
+    await expect(experienceChip).toBeVisible()
+    await experienceChip.click()
+    await expect(typeSelect).toHaveValue('')
+    await expect(rows).toHaveCount(1)
+    expect(new URL(page.url()).searchParams.get('q')).toBe(prefix)
+    expect(new URL(page.url()).searchParams.get('topics')).toBe(second.id)
+    await expect.poll(() => new URL(page.url()).searchParams.get('intents')).toBe(broken.value)
   } finally {
     await getDatabase().delete(feedbackPost).where(eq(feedbackPost.authorId, member.user.id))
     await member.cleanup()
@@ -434,23 +507,23 @@ test('feed keeps its full-width search panel above results at every width', asyn
   const filters = page.getByRole('search', { name: 'Filter feedback' })
   const results = page.getByRole('region', { name: 'Feedback results' })
   const search = page.getByRole('searchbox', { name: 'Search feedback' })
-  await search.fill('remember this draft')
+  await search.fill('remember this search')
   for (const width of [1920, 900, 390]) {
     await page.setViewportSize({ width, height: 900 })
     await expect(filters).toBeVisible()
-    await expect(search).toHaveValue('remember this draft')
+    await expect(search).toHaveValue('remember this search')
     const filterBox = (await filters.boundingBox())!
     const resultBox = (await results.boundingBox())!
     expect(resultBox.y).toBeGreaterThan(filterBox.y + filterBox.height)
     expect(Math.abs(resultBox.width - filterBox.width)).toBeLessThan(2)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-    await page.getByRole('button', { name: 'Apply filters', exact: true }).focus()
-    await expect(page.getByRole('button', { name: 'Apply filters', exact: true })).toBeInViewport()
+    await page.getByRole('button', { name: 'Clear filters', exact: true }).focus()
+    await expect(page.getByRole('button', { name: 'Clear filters', exact: true })).toBeInViewport()
   }
   await page.screenshot({ path: testInfo.outputPath('feed-mobile-filters.png'), fullPage: true })
 })
 
-test('feed date search applies drafts, restores history and clears to all time', async ({
+test('feed dates automatically filter, restore history and clear to all time', async ({
   page,
   request,
 }) => {
@@ -470,22 +543,19 @@ test('feed date search applies drafts, restores history and clears to all time',
     await page.goto(`/feedback?${new URLSearchParams({ q: prefix })}`)
     const rows = page.locator('article.post-row')
     const range = page.getByRole('combobox', { name: 'Date range' })
-    const apply = page.getByRole('button', { name: 'Apply filters', exact: true })
     await expect(range).toHaveValue('all')
     await expect(rows).toHaveCount(2)
     await range.selectOption('custom')
     await page.getByLabel('From', { exact: true }).fill('2025-03-10')
     await page.getByLabel('To', { exact: true }).fill('2025-03-10')
-    await expect(rows).toHaveCount(2)
-    await apply.focus()
-    await apply.press('Enter')
     await expect(rows).toHaveCount(1)
     await expect(rows).toContainText(`${prefix} inside`)
+    const dateChip = page.getByRole('button', { name: 'Remove date range', exact: true })
+    await expect(dateChip).toHaveText('2025-03-10 – 2025-03-10 ×')
     await page.reload()
     await expect(range).toHaveValue('custom')
     await expect(page.getByLabel('From', { exact: true })).toHaveValue('2025-03-10')
     await range.selectOption('7')
-    await apply.click()
     await expect(page.getByRole('heading', { name: 'No feedback found' })).toBeVisible()
     expect(new URL(page.url()).searchParams.get('days')).toBe('7')
     await page.goBack()
@@ -493,6 +563,11 @@ test('feed date search applies drafts, restores history and clears to all time',
     await expect(range).toHaveValue('custom')
     await page.goForward()
     await expect(range).toHaveValue('7')
+    await expect(dateChip).toHaveText('Last 7 days ×')
+    await dateChip.click()
+    await expect(range).toHaveValue('all')
+    await expect(rows).toHaveCount(2)
+    expect(new URL(page.url()).searchParams.get('q')).toBe(prefix)
     await page.getByRole('button', { name: 'Clear filters', exact: true }).click()
     await expect(page).toHaveURL(/\/feedback$/)
     await expect(range).toHaveValue('all')
@@ -502,10 +577,9 @@ test('feed date search applies drafts, restores history and clears to all time',
     await range.selectOption('custom')
     await page.getByLabel('From', { exact: true }).fill('2025-03-11')
     await page.getByLabel('To', { exact: true }).fill('2025-03-10')
-    await apply.click()
-    await expect(page.getByRole('alert')).toBeFocused()
     await expect(page.getByRole('alert')).toContainText('ordered date range')
-    await expect(page).toHaveURL(/\/feedback$/)
+    await expect(page.getByLabel('To', { exact: true })).toBeFocused()
+    expect(new URL(page.url()).searchParams.get('from')).not.toBe('2025-03-11')
     expect((await request.get('/api/feedback/posts?from=2025-03-11&to=2025-03-10')).status()).toBe(
       400,
     )

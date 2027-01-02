@@ -75,8 +75,8 @@ The walkthrough requires no curator, summary, duplicate merge, or Discord bot in
 ## Explore feedback trends
 
 Open **Community feedback** and use Search feedback with topic/type and date controls.
-Verify All time initially, 7/30-day presets and inclusive custom UTC ranges. Apply, clear,
-reload and Back/Forward restore the relevant controls and results. Invalid dates retain
+Verify All time initially, 7/30-day presets and inclusive custom UTC ranges. Select topics/types to add chips immediately; change dates or type a search without an
+Apply button. Remove chips, clear, reload and use Back/Forward to restore results. Invalid dates retain
 drafts with a useful error. Pagination preserves filters and avoids duplicate posts.
 
 Open **Statistics**. All feedback / Monthly is initially selected. Switch to Bug Reports

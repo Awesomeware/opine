@@ -292,7 +292,7 @@ test('overview pages restore from URL and reset only the table whose filters cha
     await page.getByRole('button', { name: 'Search', exact: true }).click()
     await expect(feedback).toHaveCount(1)
     await expect(feedback).toContainText(posts[0]!.title)
-    expect(new URL(page.url()).searchParams.has('feedbackOffset')).toBe(false)
+    await expect.poll(() => new URL(page.url()).searchParams.has('feedbackOffset')).toBe(false)
     expect(new URL(page.url()).searchParams.get('userOffset')).toBe('25')
     await page.getByRole('tab', { name: 'Users', exact: true }).click()
     await expect(users).toHaveText(secondUserPage)

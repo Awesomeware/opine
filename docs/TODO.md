@@ -61,12 +61,15 @@ The core feedback loop and steps 1–9 are complete locally; see the [release ac
 ## Public statistics
 
 - [x] Move Search feedback to the public feed with All time/7/30/custom date filters,
-      multiple topic/type choices and Apply/Clear. Statistics now has read-only breakdowns,
+      native topic/type dropdowns, automatically applied removable chips and Clear filters. Statistics now has read-only breakdowns,
       no explorer/search, and All feedback / Monthly chart defaults. Verified with lint,
       formatting, both typechecks, 122 unit, 97 integration, 95 application/restart browser
       and 77 component checks. Two initial browser assertions were corrected for dropdown
       visibility and the route announcer; the full rerun passed. Independent review found
-      no actionable issues. Not deployed.
+      no actionable issues. The native-dropdown/automatic-chip correction passed lint,
+      formatting, both typechecks, a production build, 97 application/restart browser
+      checks and 77 component checks. Initial browser runs exposed URL-wait and frozen-clock
+      test synchronization issues; those were corrected and the full rerun passed. Not deployed.
 
 - [x] Add shared search/topic/type/date filters above the chart, separate topic counts,
       spaced chart controls, and an explicit results-period selector. Verified locally with
